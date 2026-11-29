@@ -2,6 +2,11 @@
 
 #include <cstdint>
 
+// Fallback version macro when building outside PlatformIO (e.g. Arduino IDE)
+#ifndef AQUARIUM_VERSION
+#define AQUARIUM_VERSION "0.1.0-rc.2"
+#endif
+
 namespace board {
 
 // Hardware — Display geometry and orientation
@@ -29,11 +34,12 @@ constexpr int8_t PIN_TOUCH_CS = 33;
 constexpr int8_t PIN_TOUCH_IRQ = 36;  // Input-only GPIO, active LOW when pressed
 
 // Hardware — SPI bus frequencies (Hz)
-// 40 MHz is conservative and stable across E32R40T PCB tolerances; max practical is ~60 MHz.
+// 55 MHz gives crisp smooth updates on native HSPI pins (12/13/14/15); drop to 40 MHz if any noise appears.
 // Touch SPI must stay <= 2.5 MHz for reliable XPT2046 ADC conversions.
-constexpr uint32_t TFT_SPI_WRITE_HZ = 40000000;
+constexpr uint32_t TFT_SPI_WRITE_HZ = 55000000;
 constexpr uint32_t TFT_SPI_READ_HZ = 16000000;
 constexpr uint32_t TOUCH_SPI_HZ = 2500000;
+constexpr uint32_t TOUCH_POLL_INTERVAL_MS = 16;  // ~60 Hz IRQ-gated polling avoids shared-SPI contention
 
 // Hardware — Backlight PWM settings
 // Edit BACKLIGHT_DEFAULT (20..255) to tune default room brightness; kept gentle for a relaxing desk tank.
@@ -41,14 +47,16 @@ constexpr uint32_t BACKLIGHT_PWM_FREQ_HZ = 5000;
 constexpr uint8_t BACKLIGHT_PWM_CHANNEL = 0;
 constexpr uint8_t BACKLIGHT_MIN = 20;
 constexpr uint8_t BACKLIGHT_MAX = 255;
-constexpr uint8_t BACKLIGHT_DEFAULT = 190;
+constexpr uint8_t BACKLIGHT_DEFAULT = 195;
 
 // Hardware — Default resistive touch calibration bounds (raw 12-bit XPT2046 ADC values)
-// Used before first user calibration; run BOOT long-press (3s) on hardware to persist exact calibration.
+// On E32R40T in landscape rotation 1, raw Y maps to screen X and is inverted (3850 -> 260)
+// so tapping left drops food left and tapping right drops food right out of the box.
+// Hold BOOT for 3s on hardware anytime to run 4-corner calibration and persist exact bounds to NVS.
 constexpr uint16_t TOUCH_RAW_X_MIN = 260;
 constexpr uint16_t TOUCH_RAW_X_MAX = 3850;
-constexpr uint16_t TOUCH_RAW_Y_MIN = 260;
-constexpr uint16_t TOUCH_RAW_Y_MAX = 3850;
+constexpr uint16_t TOUCH_RAW_Y_MIN = 3850;
+constexpr uint16_t TOUCH_RAW_Y_MAX = 260;
 constexpr uint16_t TOUCH_Z_THRESHOLD = 350;  // Minimum resistive pressure threshold
 
 // Hardware — Onboard status RGB LED (common anode: LOW = ON, HIGH = OFF)

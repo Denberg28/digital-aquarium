@@ -52,16 +52,15 @@ pio run -e esp32_e32r40t
 | HIL-7 | Persistence & fault recovery | Send `status` over Serial, wait 20 seconds after feeding, unplug USB-C for 5 seconds, reconnect, send `status`. Then send `reset_save` and verify reset. | `feeds` and `eaten` counters persist across power loss; `fps` stays >= 24.0; `free_heap` stays stable (> 180 KB); `reset_save` restores starter defaults cleanly. |
 | HIL-8 | 30-minute soak & thermal stability | Leave tank running for 30 minutes with occasional taps; check `status` at t=0 and t=30 min. | Zero watchdog reboots, zero heap drift, responsive touch, smooth animation, normal PCB warmth. |
 
-## 4. Recorded Evidence Log (`v0.1.0-rc.1`)
+## 4. Recorded Evidence Log
 
-- **Date / Environment**: 2026-11-28, Ubuntu 24.04 Linux x86_64, Python 3.12, PlatformIO Core `6.2.0`, `espressif32@6.9.0`, `LovyanGFX@1.2.0`.
-- **Native test run (`pio test -e native`)**: **PASS** — 7/7 Unity test cases passed in `1.51 s` with `-Wall -Wextra -Werror` (zero warnings).
+### `v0.1.0-rc.2` (2026-11-28)
+- **Native test run (`pio test -e native`)**: **PASS** — 8/8 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), including drop-first median-of-3 touch spike rejection, `±10 px` feed alignment, `15×20` dirty tile grid bounds, and bounded fish pitch.
 - **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings.
-  - Static RAM: **8.2%** (`26,780 / 327,680 bytes`; +30,720 bytes single static band sprite = ~57.5 KB total, >265 KB free SRAM).
-  - Flash: **31.6%** (`413,605 / 1,310,720 bytes` app partition).
-- **Packaged Artifacts (`dist/`, SHA-256)**:
-  - `digital-aquarium-v0.1.0-rc.1-e32r40t-bootloader.bin` (`18 KB`): `5b1b0cd6bcbfd6de6d388652a46e9b6e341f36adb9127d1e654d21dadeae74bd`
-  - `digital-aquarium-v0.1.0-rc.1-e32r40t-partitions.bin` (`3.0 KB`): `148b959cbff1c38aa8e1d5c0ba9d612c54997b945e56a63f41223eef650653a1`
-  - `digital-aquarium-v0.1.0-rc.1-e32r40t-firmware.bin` (`405 KB`): `bfc8c7c83cfe1ef380d090e2570d639a9f078e29b129e585495702c824b2022b`
-  - `digital-aquarium-v0.1.0-rc.1-e32r40t-merged.bin` (`469 KB`, flash @ `0x0`): `6ba376f16def18899eb828817b48750a457c746808ab172597c8497c34b815f0`
-- **HIL Status**: **BLOCKED** — physical LAFVIN 4.0" E32R40T hardware not attached. Eligible for **Test Candidate / Prerelease** only.
+  - Static RAM: **8.6%** (`28,244 / 327,680 bytes`; +30,720 bytes ping-pong DMA strips = ~59 KB total, >268 KB free SRAM).
+  - Flash: **32.1%** (`420,253 / 1,310,720 bytes` app partition).
+- **HIL Status (`v0.1.0-rc.2`)**: **NOT TESTED** on physical hardware yet (fixes user-reported `v0.1.0-rc.1` defects: mirrored X touch, horizontal DMA stripes, ghost trails, choppy FPS).
+
+### `v0.1.0-rc.1` (2026-11-28 — User Hardware Observations)
+- **User-reported HIL findings on LAFVIN 4.0" E32R40T**:
+  - Booted and displayed tank + feeding worked, **FAIL** on HIL-5/HIL-6: mirrored horizontal touch (tap right -> food fell left), horizontal stripe glitches (single-buffer DMA race), ghost trails, and choppy/slow frames. Addressed in `v0.1.0-rc.2`.

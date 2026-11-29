@@ -9,25 +9,27 @@ namespace aquarium {
 // Starter species are unlocked locally at boot; marketplace species remain locked
 // until unlocked by the future Wi-Fi marketplace phase via AquariumSim::unlockSpecies().
 enum class SpeciesId : uint8_t {
-  NeonDrift = 0,   // Starter: iconic luminous cyan rib-fish (inspired by neon desk tank)
-  EmberTetra = 1,  // Starter: small gentle coral-amber companion
+  NeonDrift = 0,   // Starter: bold luminous cyan kinetic-bone fish (`><(((o>` inspired)
+  EmberTetra = 1,  // Starter: compact coral-amber kinetic-bone companion
   MoonJelly = 2,   // Future marketplace: bioluminescent lavender drifter
   JadeLoach = 3,   // Future marketplace: sleek emerald bottom-cruiser
   Count = 4
 };
 
 // Fauna — Authoritative species definition table
-// Edit colors (RGB888), body scale, speed bounds, or preferred depth bands here.
+// Edit colors (RGB888), bone scale, rib count, stroke boldness, or speed/depth bands here.
 struct SpeciesDef {
   SpeciesId id;
   const char* slug;
   const char* display_name;
   bool starter_unlocked;
-  uint32_t core_color;     // Bright inner neon stroke (RGB888)
-  uint32_t glow_color;     // Outer soft halo stroke (RGB888)
-  uint32_t accent_color;   // Fin / eye / rib highlight (RGB888)
+  uint32_t core_color;     // Bright bold inner neon stroke (RGB888)
+  uint32_t glow_color;     // Soft outer bloom stroke (RGB888)
+  uint32_t accent_color;   // Eye ring / front highlight (RGB888)
   float body_length_px;    // Total visual length excluding glow margin
-  float body_height_px;    // Visual height
+  float body_height_px;    // Peak rib height
+  uint8_t rib_count;       // Floating curved ribs emphasizing kinetic bone wave
+  float stroke_radius_px;  // Core stroke half-width (1.4..2.2 px = bold modern line weight)
   float cruise_speed;      // Relaxed wandering speed (px/sec)
   float chase_speed;       // Excited feeding speed (px/sec)
   float min_depth_y;       // Preferred upper swim bound (px)
@@ -40,43 +42,49 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         "neon_drift",
         "Neon Drift",
         true,
-        0x3BF4FF,  // Electric cyan core
-        0x0C5672,  // Deep aqua halo
-        0xC8FCFF,  // Crisp white-cyan eye/gill highlight
-        34.0f,
-        14.0f,
-        28.0f,
+        0x3CF6FF,  // Electric cyan core
+        0x0A4B66,  // Soft aqua bloom
+        0xD8FEFF,  // Crisp bright eye ring
+        48.0f,
+        19.0f,
+        4,
+        1.85f,
+        30.0f,
+        80.0f,
         74.0f,
-        76.0f,
-        220.0f,
+        215.0f,
     },
     {
         SpeciesId::EmberTetra,
         "ember_tetra",
         "Ember Tetra",
         true,
-        0xFF8C42,  // Warm coral-amber core
-        0x702B0E,  // Soft ember halo
-        0xFFE49E,  // Golden fin highlight
-        24.0f,
-        10.0f,
+        0xFF9342,  // Warm coral-amber core
+        0x66270B,  // Soft ember bloom
+        0xFFE8A8,  // Golden eye ring
         34.0f,
-        82.0f,
-        110.0f,
-        248.0f,
+        14.0f,
+        3,
+        1.55f,
+        36.0f,
+        88.0f,
+        112.0f,
+        244.0f,
     },
     {
         SpeciesId::MoonJelly,
         "moon_jelly",
         "Moon Jelly",
         false,
-        0xC47CFF,  // Soft violet core
-        0x461F73,  // Twilight glow
-        0xF1DCFF,  // Translucent bell rim
+        0xC882FF,  // Soft violet core
+        0x421C6E,  // Twilight bloom
+        0xF3E0FF,  // Translucent bell rim
+        26.0f,
         22.0f,
+        3,
+        1.60f,
         18.0f,
-        16.0f,
-        42.0f,
+        46.0f,
         58.0f,
         195.0f,
     },
@@ -86,14 +94,16 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         "Jade Loach",
         false,
         0x48F5A8,  // Luminous mint-jade core
-        0x0E5B3A,  // Deep emerald halo
-        0xD4FFEE,  // Dorsal shimmer
-        38.0f,
-        11.0f,
-        32.0f,
-        78.0f,
+        0x0D5436,  // Deep emerald bloom
+        0xD6FFEE,  // Bright eye ring
+        52.0f,
+        14.0f,
+        5,
+        1.65f,
+        34.0f,
+        84.0f,
         185.0f,
-        262.0f,
+        258.0f,
     },
 };
 

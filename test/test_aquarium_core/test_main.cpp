@@ -131,27 +131,35 @@ void test_touch_filter_zones_debounce_and_fault_rejection() {
   ev = filter.update(false, 0, 0, 230);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
 
-  // Valid upper-zone tap fires once after TOUCH_DEBOUNCE_MS and does not re-fire while held.
-  filter.update(true, 210, 60, 300);
-  ev = filter.update(true, 212, 62, 300 + config::TOUCH_DEBOUNCE_MS);
+  // Valid upper-zone tap with wild initial pen-down spike (x=40) followed by stable samples (~240).
+  // Drop-first + median-of-3 must ignore x=40 and align accurately at x=240.
+  filter.update(true, 40, 60, 300);
+  filter.update(true, 240, 60, 315);
+  filter.update(true, 242, 62, 330);
+  ev = filter.update(true, 239, 61, 300 + config::TOUCH_DEBOUNCE_MS + 5);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::FeedUpperZone),
                           static_cast<uint8_t>(ev.action));
+  TEST_ASSERT_EQUAL_INT16(240, ev.x);
+  TEST_ASSERT_EQUAL_INT16(61, ev.y);
 
   // Holding past cooldown must still NOT spam feed until finger releases.
-  ev = filter.update(true, 212, 62, 300 + config::TOUCH_DEBOUNCE_MS + config::FEED_TAP_COOLDOWN_MS + 50);
+  ev = filter.update(true, 240, 61,
+                     300 + config::TOUCH_DEBOUNCE_MS + config::FEED_TAP_COOLDOWN_MS + 50);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
 
   // Release then re-tap immediately inside cooldown must be blocked.
-  const uint32_t first_fire_ms = 300 + config::TOUCH_DEBOUNCE_MS;
+  const uint32_t first_fire_ms = 300 + config::TOUCH_DEBOUNCE_MS + 5;
   filter.update(false, 0, 0, first_fire_ms + 50);
   filter.update(true, 180, 50, first_fire_ms + 60);
+  filter.update(true, 180, 50, first_fire_ms + 80);
   ev = filter.update(true, 180, 50, first_fire_ms + 60 + config::TOUCH_DEBOUNCE_MS);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
 
   // Release then tap lower tank zone -> RippleLowerTank.
   filter.update(false, 0, 0, 1000);
   filter.update(true, 300, 220, 1100);
-  ev = filter.update(true, 300, 220, 1100 + config::TOUCH_DEBOUNCE_MS);
+  filter.update(true, 302, 222, 1120);
+  ev = filter.update(true, 301, 221, 1100 + config::TOUCH_DEBOUNCE_MS);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::RippleLowerTank),
                           static_cast<uint8_t>(ev.action));
 }
@@ -193,6 +201,42 @@ void test_save_roundtrip_corruption_recovery_and_unlock() {
   TEST_ASSERT_TRUE(recovered.isStateDirty());
 }
 
+// Rendering & Alignment — Tight horizontal feed drop and sparse 32x16 dirty tile grid
+void test_feed_alignment_and_dirty_tile_grid() {
+  AquariumSim sim;
+  sim.init(8080u, 195);
+
+  const int16_t tap_x = 360;
+  const uint8_t spawned = sim.feedAt(tap_x, 38);
+  TEST_ASSERT_TRUE(spawned >= config::PELLETS_PER_TAP_MIN);
+
+  for (uint8_t i = 0; i < config::MAX_PELLETS; ++i) {
+    const Pellet& p = sim.pellets()[i];
+    if (!p.active) {
+      continue;
+    }
+    TEST_ASSERT_TRUE(std::fabs(p.x - static_cast<float>(tap_x)) <=
+                     config::PELLET_SPAWN_SPREAD_X + 0.5f);
+  }
+
+  uint16_t tiles[config::TILE_ROWS]{};
+  sim.computeDirtyTiles(tiles, false, false);
+
+  uint16_t dirty_count = 0;
+  const uint16_t valid_cols_mask = static_cast<uint16_t>((1u << config::TILE_COLS) - 1u);
+  for (uint8_t r = 0; r < config::TILE_ROWS; ++r) {
+    TEST_ASSERT_EQUAL_UINT16(0u, tiles[r] & static_cast<uint16_t>(~valid_cols_mask));
+    for (uint8_t c = 0; c < config::TILE_COLS; ++c) {
+      if ((tiles[r] & (1u << c)) != 0u) {
+        ++dirty_count;
+      }
+    }
+  }
+  // Dirty tiles must be non-empty and far smaller than full 300-tile screen (sparse update).
+  TEST_ASSERT_TRUE(dirty_count > 0u);
+  TEST_ASSERT_TRUE(dirty_count < 160u);
+}
+
 // Reliability — Long endurance simulation (10 minutes simulated, large dt clamps, bounds safety)
 void test_endurance_and_large_dt_clamping() {
   AquariumSim sim;
@@ -214,7 +258,7 @@ void test_endurance_and_large_dt_clamping() {
     sim.step(33);
   }
 
-  // Every active fish must remain finite and within glass margins.
+  // Every active fish must remain finite, bounded in pitch, and within glass margins.
   for (uint8_t i = 0; i < config::MAX_FISH; ++i) {
     const Fish& f = sim.fishes()[i];
     if (!f.active) {
@@ -222,6 +266,8 @@ void test_endurance_and_large_dt_clamping() {
     }
     TEST_ASSERT_FALSE(std::isnan(f.x));
     TEST_ASSERT_FALSE(std::isnan(f.y));
+    TEST_ASSERT_FALSE(std::isnan(f.pitch));
+    TEST_ASSERT_TRUE(f.pitch >= -0.46f && f.pitch <= 0.46f);
     TEST_ASSERT_TRUE(f.x >= config::FISH_MARGIN_X - 0.1f);
     TEST_ASSERT_TRUE(f.x <= config::TANK_WIDTH - config::FISH_MARGIN_X + 0.1f);
     TEST_ASSERT_TRUE(f.y >= config::FISH_MIN_Y - 0.1f);
@@ -242,6 +288,7 @@ int main() {
   RUN_TEST(test_pellet_pool_bounded_under_spam);
   RUN_TEST(test_touch_filter_zones_debounce_and_fault_rejection);
   RUN_TEST(test_save_roundtrip_corruption_recovery_and_unlock);
+  RUN_TEST(test_feed_alignment_and_dirty_tile_grid);
   RUN_TEST(test_endurance_and_large_dt_clamping);
   return UNITY_END();
 }

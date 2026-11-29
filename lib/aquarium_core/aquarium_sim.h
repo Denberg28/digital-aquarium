@@ -36,6 +36,8 @@ class AquariumSim {
   uint8_t backlightLevel() const { return backlight_level_; }
 
   // Rendering helpers
+  void computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool include_kelp = true,
+                         bool include_surface = true) const;
   uint16_t computeDirtyBandMask() const;
   float elapsedSec() const { return elapsed_sec_; }
 
@@ -65,6 +67,8 @@ class AquariumSim {
   void updateRipples(float dt);
   void spawnBubble(float x, float y, uint8_t radius);
   void spawnRipple(float x, float y, float max_radius, float duration, bool is_feed_splash);
+  static void markTileRect(uint16_t out_rows[config::TILE_ROWS], int16_t x_min, int16_t y_min,
+                           int16_t x_max, int16_t y_max);
   static uint16_t markBandRange(int16_t y_min, int16_t y_max);
 
   Rng rng_;

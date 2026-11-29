@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp_idf_version.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 
@@ -22,10 +23,12 @@ aquarium::AquariumSim g_sim;
 aquarium::TouchFilter g_touch_filter;
 
 uint32_t g_last_frame_ms = 0;
+uint32_t g_last_touch_poll_ms = 0;
 uint32_t g_last_save_ms = 0;
 uint32_t g_fps_window_start_ms = 0;
 uint32_t g_fps_frame_count = 0;
-uint32_t g_fps_x10 = 300;
+uint32_t g_fps_x10 = 400;
+bool g_touch_active_prev = false;
 
 // Hardware — BOOT button (GPIO 0) fallback state
 bool g_boot_pressed = false;
@@ -46,17 +49,31 @@ void initSafeOutputs() {
   digitalWrite(board::PIN_AUDIO_AMP_EN, HIGH);  // Active-LOW amp enable -> HIGH keeps silent
 
   pinMode(board::PIN_BOOT_BUTTON, INPUT_PULLUP);
+  pinMode(board::PIN_TOUCH_IRQ, INPUT);         // XPT2046 PENIRQ (active LOW on press)
+}
+
+// Reliability — Portable ESP32 Task Watchdog init (supports Arduino-ESP32 Core 2.x and 3.x)
+void initTaskWatchdog() {
+#if ESP_IDF_VERSION_MAJOR >= 5
+  esp_task_wdt_config_t cfg{};
+  cfg.timeout_ms = board::WDT_TIMEOUT_SEC * 1000u;
+  cfg.idle_core_mask = 0;
+  cfg.trigger_panic = true;
+  esp_task_wdt_reconfigure(&cfg);
+#else
+  esp_task_wdt_init(board::WDT_TIMEOUT_SEC, true);
+#endif
+  esp_task_wdt_add(nullptr);
 }
 
 // Hardware — Interactive 4-corner resistive touch calibration persisted to NVS
 void runTouchCalibration() {
-  // Temporarily disable WDT while waiting for interactive user corner taps.
   esp_task_wdt_delete(nullptr);
 
   g_renderer.drawCalibrationPrompt(g_display);
   uint16_t cal_data[8] = {0};
-  const uint16_t fg = g_display.color565(0x3B, 0xF4, 0xFF);
-  const uint16_t bg = g_display.color565(0x03, 0x07, 0x0F);
+  const uint16_t fg = g_display.color565(0x3C, 0xF6, 0xFF);
+  const uint16_t bg = g_display.color565(0x02, 0x05, 0x0A);
   g_display.calibrateTouch(cal_data, fg, bg, 18);
   g_display.setTouchCalibrate(cal_data);
 
@@ -67,6 +84,7 @@ void runTouchCalibration() {
   }
 
   g_touch_filter.reset();
+  g_touch_active_prev = false;
   g_renderer.invalidateAll();
   g_last_frame_ms = millis();
 
@@ -90,7 +108,7 @@ void pollBootButton(uint32_t now_ms) {
     const uint32_t held_ms = static_cast<uint32_t>(now_ms - g_boot_press_start_ms);
     g_boot_pressed = false;
     if (!g_boot_cal_fired && held_ms >= board::BOOT_DEBOUNCE_MS) {
-      const uint8_t spawned = g_sim.feedAt(config::TANK_WIDTH / 2, 24);
+      const uint8_t spawned = g_sim.feedAt(config::TANK_WIDTH / 2, 28);
       Serial.printf("[boot] short-press fallback feed -> %u pellets\n",
                     static_cast<unsigned>(spawned));
     }
@@ -111,6 +129,34 @@ void persistStateIfDue(uint32_t now_ms, bool force_now) {
   } else {
     Serial.println(F("[storage] warning: NVS save failed; will retry"));
     g_last_save_ms = now_ms;
+  }
+}
+
+// Input — IRQ-gated shared-HSPI touch polling (~60 Hz max)
+// Avoids locking/switching the shared HSPI bus when no touch is present.
+void pollTouchInput(uint32_t now_ms) {
+  if (static_cast<uint32_t>(now_ms - g_last_touch_poll_ms) < board::TOUCH_POLL_INTERVAL_MS) {
+    return;
+  }
+  g_last_touch_poll_ms = now_ms;
+
+  const bool irq_low = (digitalRead(board::PIN_TOUCH_IRQ) == LOW);
+  if (!irq_low && !g_touch_active_prev) {
+    return;
+  }
+
+  uint16_t raw_x = 0;
+  uint16_t raw_y = 0;
+  const bool touched = irq_low && g_display.getTouch(&raw_x, &raw_y);
+  g_touch_active_prev = touched;
+
+  const aquarium::TouchEvent ev = g_touch_filter.update(
+      touched, static_cast<int16_t>(raw_x), static_cast<int16_t>(raw_y), now_ms);
+
+  if (ev.action == aquarium::TouchAction::FeedUpperZone) {
+    g_sim.feedAt(ev.x, ev.y);
+  } else if (ev.action == aquarium::TouchAction::RippleLowerTank) {
+    g_sim.tapWaterAt(ev.x, ev.y);
   }
 }
 
@@ -148,20 +194,20 @@ void setup() {
     g_display.setTouchCalibrate(cal_data);
     Serial.println(F("[touch] loaded calibration from NVS"));
   } else {
-    Serial.println(F("[touch] using default E32R40T bounds (hold BOOT 3s to calibrate)"));
+    Serial.println(F("[touch] using calibrated E32R40T landscape bounds (hold BOOT 3s to recalibrate)"));
   }
 
   if (!g_renderer.begin(g_display)) {
-    Serial.println(F("[render] FATAL: failed to allocate 480x32 band sprite"));
+    Serial.println(F("[render] FATAL: failed to allocate ping-pong DMA strip buffers"));
   } else {
     g_renderer.render(g_display, g_sim);
   }
 
   // Reliability — Enable ESP32 Task Watchdog Timer to auto-recover from any lockup
-  esp_task_wdt_init(board::WDT_TIMEOUT_SEC, true);
-  esp_task_wdt_add(nullptr);
+  initTaskWatchdog();
 
   g_last_frame_ms = millis();
+  g_last_touch_poll_ms = g_last_frame_ms;
   g_last_save_ms = g_last_frame_ms;
   g_fps_window_start_ms = g_last_frame_ms;
   Serial.printf("[boot] ready. free_heap=%lu bytes (type 'help' for CLI)\n",
@@ -182,6 +228,7 @@ void loop() {
   }
   if (cli_actions.request_reset_save) {
     g_storage.clearAquariumState();
+    g_storage.clearTouchCalibration();
     g_sim.init(esp_random(), board::BACKLIGHT_DEFAULT);
     g_display.setBrightness(g_sim.backlightLevel());
     g_renderer.invalidateAll();
@@ -196,20 +243,10 @@ void loop() {
   // Hardware fallback — BOOT button short press feeds, 3s hold calibrates touch
   pollBootButton(now_ms);
 
-  // Input — Sample resistive touch over shared HSPI and pass through debouncing filter
-  uint16_t raw_x = 0;
-  uint16_t raw_y = 0;
-  const bool touched = g_display.getTouch(&raw_x, &raw_y);
-  const aquarium::TouchEvent ev =
-      g_touch_filter.update(touched, static_cast<int16_t>(raw_x), static_cast<int16_t>(raw_y), now_ms);
+  // Input — IRQ-gated resistive touch polling
+  pollTouchInput(now_ms);
 
-  if (ev.action == aquarium::TouchAction::FeedUpperZone) {
-    g_sim.feedAt(ev.x, ev.y);
-  } else if (ev.action == aquarium::TouchAction::RippleLowerTank) {
-    g_sim.tapWaterAt(ev.x, ev.y);
-  }
-
-  // Simulation & Rendering — Paced ~30 FPS loop with clamped dt
+  // Simulation & Rendering — Paced ~40 FPS loop with clamped dt and ping-pong DMA tiles
   const uint32_t dt_ms = static_cast<uint32_t>(now_ms - g_last_frame_ms);
   if (dt_ms >= config::TARGET_FRAME_MS) {
     g_last_frame_ms = now_ms;
@@ -226,6 +263,6 @@ void loop() {
 
     persistStateIfDue(now_ms, false);
   } else {
-    delay(2);  // Yield briefly to FreeRTOS idle task without delaying touch response
+    delay(1);
   }
 }

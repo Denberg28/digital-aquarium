@@ -3,6 +3,19 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.2] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Fixed (from LAFVIN E32R40T Hardware Feedback)
+- **Horizontal stripe glitches & ghost trails**: Replaced single-buffer full-width `pushSprite` loop (DMA buffer overwrite hazard) with double-buffered **ping-pong DMA strips** (`2 x 480x16` = 30 KB, `waitDMA()` + `pushImageDMA`) and a generously padded **`15x20` (`32x16 px`) dirty tile grid** (`prev | curr`) that cleanly erases all moved pixels.
+- **Mirrored touch-to-feed alignment**: Inverted default E32R40T landscape Y-axis raw bounds (`TOUCH_RAW_Y_MIN = 3850`, `TOUCH_RAW_Y_MAX = 260`), upgraded `TouchFilter` to **drop-first + median-of-3** coordinate sampling, and tightened pellet spawn spread (`±10 px`) directly aligned under tapped X/Y.
+- **Slow / choppy frame rate**: Coalesced dirty tile horizontal runs skip untouched dark water (5×–8× less SPI data), raised display SPI write clock to `55 MHz`, gated XPT2046 reads on `PIN_TOUCH_IRQ` (GPIO 36, ~60 Hz max) to eliminate shared-HSPI polling stalls, added a 256-entry `sin` LUT, and raised target cadence to `40 FPS`.
+
+### Changed
+- **Bold modern kinetic-bone fish design**: Removed outer polygon outline lines so floating bold rounded glowing bones (`drawWideLine` nose chevron `>`, hollow ring eye `o`, undulating curved rib arcs `(((`, and swinging open tail fork `>`) travel along a smooth sine-wave spine with vertical pitch tilt toward food.
+- **Arduino IDE compatibility**: Added `#ifndef AQUARIUM_VERSION` fallback in `include/board_config.h` and dual ESP-IDF 4.x / 5.x (`Arduino-ESP32` Core 2.x & 3.x) Task Watchdog init in `src/main.cpp`.
+
+---
+
 ## [0.1.0-rc.1] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Added

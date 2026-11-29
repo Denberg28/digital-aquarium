@@ -3,16 +3,20 @@
 #include <LovyanGFX.hpp>
 #include <cstdint>
 
+#include "aquarium_config.h"
 #include "aquarium_sim.h"
 #include "display_driver.h"
 
 namespace ui {
 
-// UI — Band-buffered neon vector renderer
-// Uses a single static 480x32 RGB565 LGFX_Sprite (~30 KB SRAM) and dirty-band tracking
-// to achieve flicker-free 30 FPS rendering on ESP32-32E without PSRAM.
+// UI — Ping-pong DMA dirty-tile neon renderer
+// Uses two pre-allocated static DMA strip buffers (480x16x2 B each = 30 KB total)
+// and a 15x20 dirty tile grid (prev | curr) to guarantee zero DMA tearing,
+// zero ghost trails, and high FPS on ESP32-32E without PSRAM.
 class AquariumRenderer {
  public:
+  ~AquariumRenderer();
+
   bool begin(hw::AquariumDisplay& display);
   void invalidateAll();
   void render(hw::AquariumDisplay& display, const aquarium::AquariumSim& sim);
@@ -21,21 +25,36 @@ class AquariumRenderer {
   void drawCalibrationPrompt(hw::AquariumDisplay& display);
 
  private:
-  void drawWaterBackdrop(int16_t band_y, float elapsed_sec);
-  void drawSeaweeds(int16_t band_y, const aquarium::AquariumSim& sim);
-  void drawRipples(int16_t band_y, const aquarium::AquariumSim& sim);
-  void drawBubbles(int16_t band_y, const aquarium::AquariumSim& sim);
-  void drawPellets(int16_t band_y, const aquarium::AquariumSim& sim);
-  void drawFishes(int16_t band_y, const aquarium::AquariumSim& sim);
-  void drawSingleFish(int16_t band_y, const aquarium::Fish& fish, float elapsed_sec);
+  void renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                    const aquarium::AquariumSim& sim);
+  void drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                         float elapsed_sec);
+  void drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                    const aquarium::AquariumSim& sim);
+  void drawRipples(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                   const aquarium::AquariumSim& sim);
+  void drawBubbles(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                   const aquarium::AquariumSim& sim);
+  void drawPellets(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                   const aquarium::AquariumSim& sim);
+  void drawFishes(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                  const aquarium::AquariumSim& sim);
+  void drawBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                    const aquarium::Fish& fish, float elapsed_sec);
 
+  float fastSin(float rad) const;
   static uint16_t rgb888To565(uint32_t rgb);
   static uint16_t blendRgb888To565(uint32_t from_rgb, uint32_t to_rgb, float t);
 
-  LGFX_Sprite band_;
+  uint16_t* dma_buf_[2] = {nullptr, nullptr};
+  LGFX_Sprite sprites_[2];
   bool ready_ = false;
-  uint16_t prev_dirty_mask_ = 0x03FFu;
+  bool force_full_redraw_ = true;
+  uint32_t frame_counter_ = 0;
+
+  uint16_t prev_tiles_[config::TILE_ROWS]{};
   uint16_t bg_row_colors_[config::TANK_HEIGHT]{};
+  float sin_lut_[256]{};
 };
 
 }  // namespace ui

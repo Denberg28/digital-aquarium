@@ -111,9 +111,12 @@ void AquariumSim::spawnFishAtSlot(uint8_t slot, SpeciesId species) {
 }
 
 // Simulation — User feeding and water-tap interactions
-uint8_t AquariumSim::feedAt(int16_t tap_x, int16_t /*tap_y*/) {
-  const float drop_x = clampFloat(static_cast<float>(tap_x), 24.0f,
-                                  static_cast<float>(config::TANK_WIDTH - 24));
+uint8_t AquariumSim::feedAt(int16_t tap_x, int16_t tap_y) {
+  const float drop_x = clampFloat(static_cast<float>(tap_x), 20.0f,
+                                  static_cast<float>(config::TANK_WIDTH - 20));
+  const float drop_y = clampFloat(static_cast<float>(tap_y),
+                                  static_cast<float>(config::WATER_SURFACE_Y + 3),
+                                  static_cast<float>(config::WATER_SURFACE_Y + 34));
   const uint8_t desired = static_cast<uint8_t>(
       rng_.rangeInt(config::PELLETS_PER_TAP_MIN, config::PELLETS_PER_TAP_MAX));
 
@@ -124,23 +127,23 @@ uint8_t AquariumSim::feedAt(int16_t tap_x, int16_t /*tap_y*/) {
       p = Pellet{};
       p.active = true;
       p.on_floor = false;
-      p.x = clampFloat(drop_x + rng_.rangeFloat(-22.0f, 22.0f), 14.0f,
-                       static_cast<float>(config::TANK_WIDTH - 14));
-      p.y = static_cast<float>(config::WATER_SURFACE_Y) + rng_.rangeFloat(2.0f, 10.0f);
-      p.vx = rng_.rangeFloat(-12.0f, 12.0f);
+      p.x = clampFloat(drop_x + rng_.rangeFloat(-config::PELLET_SPAWN_SPREAD_X,
+                                                config::PELLET_SPAWN_SPREAD_X),
+                       14.0f, static_cast<float>(config::TANK_WIDTH - 14));
+      p.y = drop_y + rng_.rangeFloat(-3.0f, 6.0f);
+      p.vx = rng_.rangeFloat(-6.0f, 6.0f);
       p.vy = rng_.rangeFloat(config::PELLET_SINK_SPEED_MIN, config::PELLET_SINK_SPEED_MAX);
       p.drift_phase = rng_.rangeFloat(0.0f, kTwoPi);
       p.floor_age = 0.0f;
-      p.radius = static_cast<uint8_t>(rng_.rangeInt(2, 4));
+      p.radius = static_cast<uint8_t>(rng_.rangeInt(3, 4));
       ++spawned;
     }
   }
 
-  // Always show a tactile water-surface splash even when pellet pool is already full.
-  spawnRipple(drop_x, static_cast<float>(config::WATER_SURFACE_Y + 3), 30.0f, 0.70f, true);
+  // Always show a tactile water-surface splash directly aligned at tap X.
+  spawnRipple(drop_x, static_cast<float>(config::WATER_SURFACE_Y + 3), 28.0f, 0.65f, true);
   if (spawned > 0) {
-    spawnBubble(drop_x + rng_.rangeFloat(-10.0f, 10.0f),
-                static_cast<float>(config::WATER_SURFACE_Y + 14), 2);
+    spawnBubble(drop_x + rng_.rangeFloat(-6.0f, 6.0f), drop_y + 8.0f, 3);
     ++total_feeds_;
     state_dirty_ = true;
   }
@@ -456,8 +459,13 @@ void AquariumSim::updateFish(Fish& fish, float dt) {
     fish.facing = -1;
   }
 
+  // Smooth vertical pitch angle so kinetic bones tilt naturally when climbing/diving for food.
+  const float horiz = std::max(16.0f, std::fabs(fish.vx));
+  const float target_pitch = clampFloat(std::atan2(fish.vy, horiz), -0.45f, 0.45f);
+  fish.pitch += (target_pitch - fish.pitch) * clampFloat(6.0f * dt, 0.0f, 1.0f);
+
   const float speed_mag = std::sqrt(fish.vx * fish.vx + fish.vy * fish.vy);
-  fish.swim_phase += dt * (4.2f + speed_mag * 0.14f);
+  fish.swim_phase += dt * (4.6f + speed_mag * 0.14f);
   if (fish.swim_phase > kTwoPi) {
     fish.swim_phase -= kTwoPi;
   }
@@ -562,6 +570,96 @@ void AquariumSim::spawnRipple(float x, float y, float max_radius, float duration
   r.duration = duration;
 }
 
+void AquariumSim::markTileRect(uint16_t out_rows[config::TILE_ROWS], int16_t x_min, int16_t y_min,
+                               int16_t x_max, int16_t y_max) {
+  if (x_max < 0 || x_min >= config::TANK_WIDTH || y_max < 0 || y_min >= config::TANK_HEIGHT) {
+    return;
+  }
+  const int16_t cx0 = std::max<int16_t>(0, x_min);
+  const int16_t cx1 = std::min<int16_t>(config::TANK_WIDTH - 1, x_max);
+  const int16_t cy0 = std::max<int16_t>(0, y_min);
+  const int16_t cy1 = std::min<int16_t>(config::TANK_HEIGHT - 1, y_max);
+
+  const uint8_t col0 = static_cast<uint8_t>(cx0 / config::TILE_WIDTH);
+  const uint8_t col1 = static_cast<uint8_t>(cx1 / config::TILE_WIDTH);
+  const uint8_t row0 = static_cast<uint8_t>(cy0 / config::TILE_HEIGHT);
+  const uint8_t row1 = static_cast<uint8_t>(cy1 / config::TILE_HEIGHT);
+
+  uint16_t col_bits = 0;
+  for (uint8_t c = col0; c <= col1 && c < config::TILE_COLS; ++c) {
+    col_bits |= static_cast<uint16_t>(1u << c);
+  }
+  for (uint8_t r = row0; r <= row1 && r < config::TILE_ROWS; ++r) {
+    out_rows[r] |= col_bits;
+  }
+}
+
+void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool include_kelp,
+                                    bool include_surface) const {
+  for (uint8_t r = 0; r < config::TILE_ROWS; ++r) {
+    out_rows[r] = 0;
+  }
+
+  if (include_surface) {
+    markTileRect(out_rows, 0, config::WATER_SURFACE_Y - 4, config::TANK_WIDTH - 1,
+                 config::WATER_SURFACE_Y + 6);
+  }
+
+  if (include_kelp) {
+    for (const auto& sw : seaweeds_) {
+      const int16_t half_w = static_cast<int16_t>(sw.sway_amp + 10.0f);
+      const int16_t bx = static_cast<int16_t>(sw.base_x);
+      const int16_t top = static_cast<int16_t>(config::SUBSTRATE_TOP_Y - sw.height - 8);
+      markTileRect(out_rows, bx - half_w, top, bx + half_w, config::SUBSTRATE_TOP_Y + 6);
+    }
+  }
+
+  for (const auto& fish : fishes_) {
+    if (!fish.active) {
+      continue;
+    }
+    const SpeciesDef& def = getSpeciesDef(fish.species);
+    // Generous envelope covering bold neon strokes, wave amplitude, tail swing, and pitch tilt.
+    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.72f + 14.0f);
+    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.75f +
+                                               def.body_length_px * 0.30f + 12.0f);
+    const int16_t fx = static_cast<int16_t>(fish.x);
+    const int16_t fy = static_cast<int16_t>(fish.y);
+    markTileRect(out_rows, fx - pad_x, fy - pad_y, fx + pad_x, fy + pad_y);
+  }
+
+  for (const auto& p : pellets_) {
+    if (!p.active) {
+      continue;
+    }
+    const int16_t pad = static_cast<int16_t>(p.radius + 7);
+    const int16_t px = static_cast<int16_t>(p.x);
+    const int16_t py = static_cast<int16_t>(p.y);
+    markTileRect(out_rows, px - pad, py - pad, px + pad, py + pad);
+  }
+
+  for (const auto& b : bubbles_) {
+    if (!b.active) {
+      continue;
+    }
+    const int16_t pad = static_cast<int16_t>(b.radius + 6);
+    const int16_t bx = static_cast<int16_t>(b.x);
+    const int16_t by = static_cast<int16_t>(b.y);
+    markTileRect(out_rows, bx - pad, by - pad, bx + pad, by + pad);
+  }
+
+  for (const auto& r : ripples_) {
+    if (!r.active) {
+      continue;
+    }
+    const int16_t rx_pad = static_cast<int16_t>(r.max_radius + 5.0f);
+    const int16_t ry_pad = static_cast<int16_t>(r.max_radius * 0.45f + 5.0f);
+    const int16_t rx = static_cast<int16_t>(r.x);
+    const int16_t ry = static_cast<int16_t>(r.y);
+    markTileRect(out_rows, rx - rx_pad, ry - ry_pad, rx + rx_pad, ry + ry_pad);
+  }
+}
+
 uint16_t AquariumSim::markBandRange(int16_t y_min, int16_t y_max) {
   if (y_max < 0 || y_min >= config::TANK_HEIGHT) {
     return 0;
@@ -579,52 +677,15 @@ uint16_t AquariumSim::markBandRange(int16_t y_min, int16_t y_max) {
 }
 
 uint16_t AquariumSim::computeDirtyBandMask() const {
-  // Always keep water surface band (band 0) and swaying seaweed floor bands active.
-  uint16_t mask = markBandRange(config::WATER_SURFACE_Y - 4, config::WATER_SURFACE_Y + 6);
-
-  for (const auto& sw : seaweeds_) {
-    const int16_t top = static_cast<int16_t>(config::SUBSTRATE_TOP_Y - sw.height - 8);
-    mask |= markBandRange(top, config::TANK_HEIGHT - 1);
-  }
-
-  for (const auto& fish : fishes_) {
-    if (!fish.active) {
-      continue;
+  uint16_t tiles[config::TILE_ROWS]{};
+  computeDirtyTiles(tiles, true, true);
+  uint16_t band_mask = 0;
+  for (uint8_t r = 0; r < config::TILE_ROWS; ++r) {
+    if (tiles[r] != 0u) {
+      band_mask |= static_cast<uint16_t>(1u << (r / 2));
     }
-    const SpeciesDef& def = getSpeciesDef(fish.species);
-    const int16_t half_h = static_cast<int16_t>(def.body_height_px * 0.9f + 12.0f);
-    mask |= markBandRange(static_cast<int16_t>(fish.y) - half_h,
-                          static_cast<int16_t>(fish.y) + half_h);
   }
-
-  for (const auto& p : pellets_) {
-    if (!p.active) {
-      continue;
-    }
-    const int16_t margin = static_cast<int16_t>(p.radius + 5);
-    mask |= markBandRange(static_cast<int16_t>(p.y) - margin,
-                          static_cast<int16_t>(p.y) + margin);
-  }
-
-  for (const auto& b : bubbles_) {
-    if (!b.active) {
-      continue;
-    }
-    const int16_t margin = static_cast<int16_t>(b.radius + 3);
-    mask |= markBandRange(static_cast<int16_t>(b.y) - margin,
-                          static_cast<int16_t>(b.y) + margin);
-  }
-
-  for (const auto& r : ripples_) {
-    if (!r.active) {
-      continue;
-    }
-    const int16_t margin = static_cast<int16_t>(r.max_radius * 0.55f + 4.0f);
-    mask |= markBandRange(static_cast<int16_t>(r.y) - margin,
-                          static_cast<int16_t>(r.y) + margin);
-  }
-
-  return mask;
+  return band_mask;
 }
 
 uint8_t AquariumSim::activeFishCount() const {

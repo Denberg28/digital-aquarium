@@ -29,6 +29,7 @@ struct Fish {
   float target_y = 160.0f;
 
   int8_t facing = 1;           // +1 right, -1 left
+  float pitch = 0.0f;          // Smooth vertical swim tilt (radians, -0.45..+0.45)
   float hunger = 0.55f;        // 0.0 = full, 1.0 = very hungry
   float swim_phase = 0.0f;     // Tail/body oscillation phase (radians)
   float state_timer = 2.0f;    // Remaining time in current cruise/pause/startle phase (sec)
