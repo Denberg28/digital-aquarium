@@ -5,31 +5,62 @@
 
 namespace aquarium {
 
-// Fauna — Species archetype identifiers
-// Starter species are unlocked locally at boot; marketplace species remain locked
-// until unlocked by the future Wi-Fi marketplace phase via AquariumSim::unlockSpecies().
+// Environment — Six complete aquarium biomes (original Iwagumi + 5 new themed aquariums)
+// Swipe left/right across the touchscreen (or send `tank <0-5>` / `next` over Serial) to switch.
+enum class TankBiomeId : uint8_t {
+  IwagumiNature = 0,     // 1/6: Takashi Amano Seiryu stones, spider driftwood & Vallisneria
+  ZenKoiPond = 1,        // 2/6: Floating lily pads, pink lotus bloom & river stones
+  CoralReefLagoon = 2,   // 3/6: Sculpted reef shelves, branching Staghorn coral & anemones
+  BambooSanctuary = 3,   // 4/6: Underwater bamboo culms, temple slate & serene jade fronds
+  AbyssalTrench = 4,     // 5/6: Volcanic basalt canyon & glowing hydrothermal vents
+  AmazonBlackwater = 5,  // 6/6: Overhanging cypress root arches, tannin tint & Amazon swords
+  Count = 6
+};
+
+// Fauna — Distinct Bold Kinetic-Bone breed morphology styles (single-pass crisp vector strokes)
+enum class FishBreedStyle : uint8_t {
+  SleekTetra = 0,    // Classic crisp `> o ((( >` kinetic bone silhouette
+  RoyalKoi = 1,      // Elongated 4-rib koi frame + twin curved whisker barbels
+  ReefClown = 2,     // Plump buoyant reef body + contrasting white/accent center bone stripe
+  VeilBetta = 3,     // Graceful slender body + dramatic sweeping triple-ray silk veil tail
+  DeepAngler = 4,    // Deep-sea bone frame + delicate curved glowing bioluminescent esca lure
+  AmazonDiscus = 5   // Tall noble disc-shaped 4-rib curved silhouette + crown chevron
+};
+
+// Fauna — Species archetype identifiers (0..3 preserved for save compatibility; 4..13 = 5 new tank pairs)
 enum class SpeciesId : uint8_t {
-  NeonDrift = 0,   // Starter: bold luminous cyan kinetic-bone fish (`><(((o>` inspired)
-  EmberTetra = 1,  // Starter: compact coral-amber kinetic-bone companion
-  MoonJelly = 2,   // Future marketplace: bioluminescent lavender drifter
-  JadeLoach = 3,   // Future marketplace: sleek emerald bottom-cruiser
-  Count = 4
+  NeonDrift = 0,        // Tank 0 (Iwagumi): bold luminous cyan kinetic-bone fish
+  EmberTetra = 1,       // Tank 0 (Iwagumi): warm coral-amber kinetic-bone companion
+  MoonJelly = 2,        // Future marketplace: bioluminescent lavender drifter
+  JadeLoach = 3,        // Future marketplace: sleek emerald bottom-cruiser
+  KohakuKoi = 4,        // Tank 1 (Zen Koi Pond): crimson-and-white royal koi with barbels
+  YamabukiKoi = 5,      // Tank 1 (Zen Koi Pond): warm metallic-gold koi with barbels
+  ReefClown = 6,        // Tank 2 (Coral Reef): tangerine ocellaris clownfish with white stripes
+  RegalTang = 7,        // Tank 2 (Coral Reef): electric cobalt blue tang with golden tail accent
+  SapphireBetta = 8,    // Tank 3 (Bamboo Sanctuary): electric sapphire halfmoon veil betta
+  RoseBetta = 9,        // Tank 3 (Bamboo Sanctuary): vivid magenta-rose halfmoon veil betta
+  LanternAngler = 10,   // Tank 4 (Abyssal Trench): biolume aqua angler with glowing nose lure
+  GhostDragonet = 11,   // Tank 4 (Abyssal Trench): electric violet deep-sea dragonet with lure
+  TurquoiseDiscus = 12, // Tank 5 (Amazon Blackwater): tall luminous turquoise discus
+  PigeonDiscus = 13,    // Tank 5 (Amazon Blackwater): tall warm ember-gold discus
+  Count = 14
 };
 
 // Fauna — Authoritative species definition table
-// Edit colors (RGB888), bone scale, rib count, stroke boldness, or speed/depth bands here.
+// Edit colors (RGB888), bone scale, rib count, stroke boldness, breed morphology, or speed/depth here.
 struct SpeciesDef {
   SpeciesId id;
   const char* slug;
   const char* display_name;
   bool starter_unlocked;
+  FishBreedStyle breed_style;
   uint32_t core_color;     // Bright bold inner neon stroke (RGB888)
-  uint32_t glow_color;     // Soft outer bloom stroke (RGB888)
-  uint32_t accent_color;   // Eye ring / front highlight (RGB888)
-  float body_length_px;    // Total visual length excluding glow margin
+  uint32_t glow_color;     // Secondary / stripe / tail accent color (RGB888)
+  uint32_t accent_color;   // Eye ring / lure / front highlight (RGB888)
+  float body_length_px;    // Total visual length
   float body_height_px;    // Peak rib height
   uint8_t rib_count;       // Floating curved ribs emphasizing kinetic bone wave
-  float stroke_radius_px;  // Core stroke half-width (1.4..2.2 px = bold modern line weight)
+  float stroke_radius_px;  // Core stroke half-width (1.25..1.70 px = crisp bold line weight)
   float cruise_speed;      // Relaxed wandering speed (px/sec)
   float chase_speed;       // Excited feeding speed (px/sec)
   float min_depth_y;       // Preferred upper swim bound (px)
@@ -38,72 +69,65 @@ struct SpeciesDef {
 
 constexpr SpeciesDef kSpeciesCatalog[] = {
     {
-        SpeciesId::NeonDrift,
-        "neon_drift",
-        "Neon Drift",
-        true,
-        0x00F6FF,  // Vivid electric cyan core
-        0x074159,  // Clean deep aqua accent
-        0xE8FFFF,  // Crisp bright eye ring
-        58.0f,
-        22.0f,
-        3,
-        1.65f,
-        30.0f,
-        82.0f,
-        78.0f,
-        212.0f,
+        SpeciesId::NeonDrift, "neon_drift", "Neon Drift", true, FishBreedStyle::SleekTetra,
+        0x00F6FF, 0x074159, 0xE8FFFF, 58.0f, 22.0f, 3, 1.65f, 30.0f, 82.0f, 78.0f, 212.0f,
     },
     {
-        SpeciesId::EmberTetra,
-        "ember_tetra",
-        "Ember Tetra",
-        true,
-        0xFF822E,  // Vivid warm coral-orange core
-        0x5E2408,  // Clean ember accent
-        0xFFF0C2,  // Crisp golden eye ring
-        44.0f,
-        17.0f,
-        3,
-        1.35f,
-        36.0f,
-        90.0f,
-        112.0f,
-        242.0f,
+        SpeciesId::EmberTetra, "ember_tetra", "Ember Tetra", true, FishBreedStyle::SleekTetra,
+        0xFF822E, 0x5E2408, 0xFFF0C2, 44.0f, 17.0f, 3, 1.35f, 36.0f, 90.0f, 112.0f, 242.0f,
     },
     {
-        SpeciesId::MoonJelly,
-        "moon_jelly",
-        "Moon Jelly",
-        false,
-        0xD28EFF,  // Vivid violet core
-        0x421C6E,  // Twilight accent
-        0xF5E6FF,  // Translucent bell rim
-        32.0f,
-        24.0f,
-        3,
-        1.30f,
-        18.0f,
-        46.0f,
-        66.0f,
-        195.0f,
+        SpeciesId::MoonJelly, "moon_jelly", "Moon Jelly", false, FishBreedStyle::SleekTetra,
+        0xD28EFF, 0x421C6E, 0xF5E6FF, 32.0f, 24.0f, 3, 1.30f, 18.0f, 46.0f, 66.0f, 195.0f,
     },
     {
-        SpeciesId::JadeLoach,
-        "jade_loach",
-        "Jade Loach",
-        false,
-        0x3BFF9E,  // Vivid mint-jade core
-        0x0B4D30,  // Emerald accent
-        0xDCFFEE,  // Bright eye ring
-        62.0f,
-        17.0f,
-        4,
-        1.45f,
-        34.0f,
-        86.0f,
-        185.0f,
-        254.0f,
+        SpeciesId::JadeLoach, "jade_loach", "Jade Loach", false, FishBreedStyle::SleekTetra,
+        0x3BFF9E, 0x0B4D30, 0xDCFFEE, 62.0f, 17.0f, 4, 1.45f, 34.0f, 86.0f, 185.0f, 254.0f,
+    },
+    // Tank 1 — Zen Koi Pond
+    {
+        SpeciesId::KohakuKoi, "kohaku_koi", "Kohaku Koi", true, FishBreedStyle::RoyalKoi,
+        0xFF4757, 0xFFF5F5, 0xFFFFFF, 64.0f, 23.0f, 4, 1.65f, 24.0f, 68.0f, 76.0f, 220.0f,
+    },
+    {
+        SpeciesId::YamabukiKoi, "yamabuki_koi", "Yamabuki Ogon", true, FishBreedStyle::RoyalKoi,
+        0xFFD338, 0xFFF7D1, 0xFFFDF0, 58.0f, 21.0f, 4, 1.50f, 26.0f, 72.0f, 96.0f, 238.0f,
+    },
+    // Tank 2 — Coral Reef Lagoon
+    {
+        SpeciesId::ReefClown, "reef_clown", "Ocellaris Clown", true, FishBreedStyle::ReefClown,
+        0xFF7B24, 0xFFFFFF, 0xFFF4E6, 46.0f, 24.0f, 3, 1.55f, 32.0f, 86.0f, 118.0f, 244.0f,
+    },
+    {
+        SpeciesId::RegalTang, "regal_tang", "Regal Blue Tang", true, FishBreedStyle::ReefClown,
+        0x2E8CFF, 0xFFE638, 0xD6EEFF, 52.0f, 23.0f, 3, 1.55f, 35.0f, 92.0f, 72.0f, 210.0f,
+    },
+    // Tank 3 — Bamboo Lotus Sanctuary
+    {
+        SpeciesId::SapphireBetta, "sapphire_betta", "Sapphire Betta", true, FishBreedStyle::VeilBetta,
+        0x22D3FF, 0x6A8CFF, 0xE6FAFF, 52.0f, 21.0f, 3, 1.50f, 23.0f, 74.0f, 82.0f, 216.0f,
+    },
+    {
+        SpeciesId::RoseBetta, "rose_betta", "Rose Petal Betta", true, FishBreedStyle::VeilBetta,
+        0xFF5CA8, 0xFF9ED2, 0xFFEAF5, 48.0f, 20.0f, 3, 1.45f, 25.0f, 78.0f, 108.0f, 238.0f,
+    },
+    // Tank 4 — Abyssal Biolume Trench
+    {
+        SpeciesId::LanternAngler, "lantern_angler", "Lantern Angler", true, FishBreedStyle::DeepAngler,
+        0x1CE8C8, 0x64FFE8, 0xB8FFF8, 56.0f, 22.0f, 3, 1.60f, 22.0f, 72.0f, 104.0f, 242.0f,
+    },
+    {
+        SpeciesId::GhostDragonet, "ghost_dragonet", "Ghost Dragonet", true, FishBreedStyle::DeepAngler,
+        0xB87AFF, 0x5CE6FF, 0xF0E6FF, 50.0f, 20.0f, 3, 1.45f, 26.0f, 76.0f, 76.0f, 222.0f,
+    },
+    // Tank 5 — Amazon Blackwater Roots
+    {
+        SpeciesId::TurquoiseDiscus, "turquoise_discus", "Turquoise Discus", true, FishBreedStyle::AmazonDiscus,
+        0x1FF0D8, 0x74B9FF, 0xE6FFFC, 48.0f, 30.0f, 4, 1.55f, 21.0f, 66.0f, 86.0f, 218.0f,
+    },
+    {
+        SpeciesId::PigeonDiscus, "pigeon_discus", "Pigeon Discus", true, FishBreedStyle::AmazonDiscus,
+        0xFF8C3B, 0xFFD166, 0xFFF3D6, 45.0f, 28.0f, 4, 1.45f, 22.0f, 68.0f, 110.0f, 236.0f,
     },
 };
 
@@ -114,7 +138,12 @@ constexpr uint32_t speciesBit(SpeciesId id) {
 }
 
 constexpr uint32_t kStarterUnlockedMask =
-    speciesBit(SpeciesId::NeonDrift) | speciesBit(SpeciesId::EmberTetra);
+    speciesBit(SpeciesId::NeonDrift) | speciesBit(SpeciesId::EmberTetra) |
+    speciesBit(SpeciesId::KohakuKoi) | speciesBit(SpeciesId::YamabukiKoi) |
+    speciesBit(SpeciesId::ReefClown) | speciesBit(SpeciesId::RegalTang) |
+    speciesBit(SpeciesId::SapphireBetta) | speciesBit(SpeciesId::RoseBetta) |
+    speciesBit(SpeciesId::LanternAngler) | speciesBit(SpeciesId::GhostDragonet) |
+    speciesBit(SpeciesId::TurquoiseDiscus) | speciesBit(SpeciesId::PigeonDiscus);
 
 inline const SpeciesDef& getSpeciesDef(SpeciesId id) {
   const uint8_t idx = static_cast<uint8_t>(id);
@@ -128,7 +157,114 @@ inline bool isValidSpeciesId(uint8_t raw_id) {
   return raw_id < kSpeciesCount;
 }
 
-// Fauna — Distinct vivid child fish neon palettes (intentionally different from cyan & coral parents)
+// Environment — Authoritative 6-aquarium biome catalog (palette, flora anchors, vents, landmarks)
+struct TankThemeDef {
+  TankBiomeId id;
+  const char* slug;
+  const char* display_name;
+  SpeciesId species_a;
+  SpeciesId species_b;
+  uint32_t bg_top_rgb;
+  uint32_t surface_line_rgb;
+  uint32_t surface_glow_rgb;
+  uint32_t substrate_rgb;
+  uint32_t pebble_rgb;
+  uint32_t flora_core_rgb;
+  uint32_t mote_rgb;
+  uint32_t bubble_rim_rgb;
+  uint32_t accent_a_rgb;
+  uint32_t accent_b_rgb;
+  float flora_x[5];
+  float flora_h[5];
+  float vent_x[3];
+  float landmark_x[4];
+  float landmark_y[4];
+};
+
+constexpr TankThemeDef kTankCatalog[] = {
+    {
+        TankBiomeId::IwagumiNature, "iwagumi", "IWAGUMI NATURE",
+        SpeciesId::NeonDrift, SpeciesId::EmberTetra,
+        0x020812, 0x26B8F0, 0x0B3852, 0x03070C, 0x10283B,
+        0x1BFF80, 0x286E8C, 0x4CE4FF, 0x1B465E, 0x4A3525,
+        {56.0f, 86.0f, 126.0f, 398.0f, 430.0f},
+        {82.0f, 66.0f, 56.0f, 62.0f, 78.0f},
+        {152.0f, 268.0f, 366.0f},
+        {158.0f, 96.0f, 378.0f, 256.0f},
+        {218.0f, 196.0f, 216.0f, 118.0f},
+    },
+    {
+        TankBiomeId::ZenKoiPond, "zen_koi", "ZEN KOI POND",
+        SpeciesId::KohakuKoi, SpeciesId::YamabukiKoi,
+        0x020A0D, 0x44D6B8, 0x0B403A, 0x04080A, 0x18383A,
+        0x2BE87A, 0x3D8A7A, 0x7CF5E8, 0xFF6B9E, 0x2E595C,
+        {48.0f, 76.0f, 408.0f, 434.0f, 452.0f},
+        {78.0f, 62.0f, 58.0f, 74.0f, 64.0f},
+        {88.0f, 240.0f, 392.0f},
+        {126.0f, 344.0f, 238.0f, 178.0f},
+        {96.0f, 102.0f, 186.0f, 214.0f},
+    },
+    {
+        TankBiomeId::CoralReefLagoon, "coral_reef", "CORAL REEF LAGOON",
+        SpeciesId::ReefClown, SpeciesId::RegalTang,
+        0x020A18, 0x38D6FF, 0x0B446B, 0x050912, 0x1A3E5C,
+        0xFF6E9C, 0x3BA6C9, 0x7AEBFF, 0xFF6E7E, 0xB87AFF,
+        {88.0f, 112.0f, 134.0f, 364.0f, 392.0f},
+        {46.0f, 54.0f, 44.0f, 50.0f, 44.0f},
+        {118.0f, 246.0f, 378.0f},
+        {114.0f, 376.0f, 244.0f, 190.0f},
+        {214.0f, 212.0f, 136.0f, 170.0f},
+    },
+    {
+        TankBiomeId::BambooSanctuary, "bamboo_sanctuary", "BAMBOO SANCTUARY",
+        SpeciesId::SapphireBetta, SpeciesId::RoseBetta,
+        0x010A08, 0x2CE8A8, 0x0A4232, 0x030807, 0x153B30,
+        0x2EFF92, 0x2F8F6E, 0x6EFFD8, 0x18C872, 0x2A4F48,
+        {72.0f, 104.0f, 382.0f, 412.0f, 442.0f},
+        {64.0f, 52.0f, 56.0f, 68.0f, 54.0f},
+        {96.0f, 242.0f, 390.0f},
+        {116.0f, 366.0f, 240.0f, 176.0f},
+        {162.0f, 158.0f, 128.0f, 206.0f},
+    },
+    {
+        TankBiomeId::AbyssalTrench, "abyssal_trench", "ABYSSAL TRENCH",
+        SpeciesId::LanternAngler, SpeciesId::GhostDragonet,
+        0x040212, 0x7C66FF, 0x1E1652, 0x04030A, 0x26214D,
+        0x48F5FF, 0x625CE6, 0x8CF5FF, 0x36D8FF, 0xA85CFF,
+        {68.0f, 94.0f, 388.0f, 414.0f, 438.0f},
+        {54.0f, 46.0f, 48.0f, 58.0f, 44.0f},
+        {102.0f, 238.0f, 374.0f},
+        {118.0f, 364.0f, 240.0f, 194.0f},
+        {214.0f, 208.0f, 178.0f, 124.0f},
+    },
+    {
+        TankBiomeId::AmazonBlackwater, "amazon_blackwater", "AMAZON BLACKWATER",
+        SpeciesId::TurquoiseDiscus, SpeciesId::PigeonDiscus,
+        0x0C0702, 0xE6A23C, 0x452A0B, 0x060402, 0x382412,
+        0x2AD668, 0x996B33, 0xFFD98C, 0x6E4826, 0xA8723E,
+        {66.0f, 114.0f, 160.0f, 368.0f, 418.0f},
+        {78.0f, 64.0f, 52.0f, 68.0f, 76.0f},
+        {134.0f, 258.0f, 380.0f},
+        {138.0f, 236.0f, 344.0f, 294.0f},
+        {148.0f, 128.0f, 184.0f, 212.0f},
+    },
+};
+
+constexpr size_t kTankCount = sizeof(kTankCatalog) / sizeof(kTankCatalog[0]);
+
+inline bool isValidTankBiomeId(uint8_t raw_id) {
+  return raw_id < kTankCount;
+}
+
+inline const TankThemeDef& getTankThemeDef(TankBiomeId id) {
+  const uint8_t idx = static_cast<uint8_t>(id);
+  if (idx < kTankCount) {
+    return kTankCatalog[idx];
+  }
+  return kTankCatalog[0];
+}
+
+// Fauna — Distinct vivid child fish neon palettes (intentionally different from parent hues)
 struct BabyPalette {
   uint32_t core_color;
   uint32_t glow_color;

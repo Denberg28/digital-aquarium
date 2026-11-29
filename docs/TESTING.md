@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.1` (2026-11-28)
+- **Changes**: Final feature/animation/optimization/security audit + 5 new themed aquariums (6 total biomes: Iwagumi Nature, Zen Koi Pond, Coral Reef Lagoon, Bamboo Sanctuary, Abyssal Biolume Trench, Amazon Blackwater) with 6 distinct Bold Kinetic-Bone fish breed morphologies (`SleekTetra`, `RoyalKoi`, `ReefClown`, `VeilBetta`, `DeepAngler`, `AmazonDiscus`) and 14 species total; horizontal left/right swipe biome switching with fade-away title banner & page dots; O(1) precomputed 480-entry floor contour LUT; schema v2 with automatic v1 -> v2 NVS migration; CRC32 + span-validated touch calibration (`TouchCalRecord`); and strict Serial CLI input sanitization (`tank <0-5>`, `next`).
+- **Native test run (`pio test -e native`)**: **PASS** — 14/14 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), including `test_six_aquariums_breeds_horizontal_swipe_and_banner_fade` and `test_security_v1_migration_and_touch_cal_crc`.
+- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `9.2%` = `30,092 B`, Flash `35.2%` = `461,889 B`).
+- **HIL Status (`v0.2.0-rc.1`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual/gesture validation — Test Candidate / Prerelease).
+
 ### `v0.1.0-rc.9` (2026-11-28)
 - **Changes**: Added left-edge vertical brightness swipe (`TouchAction::BrightnessDrag` in `x <= 64 px`, `>= 10 px` vertical drag, median-filtered relative deltas, release-tap fallback so tapping the left edge still feeds/ripples), anti-bleed perceptual gamma `1.8` PWM mapping (`BACKLIGHT_MIN = 8`, `BACKLIGHT_DEFAULT = 150`), debounced NVS persistence, and a minimal fade-away left brightness bar (`AquariumRenderer::drawBrightnessBar()`, `1.5 s` hold + `0.85 s` fade to pure `0x000000` black, dirty-tile col 0 only).
 - **Native test run (`pio test -e native`)**: **PASS** — 12/12 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), including new `test_left_edge_brightness_swipe_and_hud_fade`.

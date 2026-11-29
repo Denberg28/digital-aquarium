@@ -29,6 +29,16 @@ class AquariumSim {
   bool triggerCarousel();
   void triggerFloorCurrent(float strength = 0.85f);
 
+  // Aquarium biome switching (6 themed environments with native fish breed pairs)
+  TankBiomeId activeTank() const { return active_tank_id_; }
+  bool setTank(TankBiomeId id, bool show_banner = true);
+  void nextTank();
+  void prevTank();
+  float tankBannerAlpha() const { return tank_banner_alpha_; }
+  int16_t floorYAt(int16_t x) const {
+    return config::floorSurfaceY(x, static_cast<uint8_t>(active_tank_id_));
+  }
+
   // Local inventory / future Wi-Fi marketplace hooks
   bool unlockSpecies(SpeciesId id);
   bool isSpeciesUnlocked(SpeciesId id) const;
@@ -100,6 +110,7 @@ class AquariumSim {
   static uint16_t markBandRange(int16_t y_min, int16_t y_max);
 
   Rng rng_;
+  TankBiomeId active_tank_id_ = TankBiomeId::IwagumiNature;
   float elapsed_sec_ = 0.0f;
   float next_ambient_bubble_sec_ = 1.2f;
   float next_vent_stream_sec_ = 14.0f;
@@ -120,6 +131,8 @@ class AquariumSim {
   float backlight_norm_ = 0.72f;
   float brightness_hud_hold_ = 0.0f;
   float brightness_hud_alpha_ = 0.0f;
+  float tank_banner_hold_ = 0.0f;
+  float tank_banner_alpha_ = 0.0f;
   uint32_t total_feeds_ = 0;
   uint32_t pellets_eaten_ = 0;
   uint32_t unlocked_species_mask_ = kStarterUnlockedMask;

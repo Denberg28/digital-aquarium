@@ -9,7 +9,9 @@ enum class TouchAction : uint8_t {
   None = 0,
   FeedUpperZone = 1,   // Tap in upper feeding zone -> drop food pellets
   RippleLowerTank = 2, // Tap below feeding zone -> gentle water ripple
-  BrightnessDrag = 3   // Vertical swipe along left edge -> smooth PWM backlight adjustment
+  BrightnessDrag = 3,  // Vertical swipe along left edge -> smooth PWM backlight adjustment
+  SwipeTankNext = 4,   // Horizontal swipe left -> advance to next aquarium biome
+  SwipeTankPrev = 5    // Horizontal swipe right -> return to previous aquarium biome
 };
 
 struct TouchEvent {
@@ -19,9 +21,10 @@ struct TouchEvent {
   int16_t delta_y = 0;  // Positive = swipe up (brighter), negative = swipe down (dimmer)
 };
 
-// Input — Resistive touch debouncer, drop-first median-of-3 filter, and zone/swipe classifier
-// Discards the noisy initial resistive touchdown sample, collects stable coordinates,
-// rejects out-of-bounds ADC faults, enforces cooldowns, and detects left-edge vertical brightness swipes.
+// Input — Resistive touch debouncer, drop-first median-of-3 filter, and unified gesture classifier
+// Discards the noisy initial resistive touchdown sample, rejects out-of-bounds ADC faults,
+// detects left-edge vertical brightness swipes, horizontal left/right aquarium swipes,
+// and clean lift-confirmed feeding/ripple taps with zero accidental cross-triggers.
 class TouchFilter {
  public:
   void reset();
@@ -44,8 +47,10 @@ class TouchFilter {
   uint32_t last_ripple_ms_ = 0;
   bool has_fired_feed_ = false;
   bool has_fired_ripple_ = false;
+  int16_t anchor_x_ = 0;
   int16_t anchor_y_ = 0;
   int16_t last_drag_y_ = 0;
+  int16_t max_travel_ = 0;
   int16_t samples_x_[3]{};
   int16_t samples_y_[3]{};
   uint32_t rejected_samples_ = 0;

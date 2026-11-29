@@ -11,6 +11,27 @@
 
 namespace hw {
 
+namespace {
+
+// Security — Strict bounded integer parser rejecting garbage/overflow instead of silent atoi() 0.
+bool parseIntSafe(const char* str, int min_val, int max_val, int& out_val) {
+  if (str == nullptr || *str == '\0') {
+    return false;
+  }
+  char* end = nullptr;
+  const long val = std::strtol(str, &end, 10);
+  if (end == str || (*end != '\0' && *end != ' ')) {
+    return false;
+  }
+  if (val < min_val || val > max_val) {
+    return false;
+  }
+  out_val = static_cast<int>(val);
+  return true;
+}
+
+}  // namespace
+
 void SerialCli::poll(aquarium::AquariumSim& sim, const aquarium::TouchFilter& touch_filter,
                      uint32_t fps_x10, uint32_t free_heap, CliActions& out_actions) {
   out_actions = CliActions{};
@@ -27,10 +48,13 @@ void SerialCli::poll(aquarium::AquariumSim& sim, const aquarium::TouchFilter& to
       }
       continue;
     }
+    // Security — Discard non-printable control characters cleanly.
+    if (ch < 0x20 || ch > 0x7E) {
+      continue;
+    }
     if (len_ + 1 < kBufSize) {
       buf_[len_++] = static_cast<char>(ch);
     } else {
-      // Bounded buffer: discard overly long malformed line cleanly.
       len_ = 0;
       Serial.println(F("[cli] error: command too long"));
     }
@@ -39,13 +63,15 @@ void SerialCli::poll(aquarium::AquariumSim& sim, const aquarium::TouchFilter& to
 
 void SerialCli::printHelp() {
   Serial.println(F("Digital Aquarium CLI commands:"));
-  Serial.println(F("  status            - print firmware, FPS, heap, fish, pellets, counters"));
+  Serial.println(F("  status            - print firmware, tank, FPS, heap, fish, pellets, counters"));
+  Serial.println(F("  tank <0-5>        - switch aquarium (0=iwagumi, 1=koi, 2=reef, 3=bamboo, 4=abyssal, 5=amazon)"));
+  Serial.println(F("  next              - advance to next aquarium biome (same as horizontal swipe)"));
   Serial.println(F("  feed [x]          - drop food cluster at optional X (default 240)"));
   Serial.println(F("  tap <x> <y>       - simulate water tap at (x, y)"));
   Serial.println(F("  bright <8-255>    - set PWM backlight brightness (also left-edge swipe)"));
   Serial.println(F("  cal               - run interactive 4-corner touch calibration"));
-  Serial.println(F("  unlock <0-3>      - unlock species locally (marketplace hook test)"));
-  Serial.println(F("  add <0-3>         - add unlocked species fish to tank"));
+  Serial.println(F("  unlock <0-13>     - unlock species locally (marketplace hook test)"));
+  Serial.println(F("  add <0-13>        - add unlocked species fish to tank"));
   Serial.println(F("  visit [0-2]       - summon passing visitor (0=minnows, 1=jelly, 2=manta)"));
   Serial.println(F("  crawl [0-1]       - summon bottom crawler (0=crab, 1=shrimp)"));
   Serial.println(F("  baby              - hatch a distinct-color child fish between the couple"));
@@ -58,10 +84,13 @@ void SerialCli::printHelp() {
 void SerialCli::printStatus(const aquarium::AquariumSim& sim,
                             const aquarium::TouchFilter& touch_filter, uint32_t fps_x10,
                             uint32_t free_heap) {
-  Serial.printf("[status] ver=%s fps=%lu.%lu heap=%lu fish=%u baby=%u shells=%u visitors=%u "
-                "crawler=%u pellets=%u bubbles=%u feeds=%lu eaten=%lu bright=%u mask=0x%lX "
-                "rejected_touch=%lu\n",
+  const aquarium::TankThemeDef& theme = aquarium::getTankThemeDef(sim.activeTank());
+  Serial.printf("[status] ver=%s tank=%u(%s) fps=%lu.%lu heap=%lu fish=%u baby=%u shells=%u "
+                "visitors=%u crawler=%u pellets=%u bubbles=%u feeds=%lu eaten=%lu bright=%u "
+                "mask=0x%lX rejected_touch=%lu\n",
                 AQUARIUM_VERSION,
+                static_cast<unsigned>(sim.activeTank()),
+                theme.slug,
                 static_cast<unsigned long>(fps_x10 / 10),
                 static_cast<unsigned long>(fps_x10 % 10),
                 static_cast<unsigned long>(free_heap),
@@ -88,6 +117,26 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
   }
   if (std::strcmp(line, "status") == 0) {
     printStatus(sim, touch_filter, fps_x10, free_heap);
+    return;
+  }
+  if (std::strcmp(line, "next") == 0) {
+    sim.nextTank();
+    out_actions.request_save_now = true;
+    const aquarium::TankThemeDef& theme = aquarium::getTankThemeDef(sim.activeTank());
+    Serial.printf("[cli] switched to tank %u (%s)\n", static_cast<unsigned>(sim.activeTank()),
+                  theme.display_name);
+    return;
+  }
+  if (std::strncmp(line, "tank ", 5) == 0) {
+    int id = 0;
+    if (parseIntSafe(line + 5, 0, static_cast<int>(aquarium::kTankCount) - 1, id)) {
+      sim.setTank(static_cast<aquarium::TankBiomeId>(id), true);
+      out_actions.request_save_now = true;
+      const aquarium::TankThemeDef& theme = aquarium::getTankThemeDef(sim.activeTank());
+      Serial.printf("[cli] switched to tank %d (%s)\n", id, theme.display_name);
+    } else {
+      Serial.println(F("[cli] usage: tank <0-5>"));
+    }
     return;
   }
   if (std::strcmp(line, "cal") == 0) {
@@ -128,7 +177,14 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
   if (std::strncmp(line, "current", 7) == 0) {
     float strength = 0.85f;
     if (line[7] == ' ') {
-      strength = static_cast<float>(std::atof(line + 8));
+      char* end = nullptr;
+      const float parsed = std::strtof(line + 8, &end);
+      if (end != line + 8 && parsed >= -1.0f && parsed <= 1.0f) {
+        strength = parsed;
+      } else {
+        Serial.println(F("[cli] usage: current [-1.0..1.0]"));
+        return;
+      }
     }
     sim.triggerFloorCurrent(strength);
     Serial.printf("[cli] gradual floor tide triggered (cur=%.2f)\n",
@@ -136,11 +192,12 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
     return;
   }
   if (std::strncmp(line, "visit", 5) == 0) {
-    int8_t kind = -1;
-    if (line[5] == ' ') {
-      kind = static_cast<int8_t>(std::atoi(line + 6));
+    int kind = -1;
+    if (line[5] == ' ' && !parseIntSafe(line + 6, 0, 2, kind)) {
+      Serial.println(F("[cli] usage: visit [0-2]"));
+      return;
     }
-    if (sim.triggerVisitor(kind)) {
+    if (sim.triggerVisitor(static_cast<int8_t>(kind))) {
       Serial.println(F("[cli] spawned passing visitor"));
     } else {
       Serial.println(F("[cli] visitor already active"));
@@ -148,11 +205,12 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
     return;
   }
   if (std::strncmp(line, "crawl", 5) == 0) {
-    int8_t kind = -1;
-    if (line[5] == ' ') {
-      kind = static_cast<int8_t>(std::atoi(line + 6));
+    int kind = -1;
+    if (line[5] == ' ' && !parseIntSafe(line + 6, 0, 1, kind)) {
+      Serial.println(F("[cli] usage: crawl [0-1]"));
+      return;
     }
-    if (sim.triggerCrawler(kind)) {
+    if (sim.triggerCrawler(static_cast<int8_t>(kind))) {
       Serial.println(F("[cli] spawned bottom crawler"));
     } else {
       Serial.println(F("[cli] crawler already active"));
@@ -161,17 +219,18 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
   }
   if (std::strncmp(line, "feed", 4) == 0) {
     int x = config::TANK_WIDTH / 2;
-    if (line[4] == ' ') {
-      x = std::atoi(line + 5);
+    if (line[4] == ' ' && !parseIntSafe(line + 5, 0, config::TANK_WIDTH - 1, x)) {
+      Serial.println(F("[cli] usage: feed [0-479]"));
+      return;
     }
     const uint8_t n = sim.feedAt(static_cast<int16_t>(x), 30);
     Serial.printf("[cli] dropped %u pellets at x=%d\n", static_cast<unsigned>(n), x);
     return;
   }
   if (std::strncmp(line, "tap ", 4) == 0) {
-    int x = 0;
-    int y = 0;
-    if (std::sscanf(line + 4, "%d %d", &x, &y) == 2) {
+    int x = 0, y = 0;
+    if (std::sscanf(line + 4, "%d %d", &x, &y) == 2 &&
+        x >= 0 && x < config::TANK_WIDTH && y >= 0 && y < config::TANK_HEIGHT) {
       if (y <= config::FEED_ZONE_MAX_Y) {
         const uint8_t n = sim.feedAt(static_cast<int16_t>(x), static_cast<int16_t>(y));
         Serial.printf("[cli] upper tap (%d,%d) -> %u pellets\n", x, y, static_cast<unsigned>(n));
@@ -181,15 +240,15 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
       }
       return;
     }
-    Serial.println(F("[cli] usage: tap <x> <y>"));
+    Serial.println(F("[cli] usage: tap <0-479> <0-319>"));
     return;
   }
   if (std::strncmp(line, "bright ", 7) == 0) {
-    int val = std::atoi(line + 7);
-    if (val < board::BACKLIGHT_MIN) {
-      val = board::BACKLIGHT_MIN;
-    } else if (val > board::BACKLIGHT_MAX) {
-      val = board::BACKLIGHT_MAX;
+    int val = 0;
+    if (!parseIntSafe(line + 7, board::BACKLIGHT_MIN, board::BACKLIGHT_MAX, val)) {
+      Serial.printf("[cli] usage: bright <%u-%u>\n", static_cast<unsigned>(board::BACKLIGHT_MIN),
+                    static_cast<unsigned>(board::BACKLIGHT_MAX));
+      return;
     }
     out_actions.backlight_changed = true;
     out_actions.new_backlight = static_cast<uint8_t>(val);
@@ -197,19 +256,19 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
     return;
   }
   if (std::strncmp(line, "unlock ", 7) == 0) {
-    const int id = std::atoi(line + 7);
-    if (id >= 0 && aquarium::isValidSpeciesId(static_cast<uint8_t>(id))) {
+    int id = 0;
+    if (parseIntSafe(line + 7, 0, static_cast<int>(aquarium::kSpeciesCount) - 1, id)) {
       sim.unlockSpecies(static_cast<aquarium::SpeciesId>(id));
       out_actions.request_save_now = true;
       Serial.printf("[cli] unlocked species %d\n", id);
     } else {
-      Serial.println(F("[cli] invalid species id (0-3)"));
+      Serial.println(F("[cli] invalid species id (0-13)"));
     }
     return;
   }
   if (std::strncmp(line, "add ", 4) == 0) {
-    const int id = std::atoi(line + 4);
-    if (id >= 0 && aquarium::isValidSpeciesId(static_cast<uint8_t>(id))) {
+    int id = 0;
+    if (parseIntSafe(line + 4, 0, static_cast<int>(aquarium::kSpeciesCount) - 1, id)) {
       const bool ok = sim.addFish(static_cast<aquarium::SpeciesId>(id));
       if (ok) {
         out_actions.request_save_now = true;
@@ -219,7 +278,7 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
         Serial.println(F("[cli] cannot add (species locked or tank full)"));
       }
     } else {
-      Serial.println(F("[cli] invalid species id (0-3)"));
+      Serial.println(F("[cli] invalid species id (0-13)"));
     }
     return;
   }

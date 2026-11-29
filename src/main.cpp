@@ -160,6 +160,10 @@ void pollTouchInput(uint32_t now_ms) {
   } else if (ev.action == aquarium::TouchAction::BrightnessDrag) {
     const uint8_t level = g_sim.adjustBacklightBySwipe(ev.delta_y);
     g_display.setBrightness(level);
+  } else if (ev.action == aquarium::TouchAction::SwipeTankNext) {
+    g_sim.nextTank();
+  } else if (ev.action == aquarium::TouchAction::SwipeTankPrev) {
+    g_sim.prevTank();
   }
 }
 

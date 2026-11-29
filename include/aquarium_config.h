@@ -53,18 +53,49 @@ constexpr uint32_t COLOR_HUD_TRACK = 0x06131D;       // Subtle dark recessed bri
 constexpr uint32_t COLOR_HUD_BORDER = 0x1F5673;      // Crisp thin anti-bleed track outline
 constexpr uint32_t COLOR_HUD_FILL = 0x26D8FF;        // Crisp neon cyan brightness level bar
 
-// UI — Natural Iwagumi sloped substrate contour (gentle mounds under stone clusters, open center valley)
-inline int16_t floorSurfaceY(int16_t x) {
-  // Higher gentle mounds near left stone cluster (~x=128) and right accent stone (~x=390),
-  // dipping softly into an open sandy valley around x=265.
+// UI — Natural per-aquarium substrate contour (6 unique seabed profiles; precomputed to LUT in renderer)
+inline int16_t floorSurfaceY(int16_t x, uint8_t tank_id = 0) {
   if (x < 0) x = 0;
   if (x >= TANK_WIDTH) x = TANK_WIDTH - 1;
   const float fx = static_cast<float>(x);
-  const float d_left = (fx - 120.0f) * 0.0115f;
-  const float d_right = (fx - 395.0f) * 0.0125f;
-  const float left_mound = 8.0f / (1.0f + d_left * d_left);
-  const float right_mound = 6.0f / (1.0f + d_right * d_right);
-  return static_cast<int16_t>(SUBSTRATE_TOP_Y + 3.0f - left_mound - right_mound);
+
+  switch (tank_id) {
+    case 1: {  // Zen Koi Pond — gentle terraced riverbanks on sides, deep tranquil center basin
+      const float dl = (fx - 68.0f) * 0.014f;
+      const float dr = (fx - 412.0f) * 0.014f;
+      const float bank = 9.0f / (1.0f + dl * dl) + 9.0f / (1.0f + dr * dr);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 4.0f - bank);
+    }
+    case 2: {  // Coral Reef Lagoon — twin sculpted reef shelves flanking a sandy lagoon channel
+      const float dl = (fx - 102.0f) * 0.013f;
+      const float dr = (fx - 382.0f) * 0.013f;
+      const float shelf = 11.0f / (1.0f + dl * dl) + 10.0f / (1.0f + dr * dr);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 3.0f - shelf);
+    }
+    case 3: {  // Bamboo Lotus Sanctuary — serene flat-sloped temple floor
+      const float gentle = 4.0f * std::sin(fx * 0.013f);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y - 1.0f - gentle * 0.5f);
+    }
+    case 4: {  // Abyssal Biolume Trench — steep volcanic canyon walls dipping into deep dark trench
+      const float dl = (fx - 76.0f) * 0.014f;
+      const float dr = (fx - 404.0f) * 0.014f;
+      const float ridge = 18.0f / (1.0f + dl * dl) + 16.0f / (1.0f + dr * dr);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 6.0f - ridge);
+    }
+    case 5: {  // Amazon Blackwater Roots — higher left rootbank sloping gently into river silt
+      const float dl = (fx - 86.0f) * 0.0095f;
+      const float rootbank = 10.0f / (1.0f + dl * dl);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 2.0f - rootbank);
+    }
+    case 0:
+    default: {  // Iwagumi Nature — gentle mounds under stone clusters, open sandy center valley
+      const float d_left = (fx - 120.0f) * 0.0115f;
+      const float d_right = (fx - 395.0f) * 0.0125f;
+      const float left_mound = 8.0f / (1.0f + d_left * d_left);
+      const float right_mound = 6.0f / (1.0f + d_right * d_right);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 3.0f - left_mound - right_mound);
+    }
+  }
 }
 
 // UI — Standardized 3-tier vector stroke weights (radius in px; single-pass crisp lines, zero fog)
@@ -72,11 +103,10 @@ constexpr float STROKE_HERO_PX = 1.65f;            // Hero adult bold kinetic-bo
 constexpr float STROKE_MEDIUM_PX = 1.30f;          // Companion fish, kelp, jelly, manta, crawlers (~2.6 px)
 constexpr float STROKE_FINE_PX = 0.95f;            // Newborn baby fish, minnows, bottom seashells (~1.9 px)
 
-// Input — Touch feeding zone, debounce timing, and left-edge vertical brightness swipe
-// Tapping anywhere from y=0 down to FEED_ZONE_MAX_Y drops food aligned under your finger.
-// Tapping below FEED_ZONE_MAX_Y creates a gentle water ripple without spawning food.
-// Swiping vertically along the left edge (x <= BRIGHTNESS_ZONE_MAX_X) adjusts PWM backlight
-// smoothly with a fade-away indicator bar to eliminate IPS backlight bleed in dim rooms.
+// Input — Touch feeding zone, debounce timing, left-edge brightness swipe, and horizontal tank swipe
+// Tap top (y <= FEED_ZONE_MAX_Y) drops food; tap bottom creates water ripple.
+// Vertical swipe on left edge (x <= BRIGHTNESS_ZONE_MAX_X) adjusts PWM backlight smoothly.
+// Horizontal swipe left/right (|dx| >= TANK_SWIPE_THRESHOLD_PX) cycles through all 6 aquariums.
 constexpr int16_t FEED_ZONE_MAX_Y = 128;              // Top ~40% of 320 px screen
 constexpr uint32_t TOUCH_DEBOUNCE_MS = 40;            // Minimum hold/filter window (ms)
 constexpr uint32_t FEED_TAP_COOLDOWN_MS = 260;        // Prevents pellet flood on sustained press (ms)
@@ -90,6 +120,11 @@ constexpr int16_t BRIGHTNESS_BAR_TOP_Y = 64;          // Top of bar (clear of wa
 constexpr int16_t BRIGHTNESS_BAR_BOTTOM_Y = 244;      // Bottom of bar (clear of glass CO2 diffuser)
 constexpr float BRIGHTNESS_HUD_HOLD_SEC = 1.5f;       // Hold time after swipe release before fade (sec)
 constexpr float BRIGHTNESS_HUD_FADE_SEC = 0.85f;      // Smooth fade-out duration to 0 px (sec)
+
+constexpr int16_t TANK_SWIPE_THRESHOLD_PX = 48;       // Horizontal swipe distance to switch aquariums
+constexpr int16_t TANK_TAP_MAX_MOVE_PX = 24;          // Max finger drift to still count as a clean tap
+constexpr float TANK_BANNER_HOLD_SEC = 1.9f;          // Hold time for subtle tank title banner (sec)
+constexpr float TANK_BANNER_FADE_SEC = 0.70f;         // Smooth banner fade-out to pure black water (sec)
 
 // UI — Perceptual gamma-curved backlight PWM mapping (eliminates dark-room IPS backlight bleed)
 constexpr uint8_t BACKLIGHT_MIN_LEVEL = 8;            // Ultra-dim safe floor (visible, zero edge bleed)
@@ -191,8 +226,8 @@ constexpr float AMBIENT_BUBBLE_MIN_SEC = 0.9f;    // Min interval between ambien
 constexpr float AMBIENT_BUBBLE_MAX_SEC = 2.6f;    // Max interval between ambient kelp bubbles
 
 // Storage — Local persistence cadence (ESP32 NVS)
-// Batched writes protect flash endurance; state is only written when dirty after cooldown.
-constexpr uint16_t SAVE_SCHEMA_VERSION = 1;
+// Schema v2 adds active_tank_id (0..5) with automatic v1 -> v2 migration on boot.
+constexpr uint16_t SAVE_SCHEMA_VERSION = 2;
 constexpr uint32_t SAVE_DEBOUNCE_MS = 15000;      // At most one NVS commit per 15 seconds
 
 }  // namespace config

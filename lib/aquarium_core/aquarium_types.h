@@ -195,12 +195,26 @@ struct Mote {
   uint8_t bright = 1;          // 0 = dim deep mote, 1 = crisp mid-water glint
 };
 
-// Storage — Versioned local save record (CRC32 validated)
+// Storage — Legacy v1 save record preserved strictly for automatic v1 -> v2 NVS migration
+struct AquariumSaveDataV1 {
+  uint16_t schema_version = 1;
+  uint8_t backlight_level = 150;
+  uint8_t active_fish_count = config::STARTER_FISH_COUNT;
+  uint32_t total_feeds = 0;
+  uint32_t pellets_eaten = 0;
+  uint32_t unlocked_species_mask = kStarterUnlockedMask;
+  uint8_t active_species[config::MAX_FISH] = {};
+  uint32_t crc32 = 0;
+};
+
+// Storage — Versioned local save record (v2, CRC32 validated)
 // Stored in ESP32 NVS. Corrupt or incompatible records fall back cleanly to defaults.
 struct AquariumSaveData {
   uint16_t schema_version = config::SAVE_SCHEMA_VERSION;
-  uint8_t backlight_level = 190;
+  uint8_t backlight_level = 150;
   uint8_t active_fish_count = config::STARTER_FISH_COUNT;
+  uint8_t active_tank_id = 0;
+  uint8_t reserved_pad[3] = {0, 0, 0};
   uint32_t total_feeds = 0;
   uint32_t pellets_eaten = 0;
   uint32_t unlocked_species_mask = kStarterUnlockedMask;
@@ -211,10 +225,8 @@ struct AquariumSaveData {
   uint32_t crc32 = 0;
 };
 
-// Storage — Standard IEEE 802.3 CRC32 over save payload (excluding crc32 field)
-inline uint32_t computeSaveCrc32(const AquariumSaveData& data) {
-  const auto* bytes = reinterpret_cast<const uint8_t*>(&data);
-  const size_t len = offsetof(AquariumSaveData, crc32);
+// Storage — Standard IEEE 802.3 CRC32 over raw byte slice
+inline uint32_t computeCrc32Bytes(const uint8_t* bytes, size_t len) {
   uint32_t crc = 0xFFFFFFFFu;
   for (size_t i = 0; i < len; ++i) {
     crc ^= bytes[i];
@@ -226,22 +238,38 @@ inline uint32_t computeSaveCrc32(const AquariumSaveData& data) {
   return ~crc;
 }
 
-inline AquariumSaveData makeDefaultSaveData(uint8_t default_backlight = 190) {
+inline uint32_t computeSaveCrc32(const AquariumSaveData& data) {
+  return computeCrc32Bytes(reinterpret_cast<const uint8_t*>(&data),
+                           offsetof(AquariumSaveData, crc32));
+}
+
+inline uint32_t computeSaveV1Crc32(const AquariumSaveDataV1& data) {
+  return computeCrc32Bytes(reinterpret_cast<const uint8_t*>(&data),
+                           offsetof(AquariumSaveDataV1, crc32));
+}
+
+inline AquariumSaveData makeDefaultSaveData(uint8_t default_backlight = 150,
+                                            TankBiomeId tank_id = TankBiomeId::IwagumiNature) {
+  const TankThemeDef& theme = getTankThemeDef(tank_id);
   AquariumSaveData data{};
   data.schema_version = config::SAVE_SCHEMA_VERSION;
   data.backlight_level = default_backlight;
   data.active_fish_count = config::STARTER_FISH_COUNT;
+  data.active_tank_id = static_cast<uint8_t>(theme.id);
   data.total_feeds = 0;
   data.pellets_eaten = 0;
   data.unlocked_species_mask = kStarterUnlockedMask;
-  data.active_species[0] = static_cast<uint8_t>(SpeciesId::NeonDrift);
-  data.active_species[1] = static_cast<uint8_t>(SpeciesId::EmberTetra);
+  data.active_species[0] = static_cast<uint8_t>(theme.species_a);
+  data.active_species[1] = static_cast<uint8_t>(theme.species_b);
   data.crc32 = computeSaveCrc32(data);
   return data;
 }
 
 inline bool isSaveDataValid(const AquariumSaveData& data) {
   if (data.schema_version != config::SAVE_SCHEMA_VERSION) {
+    return false;
+  }
+  if (!isValidTankBiomeId(data.active_tank_id)) {
     return false;
   }
   if (data.active_fish_count == 0 || data.active_fish_count > config::MAX_FISH) {
@@ -259,6 +287,66 @@ inline bool isSaveDataValid(const AquariumSaveData& data) {
     }
   }
   return computeSaveCrc32(data) == data.crc32;
+}
+
+inline bool migrateSaveV1ToV2(const AquariumSaveDataV1& v1, AquariumSaveData& out_v2) {
+  if (v1.schema_version != 1 || v1.active_fish_count == 0 ||
+      v1.active_fish_count > config::MAX_FISH || computeSaveV1Crc32(v1) != v1.crc32) {
+    return false;
+  }
+  out_v2 = makeDefaultSaveData(v1.backlight_level, TankBiomeId::IwagumiNature);
+  out_v2.total_feeds = v1.total_feeds;
+  out_v2.pellets_eaten = v1.pellets_eaten;
+  out_v2.unlocked_species_mask = v1.unlocked_species_mask | kStarterUnlockedMask;
+  out_v2.active_fish_count = v1.active_fish_count;
+  for (uint8_t i = 0; i < v1.active_fish_count; ++i) {
+    if (!isValidSpeciesId(v1.active_species[i])) {
+      return false;
+    }
+    out_v2.active_species[i] = v1.active_species[i];
+  }
+  out_v2.crc32 = computeSaveCrc32(out_v2);
+  return isSaveDataValid(out_v2);
+}
+
+// Security — CRC32-validated resistive touch calibration record (prevents bricking touch on corrupt NVS)
+struct TouchCalRecord {
+  static constexpr uint32_t kMagic = 0x5443414Cu;  // "TCAL"
+  uint32_t magic = kMagic;
+  uint16_t cal[8] = {0};
+  uint32_t crc32 = 0;
+};
+
+inline uint32_t computeTouchCalCrc32(const TouchCalRecord& rec) {
+  return computeCrc32Bytes(reinterpret_cast<const uint8_t*>(&rec),
+                           offsetof(TouchCalRecord, crc32));
+}
+
+inline TouchCalRecord makeTouchCalRecord(const uint16_t cal[8]) {
+  TouchCalRecord rec{};
+  rec.magic = TouchCalRecord::kMagic;
+  for (int i = 0; i < 8; ++i) {
+    rec.cal[i] = cal[i];
+  }
+  rec.crc32 = computeTouchCalCrc32(rec);
+  return rec;
+}
+
+inline bool isTouchCalRecordValid(const TouchCalRecord& rec) {
+  if (rec.magic != TouchCalRecord::kMagic || computeTouchCalCrc32(rec) != rec.crc32) {
+    return false;
+  }
+  // Reject degenerate all-zero or collapsed-span calibration tables (prevents unusable touch).
+  uint16_t min_v = 0xFFFFu;
+  uint16_t max_v = 0u;
+  for (int i = 0; i < 8; ++i) {
+    if (rec.cal[i] > 4095u) {
+      return false;
+    }
+    if (rec.cal[i] < min_v) min_v = rec.cal[i];
+    if (rec.cal[i] > max_v) max_v = rec.cal[i];
+  }
+  return (max_v > min_v) && (static_cast<uint16_t>(max_v - min_v) >= 500u);
 }
 
 }  // namespace aquarium

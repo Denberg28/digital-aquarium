@@ -3,6 +3,26 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.1] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Added (5 New Aquariums, 6 Fish Breeds & Horizontal Swipe Navigation)
+- **6 Complete Themed Aquariums (original Iwagumi + 5 new biomes)** selectable anytime via **horizontal swipe left/right** (`|dx| >= 48 px`) or Serial CLI (`tank <0-5>` / `next`), persisted automatically across reboots with a minimal fade-away top-center title banner + 6 page dots:
+  1. **Iwagumi Nature** (`0`): **Neon Drift** & **Ember Tetra** (`SleekTetra`) — 3 Seiryu stones, spider driftwood, grouped Vallisneria, Dwarf Hairgrass, corner glass CO₂ diffuser.
+  2. **Zen Koi Pond** (`1`): **Kohaku Koi** & **Yamabuki Ogon** (`RoyalKoi`: elongated 4-rib frame + twin curved whisker barbels) — floating lily pads with pink lotus blooms, terraced mossy river boulders, pond reeds.
+  3. **Coral Reef Lagoon** (`2`): **Ocellaris Clown** & **Regal Blue Tang** (`ReefClown`: plump lively reef silhouette with contrasting stripe/tail bands) — twin sculpted reef shelves, branching neon Staghorn corals, swaying sea anemone tufts.
+  4. **Bamboo Sanctuary** (`3`): **Sapphire Betta** & **Rose Petal Betta** (`VeilBetta`: flowing triple-ray halfmoon silk veil tail + dorsal silk ribbon) — tall segmented underwater bamboo culms with paired leaves and layered zen slate slabs.
+  5. **Abyssal Biolume Trench** (`4`): **Lantern Angler** & **Ghost Dragonet** (`DeepAngler`: deep-sea bone frame + bobbing curved bioluminescent esca fishing lure) — steep volcanic basalt canyon walls and twin glowing hydrothermal vent chimneys emitting rising micro-bubble plumes.
+  6. **Amazon Blackwater** (`5`): **Turquoise Discus** & **Pigeon Discus** (`AmazonDiscus`: tall noble 4-rib curved disc silhouette) — overhanging cypress root arches, warm tannin midnight crest fading to pure black, sunken driftwood log, and ribbed Amazon sword rosettes.
+
+### Hardened & Optimized (Final Features, Animation, Optimization & Security Audit)
+- **Security — CRC32-protected touch calibration (`TouchCalRecord`)**: Added IEEE CRC32 + ADC span sanity checks to `tcal_v2` in `src/local_storage.cpp` so corrupt NVS flash can never brick resistive touch input.
+- **Security — Hardened Serial CLI parsing**: Discards non-printable control bytes (`< 0x20` / `> 0x7E`) and replaces unchecked `atoi()` with strict bounded `parseIntSafe()` across all commands.
+- **Compatibility — Schema v2 + automatic v1 -> v2 NVS migration**: `AquariumSaveData` v2 persists `active_tank_id` (`0..5`) and automatically migrates existing `state_v1` saves on boot without losing user feed/eaten counts or brightness.
+- **Optimization — Precomputed O(1) seabed contour LUT**: Replaced per-column floating-point seabed math inside `drawWaterBackdrop()` with a `480 × 2 B` (`960 B`) `floor_y_lut_` rebuilt only on biome switches; keeps ping-pong DMA at `30 KB` and zero heap allocation in `loop()`.
+- **Ergonomics — Unified swipe-safe gesture recognizer**: Lift-confirmed feeding/ripple taps prevent accidental pellet drops or ripples during horizontal tank swipes or left-edge vertical brightness drags.
+
+---
+
 ## [0.1.0-rc.9] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Added (Left-Edge Vertical Brightness Swipe & Anti-Bleed Fade-Away Bar)

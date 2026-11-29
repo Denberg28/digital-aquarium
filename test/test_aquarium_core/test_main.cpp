@@ -132,34 +132,37 @@ void test_touch_filter_zones_debounce_and_fault_rejection() {
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
 
   // Valid upper-zone tap with wild initial pen-down spike (x=40) followed by stable samples (~240).
-  // Drop-first + median-of-3 must ignore x=40 and align accurately at x=240.
+  // Drop-first + median-of-3 + lift-confirmed tap must ignore x=40 and align accurately at x=240.
   filter.update(true, 40, 60, 300);
   filter.update(true, 240, 60, 315);
   filter.update(true, 242, 62, 330);
   ev = filter.update(true, 239, 61, 300 + config::TOUCH_DEBOUNCE_MS + 5);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
+  // Holding still must never spam feed.
+  ev = filter.update(true, 240, 61,
+                     300 + config::TOUCH_DEBOUNCE_MS + config::FEED_TAP_COOLDOWN_MS + 50);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
+  // Lifting confirms the clean tap at median (240, 61).
+  const uint32_t first_fire_ms =
+      300 + config::TOUCH_DEBOUNCE_MS + config::FEED_TAP_COOLDOWN_MS + 60;
+  ev = filter.update(false, 0, 0, first_fire_ms);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::FeedUpperZone),
                           static_cast<uint8_t>(ev.action));
   TEST_ASSERT_EQUAL_INT16(240, ev.x);
   TEST_ASSERT_EQUAL_INT16(61, ev.y);
 
-  // Holding past cooldown must still NOT spam feed until finger releases.
-  ev = filter.update(true, 240, 61,
-                     300 + config::TOUCH_DEBOUNCE_MS + config::FEED_TAP_COOLDOWN_MS + 50);
+  // Re-tapping immediately inside cooldown must be blocked on lift too.
+  filter.update(true, 180, 50, first_fire_ms + 30);
+  filter.update(true, 180, 50, first_fire_ms + 50);
+  filter.update(true, 180, 50, first_fire_ms + 30 + config::TOUCH_DEBOUNCE_MS);
+  ev = filter.update(false, 0, 0, first_fire_ms + 30 + config::TOUCH_DEBOUNCE_MS + 10);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
 
-  // Release then re-tap immediately inside cooldown must be blocked.
-  const uint32_t first_fire_ms = 300 + config::TOUCH_DEBOUNCE_MS + 5;
-  filter.update(false, 0, 0, first_fire_ms + 50);
-  filter.update(true, 180, 50, first_fire_ms + 60);
-  filter.update(true, 180, 50, first_fire_ms + 80);
-  ev = filter.update(true, 180, 50, first_fire_ms + 60 + config::TOUCH_DEBOUNCE_MS);
-  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
-
-  // Release then tap lower tank zone -> RippleLowerTank.
-  filter.update(false, 0, 0, 1000);
-  filter.update(true, 300, 220, 1100);
-  filter.update(true, 302, 222, 1120);
-  ev = filter.update(true, 301, 221, 1100 + config::TOUCH_DEBOUNCE_MS);
+  // Tap lower tank zone + lift -> RippleLowerTank.
+  filter.update(true, 300, 220, 1400);
+  filter.update(true, 302, 222, 1420);
+  filter.update(true, 301, 221, 1400 + config::TOUCH_DEBOUNCE_MS + 5);
+  ev = filter.update(false, 0, 0, 1400 + config::TOUCH_DEBOUNCE_MS + 15);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::RippleLowerTank),
                           static_cast<uint8_t>(ev.action));
 }
@@ -584,6 +587,126 @@ void test_left_edge_brightness_swipe_and_hud_fade() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sim.brightnessHudAlpha());
 }
 
+// Behavior — All 6 themed aquariums, unique fish breed pairs, horizontal swipe switching, and banner fade
+void test_six_aquariums_breeds_horizontal_swipe_and_banner_fade() {
+  AquariumSim sim;
+  sim.init(98765u, 150);
+  TouchFilter filter;
+  filter.reset();
+
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TankBiomeId::IwagumiNature),
+                          static_cast<uint8_t>(sim.activeTank()));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sim.tankBannerAlpha());
+
+  // 1) Horizontal swipe LEFT (x=340 -> x=240) fires SwipeTankNext without stray feed/ripple!
+  filter.update(true, 340, 160, 100);  // Sample #0 discarded
+  filter.update(true, 340, 160, 116);
+  filter.update(true, 315, 161, 132);
+  filter.update(true, 285, 162, 148);
+  TouchEvent ev = filter.update(true, 240, 160, 164);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::SwipeTankNext),
+                          static_cast<uint8_t>(ev.action));
+  // Lifting after swipe must NOT emit a stray tap!
+  ev = filter.update(false, 0, 0, 180);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
+
+  sim.nextTank();
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TankBiomeId::ZenKoiPond),
+                          static_cast<uint8_t>(sim.activeTank()));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f, sim.tankBannerAlpha());
+
+  // 2) Horizontal swipe RIGHT (x=140 -> x=240) fires SwipeTankPrev cleanly.
+  filter.update(true, 140, 160, 400);
+  filter.update(true, 140, 160, 416);
+  filter.update(true, 175, 161, 432);
+  filter.update(true, 205, 160, 448);
+  ev = filter.update(true, 245, 162, 464);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::SwipeTankPrev),
+                          static_cast<uint8_t>(ev.action));
+  filter.update(false, 0, 0, 480);
+
+  // 3) Cycle through all 6 aquariums, verify unique native breed pair, floor LUT bounds & simulation stability!
+  for (uint8_t t = 0; t < kTankCount; ++t) {
+    const TankBiomeId biome = static_cast<TankBiomeId>(t);
+    const TankThemeDef& theme = getTankThemeDef(biome);
+    TEST_ASSERT_TRUE(sim.setTank(biome, true));
+    TEST_ASSERT_EQUAL_UINT8(t, static_cast<uint8_t>(sim.activeTank()));
+    TEST_ASSERT_EQUAL_UINT8(2u, sim.activeFishCount());
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(theme.species_a),
+                            static_cast<uint8_t>(sim.fishes()[0].species));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(theme.species_b),
+                            static_cast<uint8_t>(sim.fishes()[1].species));
+
+    // Verify floor contour stays safe across entire width.
+    for (int16_t x = 0; x < config::TANK_WIDTH; x += 16) {
+      const int16_t fy = sim.floorYAt(x);
+      TEST_ASSERT_TRUE(fy >= 265 && fy <= 310);
+    }
+
+    // Step 3 seconds in each biome and confirm banner fades completely to 0.0f.
+    for (int f = 0; f < 95; ++f) {
+      sim.step(33);
+    }
+    TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sim.tankBannerAlpha());
+  }
+
+  // 4) Active tank persists cleanly through save/restore round-trip!
+  sim.setTank(TankBiomeId::AbyssalTrench, true);
+  const AquariumSaveData saved = sim.exportSaveData();
+  TEST_ASSERT_TRUE(isSaveDataValid(saved));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TankBiomeId::AbyssalTrench), saved.active_tank_id);
+
+  AquariumSim restored;
+  TEST_ASSERT_TRUE(restored.initFromSave(saved, 555u, 150));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TankBiomeId::AbyssalTrench),
+                          static_cast<uint8_t>(restored.activeTank()));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(SpeciesId::LanternAngler),
+                          static_cast<uint8_t>(restored.fishes()[0].species));
+}
+
+// Security — Legacy v1 -> v2 NVS save migration and CRC32 touch calibration integrity checks
+void test_security_v1_migration_and_touch_cal_crc() {
+  // 1) Valid legacy v1 save migrates cleanly to v2 without losing counters or brightness.
+  AquariumSaveDataV1 v1{};
+  v1.schema_version = 1;
+  v1.backlight_level = 132;
+  v1.active_fish_count = 2;
+  v1.total_feeds = 42;
+  v1.pellets_eaten = 128;
+  v1.unlocked_species_mask = 0x3u;
+  v1.active_species[0] = static_cast<uint8_t>(SpeciesId::NeonDrift);
+  v1.active_species[1] = static_cast<uint8_t>(SpeciesId::EmberTetra);
+  v1.crc32 = computeSaveV1Crc32(v1);
+
+  AquariumSaveData migrated{};
+  TEST_ASSERT_TRUE(migrateSaveV1ToV2(v1, migrated));
+  TEST_ASSERT_TRUE(isSaveDataValid(migrated));
+  TEST_ASSERT_EQUAL_UINT16(config::SAVE_SCHEMA_VERSION, migrated.schema_version);
+  TEST_ASSERT_EQUAL_UINT8(132, migrated.backlight_level);
+  TEST_ASSERT_EQUAL_UINT32(42u, migrated.total_feeds);
+  TEST_ASSERT_EQUAL_UINT32(128u, migrated.pellets_eaten);
+  TEST_ASSERT_EQUAL_UINT8(0u, migrated.active_tank_id);
+
+  // Corrupt v1 save must be rejected.
+  v1.total_feeds = 9999u;
+  TEST_ASSERT_FALSE(migrateSaveV1ToV2(v1, migrated));
+
+  // 2) Valid 4-corner touch calibration passes CRC32 & span checks; tampered/degenerate fails.
+  const uint16_t good_cal[8] = {280, 3820, 290, 270, 3810, 3800, 3820, 260};
+  TouchCalRecord rec = makeTouchCalRecord(good_cal);
+  TEST_ASSERT_TRUE(isTouchCalRecordValid(rec));
+
+  TouchCalRecord tampered = rec;
+  tampered.cal[0] = 300;
+  TEST_ASSERT_FALSE(isTouchCalRecordValid(tampered));
+
+  const uint16_t zero_cal[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+  TEST_ASSERT_FALSE(isTouchCalRecordValid(makeTouchCalRecord(zero_cal)));
+
+  const uint16_t overflow_cal[8] = {5000, 3800, 300, 300, 3800, 3800, 3800, 300};
+  TEST_ASSERT_FALSE(isTouchCalRecordValid(makeTouchCalRecord(overflow_cal)));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_initializes_starter_fauna);
@@ -597,6 +720,8 @@ int main() {
   RUN_TEST(test_affectionate_couple_baby_lifecycle_shells_and_swim_paces);
   RUN_TEST(test_surface_kiss_mouth_bubbles_and_living_motes);
   RUN_TEST(test_left_edge_brightness_swipe_and_hud_fade);
+  RUN_TEST(test_six_aquariums_breeds_horizontal_swipe_and_banner_fade);
+  RUN_TEST(test_security_v1_migration_and_touch_cal_crc);
   RUN_TEST(test_endurance_and_large_dt_clamping);
   return UNITY_END();
 }

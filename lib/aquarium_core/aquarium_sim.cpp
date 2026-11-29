@@ -71,51 +71,53 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
     s = Shell{};
   }
 
-  initSeaweed();
-  initShells();
-  initMotes();
-
   const bool valid = isSaveDataValid(save);
   const AquariumSaveData effective = valid ? save : makeDefaultSaveData(default_backlight);
 
+  active_tank_id_ = static_cast<TankBiomeId>(effective.active_tank_id);
   backlight_level_ = std::max(config::BACKLIGHT_MIN_LEVEL, effective.backlight_level);
   backlight_norm_ = config::backlightPwmToNorm(backlight_level_);
   brightness_hud_hold_ = 0.0f;
   brightness_hud_alpha_ = 0.0f;
+  tank_banner_hold_ = 0.0f;
+  tank_banner_alpha_ = 0.0f;
   total_feeds_ = effective.total_feeds;
   pellets_eaten_ = effective.pellets_eaten;
   unlocked_species_mask_ = effective.unlocked_species_mask | kStarterUnlockedMask;
   state_dirty_ = !valid;
 
+  initSeaweed();
+  initShells();
+  initMotes();
+
   for (uint8_t i = 0; i < effective.active_fish_count && i < config::MAX_FISH; ++i) {
     spawnFishAtSlot(i, static_cast<SpeciesId>(effective.active_species[i]));
   }
 
-  // Seed two calm initial bubbles (one from left CO2 diffuser, one from right Vallisneria).
-  spawnBubble(24.0f, static_cast<float>(config::floorSurfaceY(24) - 24), 2);
-  spawnBubble(seaweeds_[4].base_x, static_cast<float>(config::floorSurfaceY(430) - 70), 3);
+  // Seed two calm initial bubbles appropriate to the active biome.
+  const TankThemeDef& theme = getTankThemeDef(active_tank_id_);
+  const float b0x = (active_tank_id_ == TankBiomeId::IwagumiNature) ? 24.0f : theme.vent_x[0];
+  spawnBubble(b0x, static_cast<float>(floorYAt(static_cast<int16_t>(b0x)) - 24), 2);
+  spawnBubble(seaweeds_[4].base_x,
+              static_cast<float>(floorYAt(static_cast<int16_t>(seaweeds_[4].base_x)) - 64), 3);
 
   return valid;
 }
 
 void AquariumSim::initSeaweed() {
-  // Iwagumi Nature Aquascape grouping: Vallisneria ribbons clustered organically behind
-  // the left Oyaishi/Fukuishi stone group and right Soeishi stone, leaving calm open center space.
-  constexpr float kBaseX[config::MAX_SEAWEED] = {56.0f, 86.0f, 126.0f, 398.0f, 430.0f};
-  constexpr float kHeight[config::MAX_SEAWEED] = {82.0f, 66.0f, 56.0f, 62.0f, 78.0f};
-
+  const TankThemeDef& theme = getTankThemeDef(active_tank_id_);
   for (uint8_t i = 0; i < config::MAX_SEAWEED; ++i) {
-    seaweeds_[i].base_x = kBaseX[i] + rng_.rangeFloat(-5.0f, 5.0f);
-    seaweeds_[i].height = kHeight[i] + rng_.rangeFloat(-5.0f, 5.0f);
+    seaweeds_[i].base_x = theme.flora_x[i] + rng_.rangeFloat(-5.0f, 5.0f);
+    seaweeds_[i].height = theme.flora_h[i] + rng_.rangeFloat(-5.0f, 5.0f);
     seaweeds_[i].phase_offset = rng_.rangeFloat(0.0f, kTwoPi);
     seaweeds_[i].sway_speed = rng_.rangeFloat(0.85f, 1.35f);
-    seaweeds_[i].sway_amp = rng_.rangeFloat(5.5f, 8.5f);
+    seaweeds_[i].sway_amp = rng_.rangeFloat(5.0f, 8.0f);
     seaweeds_[i].segments = 6;
   }
 }
 
 void AquariumSim::initShells() {
-  // Seed 3 subtle seashells nestled along the open sandy valley and stone fringes at boot.
+  // Seed 3 subtle shells/pebble accents nestled along the open sandy center floor at boot.
   constexpr float kStartX[3] = {206.0f, 274.0f, 332.0f};
   for (uint8_t i = 0; i < 3 && i < config::MAX_SHELLS; ++i) {
     Shell& s = shells_[i];
@@ -125,7 +127,7 @@ void AquariumSim::initShells() {
     s.color_index = static_cast<uint8_t>(
         rng_.rangeInt(0, static_cast<int32_t>(kShellColorCount) - 1));
     s.x = kStartX[i] + rng_.rangeFloat(-18.0f, 18.0f);
-    s.y = static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(s.x))) +
+    s.y = static_cast<float>(floorYAt(static_cast<int16_t>(s.x))) +
           rng_.rangeFloat(3.0f, 8.0f);
     s.vx = 0.0f;
     s.tilt = rng_.rangeFloat(-0.18f, 0.18f);
@@ -170,7 +172,7 @@ void AquariumSim::spawnShell(bool from_edge) {
         s.vx = 0.0f;
         s.life = 0.05f;
       }
-      s.y = static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(s.x))) +
+      s.y = static_cast<float>(floorYAt(static_cast<int16_t>(s.x))) +
             rng_.rangeFloat(3.0f, 8.0f);
       return;
     }
@@ -391,7 +393,7 @@ bool AquariumSim::triggerCrawler(int8_t forced_kind) {
   crawler_.kind = static_cast<CrawlerKind>(kind_idx);
   crawler_.dir = dir;
   crawler_.x = (dir > 0) ? -20.0f : static_cast<float>(config::TANK_WIDTH + 20);
-  crawler_.y = static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(crawler_.x)) - 5);
+  crawler_.y = static_cast<float>(floorYAt(static_cast<int16_t>(crawler_.x)) - 5);
   crawler_.vx = static_cast<float>(dir) * rng_.rangeFloat(16.0f, 23.0f);
   crawler_.phase = rng_.rangeFloat(0.0f, kTwoPi);
   crawler_.pause_timer = 0.0f;
@@ -535,6 +537,65 @@ void AquariumSim::triggerFloorCurrent(float strength) {
   next_current_sec_ = rng_.rangeFloat(14.0f, 22.0f);
 }
 
+// Simulation — Switch between the 6 themed aquariums and spawn their native fish breed pair
+bool AquariumSim::setTank(TankBiomeId id, bool show_banner) {
+  const uint8_t raw = static_cast<uint8_t>(id);
+  if (!isValidTankBiomeId(raw)) {
+    return false;
+  }
+
+  active_tank_id_ = id;
+  const TankThemeDef& theme = getTankThemeDef(id);
+
+  // Clear transient entities so the new biome enters calm and clutter-free.
+  for (auto& f : fishes_) f = Fish{};
+  for (auto& p : pellets_) p = Pellet{};
+  for (auto& b : bubbles_) b = Bubble{};
+  for (auto& r : ripples_) r = Ripple{};
+  for (auto& v : visitors_) v = Visitor{};
+  crawler_ = Crawler{};
+  baby_ = BabyFish{};
+  for (auto& s : shells_) s = Shell{};
+
+  initSeaweed();
+  initShells();
+  initMotes();
+
+  spawnFishAtSlot(0, theme.species_a);
+  spawnFishAtSlot(1, theme.species_b);
+  // Start the new couple on naturally independent sides of their new habitat.
+  fishes_[0].x = rng_.rangeFloat(100.0f, 190.0f);
+  fishes_[1].x = rng_.rangeFloat(290.0f, 380.0f);
+  pickCruiseTarget(0);
+  pickCruiseTarget(1);
+
+  const float b0x = (active_tank_id_ == TankBiomeId::IwagumiNature) ? 24.0f : theme.vent_x[0];
+  spawnBubble(b0x, static_cast<float>(floorYAt(static_cast<int16_t>(b0x)) - 22), 2);
+  spawnBubble(seaweeds_[4].base_x,
+              static_cast<float>(floorYAt(static_cast<int16_t>(seaweeds_[4].base_x)) - 58), 3);
+
+  next_social_sec_ = rng_.rangeFloat(12.0f, 24.0f);
+  next_surface_kiss_sec_ = rng_.rangeFloat(10.0f, 20.0f);
+  if (show_banner) {
+    tank_banner_hold_ = config::TANK_BANNER_HOLD_SEC;
+    tank_banner_alpha_ = 1.0f;
+  }
+  state_dirty_ = true;
+  return true;
+}
+
+void AquariumSim::nextTank() {
+  const uint8_t next_id =
+      static_cast<uint8_t>((static_cast<uint8_t>(active_tank_id_) + 1u) % kTankCount);
+  setTank(static_cast<TankBiomeId>(next_id), true);
+}
+
+void AquariumSim::prevTank() {
+  const uint8_t prev_id = static_cast<uint8_t>(
+      (static_cast<uint8_t>(active_tank_id_) + kTankCount - 1u) % kTankCount);
+  setTank(static_cast<TankBiomeId>(prev_id), true);
+}
+
 // Simulation — Local species unlock and tank stocking (marketplace-ready hooks)
 bool AquariumSim::unlockSpecies(SpeciesId id) {
   const uint8_t raw = static_cast<uint8_t>(id);
@@ -600,6 +661,7 @@ AquariumSaveData AquariumSim::exportSaveData() const {
   AquariumSaveData data{};
   data.schema_version = config::SAVE_SCHEMA_VERSION;
   data.backlight_level = backlight_level_;
+  data.active_tank_id = static_cast<uint8_t>(active_tank_id_);
   data.total_feeds = total_feeds_;
   data.pellets_eaten = pellets_eaten_;
   data.unlocked_species_mask = unlocked_species_mask_ | kStarterUnlockedMask;
@@ -611,7 +673,8 @@ AquariumSaveData AquariumSim::exportSaveData() const {
     }
   }
   if (count == 0) {
-    data.active_species[0] = static_cast<uint8_t>(SpeciesId::NeonDrift);
+    const TankThemeDef& theme = getTankThemeDef(active_tank_id_);
+    data.active_species[0] = static_cast<uint8_t>(theme.species_a);
     count = 1;
   }
   data.active_fish_count = count;
@@ -634,6 +697,14 @@ void AquariumSim::step(uint32_t dt_ms) {
   } else if (brightness_hud_alpha_ > 0.0f) {
     brightness_hud_alpha_ =
         std::max(0.0f, brightness_hud_alpha_ - dt / config::BRIGHTNESS_HUD_FADE_SEC);
+  }
+
+  // Fade away the subtle top-center aquarium banner cleanly after switching biomes.
+  if (tank_banner_hold_ > 0.0f) {
+    tank_banner_hold_ = std::max(0.0f, tank_banner_hold_ - dt);
+  } else if (tank_banner_alpha_ > 0.0f) {
+    tank_banner_alpha_ =
+        std::max(0.0f, tank_banner_alpha_ - dt / config::TANK_BANNER_FADE_SEC);
   }
 
   updateRipples(dt);
@@ -662,35 +733,45 @@ void AquariumSim::step(uint32_t dt_ms) {
     }
   }
 
-  // Spawn gentle ambient bubbles from random Vallisneria kelp fronds.
+  const TankThemeDef& theme = getTankThemeDef(active_tank_id_);
+
+  // Spawn gentle ambient bubbles from random swaying biome flora.
   next_ambient_bubble_sec_ -= dt;
   if (next_ambient_bubble_sec_ <= 0.0f) {
     const int32_t idx = rng_.rangeInt(0, config::MAX_SEAWEED - 1);
     const Seaweed& sw = seaweeds_[idx];
     const float bx = sw.base_x + rng_.rangeFloat(-5.0f, 5.0f);
-    const float base_y = static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(bx)));
+    const float base_y = static_cast<float>(floorYAt(static_cast<int16_t>(bx)));
     const float by = base_y - sw.height * 0.62f;
     spawnBubble(bx, by, static_cast<uint8_t>(rng_.rangeInt(2, 3)));
     next_ambient_bubble_sec_ = rng_.rangeFloat(config::AMBIENT_BUBBLE_MIN_SEC,
                                                config::AMBIENT_BUBBLE_MAX_SEC);
   }
 
-  // Subtle aquascape glass CO2 diffuser micro-bubble stream tucked at the far-left corner (x=24).
+  // Biome-signature continuous micro-bubbles: glass CO2 diffuser (Iwagumi) or hydrothermal chimneys (Abyssal).
   next_diffuser_bubble_sec_ -= dt;
   if (next_diffuser_bubble_sec_ <= 0.0f) {
-    next_diffuser_bubble_sec_ = rng_.rangeFloat(2.0f, 4.4f);
-    const float dx = 24.0f + rng_.rangeFloat(-2.5f, 2.5f);
-    const float dy = static_cast<float>(config::floorSurfaceY(24) - 14);
-    spawnBubble(dx, dy, 2);
+    if (active_tank_id_ == TankBiomeId::IwagumiNature) {
+      next_diffuser_bubble_sec_ = rng_.rangeFloat(2.0f, 4.4f);
+      const float dx = 24.0f + rng_.rangeFloat(-2.5f, 2.5f);
+      const float dy = static_cast<float>(floorYAt(24) - 14);
+      spawnBubble(dx, dy, 2);
+    } else if (active_tank_id_ == TankBiomeId::AbyssalTrench) {
+      next_diffuser_bubble_sec_ = rng_.rangeFloat(1.3f, 2.8f);
+      const float vx = ((rng_.nextU32() & 1u) ? 104.0f : 374.0f) + rng_.rangeFloat(-3.0f, 3.0f);
+      const float vy = static_cast<float>(floorYAt(static_cast<int16_t>(vx)) - 26);
+      spawnBubble(vx, vy, 2);
+    } else {
+      next_diffuser_bubble_sec_ = rng_.rangeFloat(3.5f, 6.5f);
+    }
   }
 
-  // Occasional serene micro-vent bubble ribbon rising from a stone/sand crevice.
+  // Occasional serene micro-vent bubble ribbon rising from biome-specific seabed crevices.
   next_vent_stream_sec_ -= dt;
   if (next_vent_stream_sec_ <= 0.0f) {
     next_vent_stream_sec_ = rng_.rangeFloat(14.0f, 24.0f);
-    constexpr float kVentX[3] = {152.0f, 268.0f, 366.0f};
-    const float vx = kVentX[rng_.rangeInt(0, 2)];
-    const float base_y = static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(vx)));
+    const float vx = theme.vent_x[rng_.rangeInt(0, 2)];
+    const float base_y = static_cast<float>(floorYAt(static_cast<int16_t>(vx)));
     spawnBubble(vx, base_y - 5.0f, 2);
     spawnBubble(vx + rng_.rangeFloat(-3.0f, 3.0f), base_y - 16.0f, 3);
     spawnBubble(vx + rng_.rangeFloat(-4.0f, 4.0f), base_y - 28.0f, 2);
@@ -972,8 +1053,7 @@ void AquariumSim::updateShells(float dt) {
     }
 
     s.x += s.vx * dt;
-    const float contour_y =
-        static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(s.x))) + 5.0f;
+    const float contour_y = static_cast<float>(floorYAt(static_cast<int16_t>(s.x))) + 5.0f;
     s.y += (contour_y - s.y) * clampFloat(dt * 1.5f, 0.0f, 1.0f);
     if (std::fabs(s.vx) > 0.35f) {
       s.tilt = clampFloat(s.tilt + s.vx * dt * 0.018f, -0.32f, 0.32f);
@@ -1049,7 +1129,7 @@ void AquariumSim::updateCrawler(float dt) {
     return;
   }
 
-  crawler_.y = static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(crawler_.x)) - 5);
+  crawler_.y = static_cast<float>(floorYAt(static_cast<int16_t>(crawler_.x)) - 5);
 
   if (crawler_.boost_timer > 0.0f) {
     crawler_.boost_timer = std::max(0.0f, crawler_.boost_timer - dt);
@@ -1160,27 +1240,13 @@ void AquariumSim::pickCruiseTarget(uint8_t idx) {
     }
   }
 
-  // ~30% chance to curiously inspect an authentic Iwagumi aquascape landmark
-  // (Oyaishi main stone, spider-driftwood arch, Soeishi right stone, or Vallisneria fronds).
+  // ~30% chance to curiously inspect one of the active biome's authentic habitat landmarks!
   if (rng_.nextUnit() < 0.30f) {
+    const TankThemeDef& theme = getTankThemeDef(active_tank_id_);
     const int32_t spot = rng_.rangeInt(0, 3);
-    if (spot == 0) {
-      // Hover curiously near Oyaishi focal stone
-      fish.target_x = rng_.rangeFloat(132.0f, 184.0f);
-      fish.target_y = clampFloat(rng_.rangeFloat(198.0f, 238.0f), def.min_depth_y, def.max_depth_y);
-    } else if (spot == 1) {
-      // Explore the spider-driftwood branch & left Vallisneria fronds
-      fish.target_x = rng_.rangeFloat(68.0f, 128.0f);
-      fish.target_y = clampFloat(rng_.rangeFloat(172.0f, 222.0f), def.min_depth_y, def.max_depth_y);
-    } else if (spot == 2) {
-      // Visit right-side Soeishi balancing stone & emerald fronds
-      fish.target_x = rng_.rangeFloat(350.0f, 412.0f);
-      fish.target_y = clampFloat(rng_.rangeFloat(188.0f, 238.0f), def.min_depth_y, def.max_depth_y);
-    } else {
-      // Drift through the open upper-middle negative space
-      fish.target_x = rng_.rangeFloat(190.0f, 330.0f);
-      fish.target_y = clampFloat(rng_.rangeFloat(82.0f, 152.0f), def.min_depth_y, def.max_depth_y);
-    }
+    fish.target_x = clampFloat(theme.landmark_x[spot] + rng_.rangeFloat(-28.0f, 28.0f), min_x, max_x);
+    fish.target_y = clampFloat(theme.landmark_y[spot] + rng_.rangeFloat(-18.0f, 18.0f),
+                               def.min_depth_y, def.max_depth_y);
     fish.state_timer = rng_.rangeFloat(3.6f, 7.5f);
     return;
   }
@@ -1517,8 +1583,7 @@ void AquariumSim::updatePellets(float dt) {
       p.x = clampFloat(p.x + (p.vx + sway) * dt, 10.0f,
                        static_cast<float>(config::TANK_WIDTH - 10));
       p.y += p.vy * dt;
-      const float floor_y =
-          static_cast<float>(config::floorSurfaceY(static_cast<int16_t>(p.x)) - 3);
+      const float floor_y = static_cast<float>(floorYAt(static_cast<int16_t>(p.x)) - 3);
       if (p.y >= floor_y) {
         p.y = floor_y;
         p.on_floor = true;
@@ -1649,7 +1714,7 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
     for (const auto& sw : seaweeds_) {
       const int16_t half_w = static_cast<int16_t>(sw.sway_amp + current_lean + 10.0f);
       const int16_t bx = static_cast<int16_t>(sw.base_x);
-      const int16_t base_y = config::floorSurfaceY(bx);
+      const int16_t base_y = floorYAt(bx);
       const int16_t top = static_cast<int16_t>(base_y - sw.height - 8);
       markTileRect(out_rows, bx - half_w, top, bx + half_w, base_y + 6);
     }
@@ -1676,10 +1741,10 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
       continue;
     }
     const SpeciesDef& def = getSpeciesDef(fish.species);
-    // Tight accurate envelope for standardized Bold Kinetic-Bone fish (> o ((( >) with pitch & wave.
-    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.62f + 10.0f);
-    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.72f +
-                                               def.body_length_px * 0.28f + 10.0f);
+    // Generous envelope covering all 6 breed silhouettes (koi barbels, betta veils, angler lures, tall discus).
+    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.68f + 18.0f);
+    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.78f +
+                                               def.body_length_px * 0.28f + 12.0f);
     const int16_t fx = static_cast<int16_t>(fish.x);
     const int16_t fy = static_cast<int16_t>(fish.y);
     markTileRect(out_rows, fx - pad_x, fy - pad_y, fx + pad_x, fy + pad_y);
@@ -1754,6 +1819,11 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
     // Narrow far-left strip enclosing sun icon + vertical brightness capsule (only tile col 0).
     markTileRect(out_rows, config::BRIGHTNESS_BAR_X - 10, config::BRIGHTNESS_BAR_TOP_Y - 22,
                  config::BRIGHTNESS_BAR_X + 10, config::BRIGHTNESS_BAR_BOTTOM_Y + 6);
+  }
+
+  if (tank_banner_alpha_ > 0.01f) {
+    // Compact top-center fade-away biome banner + 6 page dots.
+    markTileRect(out_rows, 130, 26, 350, 64);
   }
 }
 
