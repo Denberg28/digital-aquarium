@@ -12,9 +12,9 @@ Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Cor
 - **Living occasional guests**: **Janitor Fish** (grazes seabed slopes & climbs both glass walls flush), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, plus Minnows, Manta Ray, Crab, and Shrimp.
 - **Minimal auto-dimming `⚙` Gear Menu (top-right)**:
   - **Quick Controls**: **↻ Landscape / Portrait** orientation toggle (persisted across launches) and **✦ Random** mix button (instantly rolls a new biome + two distinct fish breeds and syncs to Live Wallpaper).
-  - **Environment**: Switch live across all **6 themed biomes**.
-  - **Fish 1 & Fish 2**: Mix-and-match independently across all **14 Bold Kinetic-Bone breeds**, with a subtle **Reset** link to restore the tank's native pair.
-  - **Display, Sound & Live Wallpaper**: **Deep Sleep Rhodes** toggle (real-time generative biome-scaled stereo Rhodes piano + damped room reverb + whisper tide hush + in-key tap notes in app; silent in Live Wallpaper), **Keep Screen On** toggle, and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`).
+  - **Environment**: Horizontal scrolling chip strip across all **6 themed biomes** (matching Fish 1 & Fish 2).
+  - **Fish 1 & Fish 2**: Horizontal scrolling mix-and-match strips across all **14 Bold Kinetic-Bone breeds**, with a subtle **Reset** link to restore the tank's native pair.
+  - **Display, Sound & Live Wallpaper**: Independent **Deep Sleep Rhodes** (seamless 4-bar harmonious ~58–64 BPM biome progressions + damped room reverb + subtle in-key tap notes) and **Deep Sea Waves** (calming rolling stereo deep-ocean swells) toggles in app (silent in Live Wallpaper), **Keep Screen On** toggle, and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`).
 - **Lockscreen-safe Live Wallpaper**: Runs on a dedicated display-priority `HandlerThread` at steady **30 FPS** (**20 FPS** Battery Saver, **0 FPS** when hidden) with deeper `#000000` OLED backdrop, SystemUI `wakingup` / `onSurfaceRedrawNeeded` self-healing, and synchronized preferences.
 - **Direct Touch Gestures**:
   - Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right (single-finger) in the app to switch biomes.
@@ -72,16 +72,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.2.0-rc.10-e32r40t-merged.bin
+  0x0 digital-aquarium-v0.2.0-rc.11-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.2.0-rc.10-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.2.0-rc.10-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.2.0-rc.10-e32r40t-firmware.bin
+  0x1000 digital-aquarium-v0.2.0-rc.11-e32r40t-bootloader.bin \
+  0x8000 digital-aquarium-v0.2.0-rc.11-e32r40t-partitions.bin \
+  0x10000 digital-aquarium-v0.2.0-rc.11-e32r40t-firmware.bin
 ```
 
 ---

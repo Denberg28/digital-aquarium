@@ -54,6 +54,13 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.11` (2026-11-29 — Seamless Harmonious Rhodes & Calming Deep Sea Ocean Waves)
+- **Changes**: Upgraded `AquariumSoundEngine.kt` (`RhodesSynthCore`) from free-running random note intervals to seamless 4-bar harmonic chord progressions (`~58–64 BPM` resting-heartbeat pace with `±3%` rubato, 6 custom 4-chord biome progressions, rolled bass chords, and 4 rotating melodic contour motifs); added an infinite, zero-seam stereo **Deep Sea Ocean Waves** synthesizer (dual-band `45–110 Hz` deep sub-ocean rumble + `160–480 Hz` silky foam wash on an organic `11.5 s × 29 s` swell/tide envelope with `1.6 s` L/R shore drift and gentle harmonic cradling around blooming Rhodes chords); added independent **`Deep Sea Waves`** toggle in `GearMenuSheet.kt` / `AquariumPrefs.kt` / `MainActivity.kt` while keeping the horizontal scrolling `ENVIRONMENT` strip and silent Live Wallpaper.
+- **ESP32-32E Native Unity (`pio test -e native`)**: **PASS** — 14/14 Unity tests passed (`1.012 s`, `-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E Firmware (`pio run -e esp32_e32r40t`)**: **PASS** — Static RAM `9.2%` (`30,092 B`), Flash `35.2%` (`461,889 B`), zero warnings.
+- **Android JUnit & APK build (`./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 9/9 JUnit tests passed (`0.566 s`, zero Kotlin warnings, including multi-bar Rhodes + solo Deep Sea Waves stereo PCM verification), `lintVitalRelease` PASS, R8-shrunk signed `app-release.apk` (`85 KB`, `versionCode 11`, `apksigner verify` **PASS**).
+- **Physical Device Validation (`v0.2.0-rc.11`)**: **NOT TESTED** yet on handset / E32R40T — Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.10` (2026-11-29 — Horizontal Scrolling Environment Selector)
 - **Changes**: Converted the `ENVIRONMENT` biome selector in `GearMenuSheet.kt` from a 2×3 vertical `GridLayout` to a sleek horizontal scrolling chip strip (`HorizontalScrollView`) matching `Fish 1` and `Fish 2`, with automatic smooth scrolling to the active biome on Settings open and `✦ Random`.
 - **ESP32-32E Native Unity (`pio test -e native`)**: **PASS** — 14/14 Unity tests passed (`0.847 s`, `-Wall -Wextra -Werror`, zero warnings).

@@ -31,6 +31,7 @@ class GearMenuSheet(
         fun onToggleOrientation()
         fun onRandomizeMix()
         fun onCalmPianoToggle(enabled: Boolean)
+        fun onOceanWavesToggle(enabled: Boolean)
         fun onKeepScreenOnToggle(enabled: Boolean)
         fun onSetLiveWallpaper()
         fun onCloseRequested()
@@ -61,6 +62,7 @@ class GearMenuSheet(
     private lateinit var orientationBtn: TextView
     private lateinit var resetPairBtn: TextView
     private lateinit var calmPianoSwitch: Switch
+    private lateinit var oceanWavesSwitch: Switch
     private lateinit var keepScreenSwitch: Switch
 
     private var suppressCallback = false
@@ -185,6 +187,7 @@ class GearMenuSheet(
 
         suppressCallback = true
         calmPianoSwitch.isChecked = settings.calmPiano
+        oceanWavesSwitch.isChecked = settings.oceanWaves
         keepScreenSwitch.isChecked = settings.keepScreenOn
         suppressCallback = false
     }
@@ -392,7 +395,7 @@ class GearMenuSheet(
             text = "Deep Sleep Rhodes"
             setTextColor(COL_TEXT_PRIMARY)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setPadding(0, dp(4), 0, dp(8))
+            setPadding(0, dp(4), 0, dp(6))
             thumbTintList = switchThumbTint
             trackTintList = switchTrackTint
             setOnCheckedChangeListener { _, checked ->
@@ -400,6 +403,19 @@ class GearMenuSheet(
             }
         }
         panelContainer.addView(calmPianoSwitch)
+
+        oceanWavesSwitch = Switch(context).apply {
+            text = "Deep Sea Waves"
+            setTextColor(COL_TEXT_PRIMARY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setPadding(0, dp(4), 0, dp(6))
+            thumbTintList = switchThumbTint
+            trackTintList = switchTrackTint
+            setOnCheckedChangeListener { _, checked ->
+                if (!suppressCallback) callbacks.onOceanWavesToggle(checked)
+            }
+        }
+        panelContainer.addView(oceanWavesSwitch)
 
         keepScreenSwitch = Switch(context).apply {
             text = "Keep Screen On"

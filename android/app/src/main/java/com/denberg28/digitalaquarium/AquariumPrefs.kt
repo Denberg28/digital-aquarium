@@ -22,6 +22,7 @@ data class AquariumSettings(
     val keepScreenOn: Boolean = true,
     val orientationMode: OrientationMode = OrientationMode.AUTO,
     val calmPiano: Boolean = true,
+    val oceanWaves: Boolean = true,
 )
 
 object AquariumPrefs {
@@ -33,6 +34,7 @@ object AquariumPrefs {
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_ORIENTATION_MODE = "orientation_mode"
     private const val KEY_CALM_PIANO = "calm_piano"
+    private const val KEY_OCEAN_WAVES = "ocean_waves"
     private const val LEGACY_KEY_BRIGHTNESS = "brightness_norm"
     private const val LEGACY_KEY_CRISP_GLOW = "crisp_glow"
 
@@ -64,6 +66,7 @@ object AquariumPrefs {
             keepScreenOn = sp.getBoolean(KEY_KEEP_SCREEN_ON, true),
             orientationMode = orientation,
             calmPiano = sp.getBoolean(KEY_CALM_PIANO, true),
+            oceanWaves = sp.getBoolean(KEY_OCEAN_WAVES, true),
         )
     }
 
@@ -76,6 +79,7 @@ object AquariumPrefs {
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
             .putInt(KEY_ORIENTATION_MODE, settings.orientationMode.id)
             .putBoolean(KEY_CALM_PIANO, settings.calmPiano)
+            .putBoolean(KEY_OCEAN_WAVES, settings.oceanWaves)
             .remove(LEGACY_KEY_BRIGHTNESS)
             .remove(LEGACY_KEY_CRISP_GLOW)
             .apply()

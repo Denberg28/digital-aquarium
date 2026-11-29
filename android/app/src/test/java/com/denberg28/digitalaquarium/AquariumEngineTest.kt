@@ -255,13 +255,15 @@ class AquariumEngineTest {
         val pcm = ShortArray(512 * 2)
 
         for (biome in TankBiomeId.entries) {
+            synth.setLayers(rhodesEnabled = true, wavesEnabled = true)
             synth.setBiome(biome, bloomChord = true)
             synth.triggerFeedChime()
             synth.triggerRippleNote()
 
             var maxAbs = 0
             var nonZeroSamples = 0
-            repeat(24) {
+            // Render >1 full harmonious bar (~4.2s = ~200 blocks at 24 kHz)
+            repeat(60) {
                 synth.renderStereoPcm16(pcm, 512)
                 for (s in pcm) {
                     val a = kotlin.math.abs(s.toInt())
@@ -269,14 +271,25 @@ class AquariumEngineTest {
                     if (a > 0) nonZeroSamples++
                 }
             }
-            assertTrue("Biome $biome should produce audible Rhodes signal", maxAbs > 200)
+            assertTrue("Biome $biome should produce audible Rhodes + Deep Sea Waves", maxAbs > 200)
             assertTrue("Biome $biome should stay safely below digital clipping", maxAbs <= 32767)
-            assertTrue("Biome $biome should output stereo PCM", nonZeroSamples > 2000)
+            assertTrue("Biome $biome should output stereo PCM", nonZeroSamples > 4000)
         }
 
-        // Verify smooth mute ramps to silence cleanly
+        // Verify Deep Sea Waves solo layer renders smooth stereo swells
+        val waveOnly = RhodesSynthCore(sampleRate = 24_000, seed = 0x0CEA11)
+        waveOnly.setLayers(rhodesEnabled = false, wavesEnabled = true)
+        var waveMax = 0
+        repeat(60) {
+            waveOnly.renderStereoPcm16(pcm, 512)
+            for (s in pcm) waveMax = maxOf(waveMax, kotlin.math.abs(s.toInt()))
+        }
+        assertTrue("Deep Sea Waves solo should produce audible ocean swells", waveMax > 80)
+        assertTrue("Deep Sea Waves solo should never clip", waveMax < 24000)
+
+        // Verify smooth mute ramps to exact digital silence
         synth.setTargetGain(0f)
-        repeat(40) { synth.renderStereoPcm16(pcm, 512) }
+        repeat(48) { synth.renderStereoPcm16(pcm, 512) }
         var tailMax = 0
         for (s in pcm) tailMax = maxOf(tailMax, kotlin.math.abs(s.toInt()))
         assertEquals(0, tailMax)

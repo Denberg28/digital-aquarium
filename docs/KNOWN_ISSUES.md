@@ -4,8 +4,8 @@
 
 | ID | Severity | Component | Description | Mitigation / Next Step |
 | --- | --- | --- | --- | --- |
-| HIL-001 | Required gate (blocks stable, permits test candidate) | Hardware (E32R40T) | Physical LAFVIN 4.0" ESP32-32E (ST7796S + XPT2046) hardware was not connected to the remote build environment; Gate E (HIL) checks are **BLOCKED**. | Flash `v0.2.0-rc.10` to the target board and run the HIL procedure in `docs/TESTING.md`. |
-| HIL-002 | Required gate (blocks stable, permits test candidate) | Android High-DPI Port | Physical Android phone/tablet rendering, Gear Menu rotation, living guests, and lockscreen Live Wallpaper validation were not executed on a physical handset in the build VM. | Sideload `digital-aquarium-v0.2.0-rc.10-android.apk` on an Android 7.0+ device and verify portrait/landscape, Gear Menu, and lockscreen/homescreen Live Wallpaper. |
+| HIL-001 | Required gate (blocks stable, permits test candidate) | Hardware (E32R40T) | Physical LAFVIN 4.0" ESP32-32E (ST7796S + XPT2046) hardware was not connected to the remote build environment; Gate E (HIL) checks are **BLOCKED**. | Flash `v0.2.0-rc.11` to the target board and run the HIL procedure in `docs/TESTING.md`. |
+| HIL-002 | Required gate (blocks stable, permits test candidate) | Android High-DPI Port | Physical Android phone/tablet rendering, Gear Menu rotation, living guests, and lockscreen Live Wallpaper validation were not executed on a physical handset in the build VM. | Sideload `digital-aquarium-v0.2.0-rc.11-android.apk` on an Android 7.0+ device and verify portrait/landscape, Gear Menu, and lockscreen/homescreen Live Wallpaper. |
 
 ## Known Limitations (Acceptable for MVP Test Candidate)
 

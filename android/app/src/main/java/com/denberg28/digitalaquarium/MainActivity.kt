@@ -48,7 +48,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
         soundEngine = AquariumSoundEngine(this).apply {
             setBiome(settings.biome, bloomChord = false)
-            setEnabled(settings.calmPiano)
+            setLayers(rhodes = settings.calmPiano, waves = settings.oceanWaves, startIfActive = false)
         }
 
         val root = FrameLayout(this).apply {
@@ -147,7 +147,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         super.onResume()
         enterImmersiveMode()
         aquariumView.startLoop()
-        if (settings.calmPiano) soundEngine.start()
+        if (settings.calmPiano || settings.oceanWaves) soundEngine.start()
     }
 
     override fun onPause() {
@@ -300,7 +300,13 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
     override fun onCalmPianoToggle(enabled: Boolean) {
         settings = settings.copy(calmPiano = enabled)
-        soundEngine.setEnabled(enabled)
+        soundEngine.setLayers(rhodes = enabled, waves = settings.oceanWaves)
+        AquariumPrefs.save(this, settings)
+    }
+
+    override fun onOceanWavesToggle(enabled: Boolean) {
+        settings = settings.copy(oceanWaves = enabled)
+        soundEngine.setLayers(rhodes = settings.calmPiano, waves = enabled)
         AquariumPrefs.save(this, settings)
     }
 

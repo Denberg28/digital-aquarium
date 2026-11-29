@@ -3,6 +3,19 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.11] — 2026-11-29 (Test Candidate / Prerelease — Seamless Harmonious Rhodes & Calming Deep Sea Ocean Waves)
+
+### Upgraded & Added (Android Soundscape & Settings)
+- **Seamless, harmonious Deep Sleep Rhodes progressions (`AquariumSoundEngine.kt`)**:
+  - Replaced free-running random note timers with a steady, unhurried **4-bar harmonic chord cycle** at resting-heartbeat tempo (`~58–64 BPM` with subtle `±3%` human rubato), so every bar resolves seamlessly back to bar 1 — never rushed, never awkwardly empty, and always consonant.
+  - Each of the 6 aquariums now has a custom 4-chord progression (`Iwagumi Cmaj9–Am9–Fmaj9–G6/9`, `Zen Koi D5/9–Bm7–Gmaj9–A7sus4`, `Coral Fmaj9–G6–Dm9–Cmaj9`, `Bamboo Gmaj9–Em9–Cmaj9–Dsus4`, `Abyssal Dm9–Cmaj7–Gm9–Am7`, `Amazon Am9–Fmaj9–Dm9–Em9`) with gently rolled left-hand bass chords and 4 rotating melodic contour motifs.
+- **Calming Stereo Deep Sea Ocean Waves (`AquariumSoundEngine.kt`, `GearMenuSheet.kt`, `AquariumPrefs.kt`, `MainActivity.kt`)**:
+  - Synthesized an infinite, zero-seam dual-band stereo ocean wave layer: warm enveloping **deep-sea sub-ocean rumble** (`45–110 Hz`) + silky **receding foam wash** (`160–480 Hz`) shaped by an organic `11.5 s` rolling swell × `29 s` tide-depth envelope with `1.6 s` stereo left/right shore drift and gentle harmonic ducking (`~16%` max) around blooming Rhodes chords.
+  - Added an independent **`Deep Sea Waves`** toggle in Settings (both **`Deep Sleep Rhodes`** and **`Deep Sea Waves`** default ON and fade seamlessly with zero clicks; either can be enjoyed solo or together in the app, while Live Wallpaper stays silent).
+- **Retained horizontal scrolling `ENVIRONMENT` strip** matching `Fish 1` & `Fish 2` in `GearMenuSheet.kt`.
+
+---
+
 ## [0.2.0-rc.10] — 2026-11-29 (Test Candidate / Prerelease — Horizontal Scrolling Environment Selector)
 
 ### Refined (Android Settings UI)
