@@ -54,6 +54,13 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.2` (2026-11-29 — Android High-DPI Live Port + ESP32-32E)
+- **Changes**: Added native Android High-DPI OLED port (`android/`, `com.denberg28.digitalaquarium`, API 24–35) featuring a zero-allocation 60–120 FPS VSync hardware-accelerated Canvas renderer (`AquariumCanvasRenderer.kt`), adaptive portrait & landscape world scaling (`AquariumEngine.kt`), unobtrusive auto-dimming top-right `⚙` Gear Menu (`MainActivity.kt` + `GearMenuSheet.kt`) with 6 Aquarium Environments, Fish 1 & Fish 2 Mix-and-Match across all 14 Bold Kinetic-Bone breeds, live aquarium actions, anti-bleed left-edge brightness control, optional subtle neon aura, persistent `SharedPreferences` (`AquariumPrefs.kt`), and a hardware-accelerated Android Live Wallpaper (`AquariumWallpaperService.kt`).
+- **ESP32-32E Native test run (`pio test -e native`)**: **PASS** — 14/14 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E Firmware build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `9.2%` = `30,092 B`, Flash `35.2%` = `461,889 B`).
+- **Android unit tests & APK build (`cd android && ./gradlew testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 5/5 JUnit tests passed (`0.223 s`), `app-debug.apk` (`871 KB`) & R8-shrunk `app-release.apk` (`73 KB`, `minSdk 24`, `targetSdk 35`, `provides-component: wallpaper`, `apksigner verify` **PASS**).
+- **Physical Device Validation (Android phone/tablet & LAFVIN E32R40T)**: **NOT TESTED** in build VM — labeled Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.1` (2026-11-28)
 - **Changes**: Final feature/animation/optimization/security audit + 5 new themed aquariums (6 total biomes: Iwagumi Nature, Zen Koi Pond, Coral Reef Lagoon, Bamboo Sanctuary, Abyssal Biolume Trench, Amazon Blackwater) with 6 distinct Bold Kinetic-Bone fish breed morphologies (`SleekTetra`, `RoyalKoi`, `ReefClown`, `VeilBetta`, `DeepAngler`, `AmazonDiscus`) and 14 species total; horizontal left/right swipe biome switching with fade-away title banner & page dots; O(1) precomputed 480-entry floor contour LUT; schema v2 with automatic v1 -> v2 NVS migration; CRC32 + span-validated touch calibration (`TouchCalRecord`); and strict Serial CLI input sanitization (`tank <0-5>`, `next`).
 - **Native test run (`pio test -e native`)**: **PASS** — 14/14 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), including `test_six_aquariums_breeds_horizontal_swipe_and_banner_fade` and `test_security_v1_migration_and_touch_cal_crc`.

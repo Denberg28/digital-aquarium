@@ -58,15 +58,15 @@ jobs:
       - name: Package candidate binaries and SHA-256 checksums
         run: |
           mkdir -p dist
-          cp .pio/build/esp32_e32r40t/bootloader.bin dist/digital-aquarium-v0.2.0-rc.1-e32r40t-bootloader.bin
-          cp .pio/build/esp32_e32r40t/partitions.bin dist/digital-aquarium-v0.2.0-rc.1-e32r40t-partitions.bin
-          cp .pio/build/esp32_e32r40t/firmware.bin dist/digital-aquarium-v0.2.0-rc.1-e32r40t-firmware.bin
+          cp .pio/build/esp32_e32r40t/bootloader.bin dist/digital-aquarium-v0.2.0-rc.2-e32r40t-bootloader.bin
+          cp .pio/build/esp32_e32r40t/partitions.bin dist/digital-aquarium-v0.2.0-rc.2-e32r40t-partitions.bin
+          cp .pio/build/esp32_e32r40t/firmware.bin dist/digital-aquarium-v0.2.0-rc.2-e32r40t-firmware.bin
           python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin \
-            -o dist/digital-aquarium-v0.2.0-rc.1-e32r40t-merged.bin \
+            -o dist/digital-aquarium-v0.2.0-rc.2-e32r40t-merged.bin \
             --flash_mode dio --flash_freq 80m --flash_size 4MB \
-            0x1000 dist/digital-aquarium-v0.2.0-rc.1-e32r40t-bootloader.bin \
-            0x8000 dist/digital-aquarium-v0.2.0-rc.1-e32r40t-partitions.bin \
-            0x10000 dist/digital-aquarium-v0.2.0-rc.1-e32r40t-firmware.bin
+            0x1000 dist/digital-aquarium-v0.2.0-rc.2-e32r40t-bootloader.bin \
+            0x8000 dist/digital-aquarium-v0.2.0-rc.2-e32r40t-partitions.bin \
+            0x10000 dist/digital-aquarium-v0.2.0-rc.2-e32r40t-firmware.bin
           (cd dist && sha256sum *.bin > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
@@ -75,4 +75,47 @@ jobs:
         with:
           name: digital-aquarium-esp32-e32r40t
           path: dist/
+          retention-days: 30
+
+  android-apk:
+    name: Build & Test Android High-DPI Port
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Run Android unit tests and assemble APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+
+      - name: Package Android APK artifact
+        run: |
+          mkdir -p dist-android
+          cp android/app/build/outputs/apk/release/app-release.apk dist-android/digital-aquarium-v0.2.0-rc.2-android.apk
+          (cd dist-android && sha256sum *.apk > SHA256SUMS.txt)
+          cat dist-android/SHA256SUMS.txt
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: digital-aquarium-android
+          path: dist-android/
           retention-days: 30

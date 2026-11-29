@@ -83,3 +83,13 @@ When the Wi-Fi marketplace milestone is added, it integrates without rewriting t
 2. Call `AquariumSim::unlockSpecies(SpeciesId)` to set the species bit in `unlocked_species_mask`.
 3. Optionally call `AquariumSim::addFish(SpeciesId)` to spawn the newly purchased creature into an open tank slot (up to `MAX_FISH = 8`).
 4. `LocalStorage::saveAquariumState()` persists the updated CRC32-protected `AquariumSaveData` to NVS automatically.
+
+## 7. Android High-DPI Live Port (`android/`)
+
+The Android port (`com.denberg28.digitalaquarium`, API 24–35) shares the exact same visual identity (pure `#000000` OLED ink-black depth, zero-fog Bold Kinetic-Bone fish silhouettes, 6 themed biomes, 14 species) while adapting dynamically to high-DPI phones and tablets in both portrait and landscape orientations:
+
+- **Adaptive World Coordinates (`AquariumCanvasRenderer.computeUnitScale`)**: Scales proportionally by `min(width, height) / 320f` so every stroke renders in native device pixels without bitmap upscaling or letterbox bars.
+- **Zero-Allocation 60–120 FPS Loop**: Driven by Android `Choreographer.FrameCallback` (`dt` clamped to `<= 50 ms`) with pre-allocated `Paint`, `Path`, `RectF`, cached `LinearGradient` shaders, and fixed entity arrays in `AquariumEngine`.
+- **Auto-Dimming Gear Menu (`MainActivity` + `GearMenuSheet`)**: Top-right geometric vector gear button fades gently to `24%` alpha after `3.5 s` idle; tapping opens the dark OLED drawer for live Environment switching (6 biomes), Fish 1 & Fish 2 Mix-and-Match (14 breeds + native pair reset), live actions, perceptual gamma brightness, and one-tap Live Wallpaper activation.
+- **Live Wallpaper (`AquariumWallpaperService`)**: Uses `lockHardwareCanvas()` on API 26+ (fallback `lockCanvas()`), pauses cleanly when off-screen for battery efficiency, handles both `onTouchEvent` and launcher `WallpaperManager.COMMAND_TAP`, and syncs live with `AquariumPrefs` (`SharedPreferences`).
+

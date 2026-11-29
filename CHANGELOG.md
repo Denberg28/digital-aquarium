@@ -3,6 +3,23 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.2] — 2026-11-29 (Test Candidate / Prerelease — Android High-DPI Live Port)
+
+### Added (Android High-DPI Live Port — Fullscreen OLED App + Live Wallpaper + Gear Menu)
+- **Native Android High-DPI OLED Port (`android/`, `com.denberg28.digitalaquarium`, API 24–35)**:
+  - **60–120 FPS VSync hardware-accelerated Canvas renderer (`AquariumCanvasRenderer.kt`)**: Pure `#000000` OLED ink-black depth, anti-aliased native-pixel vector strokes (`Cap.ROUND`, `Join.ROUND`), resolution-independent portrait & landscape adaptive world scaling (`AquariumEngine.kt`), cached seabed spline `Path` & `LinearGradient`, and zero per-frame heap allocations in `onDraw()`.
+  - **Auto-dimming top-right `⚙` Gear Menu (`MainActivity.kt` + `GearMenuSheet.kt`)**:
+    - **Aquarium Environment selector**: Live switching across all **6 themed biomes** (`Iwagumi Nature`, `Zen Koi Pond`, `Coral Reef Lagoon`, `Bamboo Sanctuary`, `Abyssal Trench`, `Amazon Blackwater`).
+    - **Fish Breed / Type Mix-and-Match**: Independent selectors for **Fish 1 (Hero)** and **Fish 2 (Companion)** across all **14 Bold Kinetic-Bone species** (`Neon Drift`, `Ember Tetra`, `Moon Jelly`, `Jade Loach`, `Kohaku Koi`, `Yamabuki Ogon`, `Ocellaris Clown`, `Regal Blue Tang`, `Sapphire Betta`, `Rose Petal Betta`, `Lantern Angler`, `Ghost Dragonet`, `Turquoise Discus`, `Pigeon Discus`) plus one-tap **Reset Pair** to match the tank's native couple.
+    - **Live Actions & Display Controls**: `Feed`, `Reunion`, `Surface Kiss`, `Hatch Child`, `Tide Surge`, `Visitor`, `Crawler`, perceptual gamma brightness slider, `Keep Screen On`, optional `Subtle Neon Aura` (off by default = razor zero-fog), and **Set as Live Wallpaper**.
+  - **Built-in Android Live Wallpaper (`AquariumWallpaperService.kt`)**: Hardware-accelerated (`lockHardwareCanvas()` on API 26+) home/lock-screen wallpaper sharing the exact same engine, renderer, tap-to-feed/ripple interactions, and `SharedPreferences` settings as the Gear Menu.
+  - **Touch Gestures (`AquariumView.kt`)**: Tap top 40% to feed, tap bottom for ripples, swipe left/right to switch aquariums, swipe vertically along left edge for smooth anti-bleed window brightness + fade-away left bar.
+- **CI/CD & Automated Android Unit Tests**:
+  - Added JUnit test suite (`AquariumEngineTest.kt`) covering all 6 biomes, 14 mix-and-match breeds, portrait/landscape resizing, feeding, carouseling, baby lifecycle, and 40-second 60 FPS endurance.
+  - Updated `.github/workflows/ci.yml` and `.github/workflows/release.yml` to build, test, and publish `digital-aquarium-<TAG>-android.apk` alongside all ESP32-32E binaries and `SHA256SUMS.txt`.
+
+---
+
 ## [0.2.0-rc.1] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Added (5 New Aquariums, 6 Fish Breeds & Horizontal Swipe Navigation)

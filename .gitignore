@@ -11,6 +11,14 @@ dist/
 *.elf
 *.map
 
+# Android build outputs and local SDK config
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+
 # OS and editor artifacts
 .DS_Store
 Thumbs.db

@@ -56,10 +56,32 @@ jobs:
       - name: Gate B/C — Run native Unity simulation & regression tests
         run: pio test -e native -v
 
+      - name: Set up JDK 17 (Android build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Gate A/D — Build ESP32-32E (E32R40T) firmware
         run: pio run -e esp32_e32r40t
 
-      - name: Gate F — Package versioned binaries and SHA-256 checksums
+      - name: Gate A/B — Build & test Android High-DPI APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Gate F — Package versioned binaries, Android APK, and SHA-256 checksums
         env:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
@@ -73,11 +95,12 @@ jobs:
             0x1000 "dist/digital-aquarium-${TAG}-e32r40t-bootloader.bin" \
             0x8000 "dist/digital-aquarium-${TAG}-e32r40t-partitions.bin" \
             0x10000 "dist/digital-aquarium-${TAG}-e32r40t-firmware.bin"
-          (cd dist && sha256sum *.bin > SHA256SUMS.txt)
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/digital-aquarium-${TAG}-android.apk"
+          (cd dist && sha256sum *.bin *.apk > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
 
-      - name: Publish GitHub Release with flashable binaries
+      - name: Publish GitHub Release with flashable binaries and Android APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta.outputs.tag }}
@@ -91,12 +114,18 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes.md
-          ## Digital Aquarium ${TAG} — ESP32-32E (LAFVIN / LCDWIKI 4.0" E32R40T)
+          ## Digital Aquarium ${TAG} — ESP32-32E (E32R40T) & Android High-DPI Live Port
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
 
-          ### Quick Upload to Board (Single Merged File)
+          ### Android High-DPI Live Port (App + Live Wallpaper)
+          1. Download \`digital-aquarium-${TAG}-android.apk\` (Android 7.0+ / API 24–35, universal high-DPI OLED).
+          2. Install on your Android phone or tablet.
+          3. Tap the subtle top-right **⚙ Gear Menu** to choose from **6 themed aquariums**, **mix-and-match Fish 1 & Fish 2** across all **14 Bold Kinetic-Bone breeds**, adjust OLED brightness, or tap **Set as Live Wallpaper**.
+          4. Gestures: tap upper water to feed, tap lower tank for ripples, swipe left/right to switch aquariums, swipe vertically along the left edge for smooth anti-bleed screen brightness.
+
+          ### ESP32-32E Quick Upload (Single Merged File)
           1. Download \`digital-aquarium-${TAG}-e32r40t-merged.bin\` and \`SHA256SUMS.txt\` below.
           2. Connect your LAFVIN 4.0" ESP32-32E board via USB-C.
           3. Flash to offset \`0x0\`:
@@ -108,9 +137,11 @@ jobs:
 
           *(Or flash in Chrome/Edge using a WebSerial ESP flasher at offset \`0x0\` with the \`-merged.bin\` file.)*
 
-          ### Controls on Hardware
-          - **Tap upper 39% of screen**: Drop glowing amber food pellets
+          ### Controls on ESP32-32E Hardware
+          - **Tap upper 40% of screen**: Drop glowing amber food pellets
           - **Tap lower tank**: Gentle water ripple
+          - **Swipe left / right**: Switch across all 6 themed aquariums
+          - **Vertical swipe along left edge**: Smooth anti-bleed brightness bar
           - **Short press \`BOOT\` (GPIO 0)**: Drop food (fallback before calibration)
           - **Hold \`BOOT\` (GPIO 0) for 3 seconds**: Interactive 4-corner touch calibration (saved to NVS)
           - **Serial monitor (\`115200\` baud)**: Type \`help\` or \`status\` for live FPS, heap, and diagnostics
@@ -121,15 +152,17 @@ jobs:
           \`\`\`
 
           ### Rollback
-          Flash a prior working \`-merged.bin\` to \`0x0\`, or send \`reset_save\` over \`115200\` baud Serial / run \`esptool.py erase_flash\` to clear NVS state.
+          - **ESP32-32E**: Flash a prior working \`-merged.bin\` to \`0x0\`, or send \`reset_save\` over \`115200\` baud Serial / run \`esptool.py erase_flash\`.
+          - **Android**: Uninstall or install a prior release APK.
           EOF
 
           gh release create "${TAG}" \
+            dist/digital-aquarium-${TAG}-android.apk \
             dist/digital-aquarium-${TAG}-e32r40t-merged.bin \
             dist/digital-aquarium-${TAG}-e32r40t-firmware.bin \
             dist/digital-aquarium-${TAG}-e32r40t-bootloader.bin \
             dist/digital-aquarium-${TAG}-e32r40t-partitions.bin \
             dist/SHA256SUMS.txt \
-            --title "Digital Aquarium ${TAG} (ESP32-32E / E32R40T)" \
+            --title "Digital Aquarium ${TAG} (Android High-DPI + ESP32-32E)" \
             --notes-file release_notes.md \
             ${PRERELEASE_FLAG}

@@ -1,12 +1,34 @@
-# Digital Aquarium (ESP32-32E 4.0" Touchscreen)
+# Digital Aquarium (ESP32-32E 4.0" & Android High-DPI Live Port)
 
-A calm, lively, glowing minimalist desktop aquarium for the **LAFVIN / LCDWIKI 4.0" 320×480 ESP32-32E (E32R40T)** touchscreen display. Tap the upper part of the screen to drop glowing amber food pellets and watch your fish swim up to eat; tap the lower tank for gentle water ripples.
+A calm, lively, glowing zero-fog minimalist aquarium for both the **LAFVIN / LCDWIKI 4.0" 320×480 ESP32-32E (E32R40T)** touchscreen display and **Android phones & tablets (Android 7.0+ / API 24–35)** as a fullscreen OLED app and native **Android Live Wallpaper**.
 
-Built with a pure C++17 simulation core, flicker-free band-buffered LovyanGFX rendering (~30 KB SRAM, no PSRAM required), local NVS persistence with CRC32 integrity recovery, and a data-driven fauna catalog ready for a future Wi-Fi marketplace.
+Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Coral Reef Lagoon`, `Bamboo Sanctuary`, `Abyssal Trench`, `Amazon Blackwater`) and **14 Bold Kinetic-Bone fish species** across **6 distinct breed morphologies** (`SleekTetra`, `RoyalKoi`, `ReefClown`, `VeilBetta`, `DeepAngler`, `AmazonDiscus`).
 
 ---
 
-## Hardware Compatibility
+## Android High-DPI Live Port (`android/`)
+
+- **60–120 FPS VSync OLED vector rendering**: Pure `#000000` ink-black depth, anti-aliased high-DPI vector strokes scaled proportionally for both portrait and landscape displays, zero per-frame allocations in `onDraw()`.
+- **Auto-dimming `⚙` Gear Menu (top-right)**:
+  - **Aquarium Environment**: Switch live across all **6 themed biomes**.
+  - **Fish Breeds (Mix & Match)**: Choose **Fish 1 (Hero)** and **Fish 2 (Companion)** independently from all **14 Bold Kinetic-Bone breeds**, or tap **Reset Pair** to match the tank's native species.
+  - **Live Aquarium Actions**: Trigger `Feed`, `Reunion`, `Surface Kiss`, `Hatch Child`, `Tide Surge`, `Visitor`, or `Crawler`.
+  - **OLED Display & Live Wallpaper**: Perceptual brightness slider, `Keep Screen On`, optional `Subtle Neon Aura` (off by default = razor zero-fog), and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`, synced automatically with Gear Menu preferences).
+- **Direct Touch Gestures**:
+  - Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right to switch biomes • Swipe vertically on left edge for anti-bleed screen brightness.
+
+### Build & Test Android Locally
+
+```bash
+cd android
+./gradlew testDebugUnitTest assembleDebug assembleRelease
+# Signed test-candidate APK output:
+# android/app/build/outputs/apk/release/app-release.apk
+```
+
+---
+
+## ESP32-32E Hardware Compatibility
 
 | Parameter | Supported Target |
 | --- | --- |
@@ -20,7 +42,7 @@ Full pin allocation and electrical notes live in [`include/board_config.h`](incl
 
 ---
 
-## Quick Start (Build, Test, and Flash)
+## Quick Start (Build, Test, and Flash ESP32-32E)
 
 ### Prerequisites
 - Python 3.10+ and [PlatformIO Core](https://platformio.org/install/cli) (`pip install platformio==6.2.0`)
@@ -48,28 +70,30 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.1.0-rc.1-e32r40t-merged.bin
+  0x0 digital-aquarium-v0.2.0-rc.2-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.1.0-rc.1-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.1.0-rc.1-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.1.0-rc.1-e32r40t-firmware.bin
+  0x1000 digital-aquarium-v0.2.0-rc.2-e32r40t-bootloader.bin \
+  0x8000 digital-aquarium-v0.2.0-rc.2-e32r40t-partitions.bin \
+  0x10000 digital-aquarium-v0.2.0-rc.2-e32r40t-firmware.bin
 ```
 
 ---
 
-## Using the Aquarium
+## Using the Aquarium (ESP32-32E)
 
-- **Feed fish**: Tap anywhere in the **upper 39% of the screen** (`y <= 124 px`). A warm surface ripple appears and 3–5 amber pellets drift down; nearby fish swim over and eat them.
-- **Gentle water ripple**: Tap anywhere in the **lower tank** (`y > 124 px`) to make a soft cyan ripple and nudge nearby fish.
+- **Feed fish**: Tap anywhere in the **upper 40% of the screen** (`y <= 128 px`). A warm surface ripple appears and 3–5 amber pellets drift down; nearby fish swim over and eat them.
+- **Gentle water ripple**: Tap anywhere in the **lower tank** (`y > 128 px`) to make a soft cyan ripple and nudge nearby fish.
+- **Switch aquariums**: Swipe horizontally **left or right** (`|dx| >= 48 px`) to cycle across all 6 themed aquariums.
+- **Adjust brightness**: Swipe vertically along the **left edge** (`x <= 64 px`) to dim or brighten with anti-bleed gamma control.
 - **Physical `BOOT` button fallback (GPIO 0)**:
   - **Short press**: Drops a cluster of food from the top center (useful even before touch calibration).
   - **Long press (3 seconds)**: Starts interactive **4-corner resistive touch calibration** and saves the result to NVS flash.
-- **Serial CLI (`115200` baud)**: Type `help`, `status`, `feed [x]`, `tap <x> <y>`, `bright <20-255>`, `cal`, `unlock <0-3>`, `add <0-3>`, or `reset_save`.
+- **Serial CLI (`115200` baud)**: Type `help`, `status`, `tank <0-5>`, `next`, `feed [x]`, `tap <x> <y>`, `bright <8-255>`, `dance`, `surface`, `baby`, `current`, `visit`, `crawl`, `cal`, or `reset_save`.
 
 ---
 
