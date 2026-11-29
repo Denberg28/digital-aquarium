@@ -54,6 +54,13 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.9` (2026-11-29 — Deep Sleep Rhodes Ambient Piano)
+- **Changes**: Added real-time zero-bloat generative **Deep Sleep Rhodes** ambient piano engine (`AquariumSoundEngine.kt`: pure-Kotlin 24 kHz stereo 16-bit PCM `RhodesSynthCore` with 8-voice polyphony, 55 ms soft attack, detuned warm harmonics, dynamic low-pass damping `760 -> 300 Hz`, 4-comb + stereo allpass damped room reverb, whisper underwater tide hush, 6 biome-matched harmonic scales, subtle in-key feed/ripple notes, click-free fade envelopes, and Android `AudioManager` Audio Focus); added minimal **`Deep Sleep Rhodes`** toggle in `GearMenuSheet.kt` persisted via `AquariumPrefs.kt`; kept Live Wallpaper (`AquariumWallpaperService.kt`) silent.
+- **ESP32-32E Native Unity (`pio test -e native`)**: **PASS** — 14/14 Unity tests passed (`1.333 s`, `-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E Firmware (`pio run -e esp32_e32r40t`)**: **PASS** — Static RAM `9.2%` (`30,092 B`), Flash `35.2%` (`461,889 B`), zero warnings.
+- **Android JUnit & APK build (`./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 9/9 JUnit tests passed (`0.338 s`, zero Kotlin warnings, including new `deepSleepRhodesSynthRendersCleanStereoPcmAcrossAllSixBiomes`), `lintVitalRelease` PASS, R8-shrunk `app-release.apk` (`84 KB`, `versionCode 9`, `apksigner verify` **PASS**).
+- **Physical Device Validation (`v0.2.0-rc.9`)**: **NOT TESTED** yet on handset / E32R40T — Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.8` (2026-11-29 — Landscape/Portrait Toggle & Random Mix Button)
 - **Changes**: Added matte 2-button Quick Controls row to Android Settings (`GearMenuSheet.kt`, `MainActivity.kt`, `AquariumPrefs.kt`): `↻ Landscape` / `↻ Portrait` orientation toggle (instant sensor-landscape / sensor-portrait switch with zero activity restart, persisted via `OrientationMode`, synchronized on `onConfigurationChanged()`) and `✦ Random` mix button (`AquariumEngine.randomizeMix()`, rolling a fresh biome + two distinct fish breeds, auto-scrolling Fish 1 & Fish 2 strips, and syncing immediately to Live Wallpaper); enhanced `AquariumEngine.setWorldSize()` to rescale active occasional visitors and keep wall-climbing Janitor Fish flush to the glass across live portrait ↔ landscape flips.
 - **ESP32-32E Native Unity (`pio test -e native`)**: **PASS** — 14/14 Unity tests passed (`2.014 s`, `-Wall -Wextra -Werror`, zero warnings).

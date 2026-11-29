@@ -21,6 +21,8 @@ class AquariumView @JvmOverloads constructor(
     var topInsetPx: Float = 0f
     var onBiomeSwiped: ((TankBiomeId) -> Unit)? = null
     var onUserInteraction: (() -> Unit)? = null
+    var onFeedDropped: (() -> Unit)? = null
+    var onRippleTriggered: (() -> Unit)? = null
 
     private var running: Boolean = false
     private var lastFrameNanos: Long = 0L
@@ -130,11 +132,13 @@ class AquariumView @JvmOverloads constructor(
             if (now - lastFeedMs >= 240L) {
                 lastFeedMs = now
                 engine.dropFoodAt(worldX)
+                onFeedDropped?.invoke()
             }
         } else {
             if (now - lastRippleMs >= 200L) {
                 lastRippleMs = now
                 engine.triggerRippleAt(worldX, worldY)
+                onRippleTriggered?.invoke()
             }
         }
     }

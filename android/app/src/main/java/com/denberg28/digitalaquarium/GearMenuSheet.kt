@@ -32,6 +32,7 @@ class GearMenuSheet(
         fun onUseNativePair()
         fun onToggleOrientation()
         fun onRandomizeMix()
+        fun onCalmPianoToggle(enabled: Boolean)
         fun onKeepScreenOnToggle(enabled: Boolean)
         fun onSetLiveWallpaper()
         fun onCloseRequested()
@@ -60,6 +61,7 @@ class GearMenuSheet(
     private lateinit var fish2Scroll: HorizontalScrollView
     private lateinit var orientationBtn: TextView
     private lateinit var resetPairBtn: TextView
+    private lateinit var calmPianoSwitch: Switch
     private lateinit var keepScreenSwitch: Switch
 
     private var suppressCallback = false
@@ -182,6 +184,7 @@ class GearMenuSheet(
         resetPairBtn.visibility = if (isNative) View.INVISIBLE else View.VISIBLE
 
         suppressCallback = true
+        calmPianoSwitch.isChecked = settings.calmPiano
         keepScreenSwitch.isChecked = settings.keepScreenOn
         suppressCallback = false
     }
@@ -386,6 +389,19 @@ class GearMenuSheet(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(0xFF566070.toInt(), COL_TRACK_DIM)
         )
+
+        calmPianoSwitch = Switch(context).apply {
+            text = "Deep Sleep Rhodes"
+            setTextColor(COL_TEXT_PRIMARY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setPadding(0, dp(4), 0, dp(8))
+            thumbTintList = switchThumbTint
+            trackTintList = switchTrackTint
+            setOnCheckedChangeListener { _, checked ->
+                if (!suppressCallback) callbacks.onCalmPianoToggle(checked)
+            }
+        }
+        panelContainer.addView(calmPianoSwitch)
 
         keepScreenSwitch = Switch(context).apply {
             text = "Keep Screen On"

@@ -3,6 +3,19 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.9] — 2026-11-29 (Test Candidate / Prerelease — Deep Sleep Rhodes Ambient Piano)
+
+### Added (Android High-DPI Live Port)
+- **Real-time generative Deep Sleep Rhodes ambient piano (`AquariumSoundEngine.kt`)**:
+  - Pure-Kotlin zero-allocation 24 kHz stereo 16-bit PCM synthesizer (`RhodesSynthCore`) running on a dedicated audio-priority thread (`AudioTrack`, zero bundled MP3 bloat, zero extra permissions).
+  - Authentic warm Rhodes timbre: 8-voice polyphony, 55 ms cosine-curved soft attack, fundamental + subtly detuned 2nd/3rd harmonics, dynamic low-pass damping (`760 Hz -> 300 Hz`), warm damped 4-comb + stereo allpass room reverb, whisper-soft pink-filtered underwater tide hush, and smooth tape-style soft clipping.
+  - **Biome-aware harmonic scales across all 6 aquariums**: automatically shifts musical mood (Iwagumi C Maj 9, Zen Koi D Yo Pentatonic, Coral F Lydian, Bamboo G Pentatonic, Abyssal D Dorian Minor 9, Amazon A Minor 9) with a gentle chord bloom on tank switch/randomize.
+  - **Subtle in-key reactive notes**: dropping food pellets plays 2 whisper-soft upper-octave Rhodes droplets; tapping water ripples plays a soft mid-register resonant note.
+  - **Clean Settings & Android Audio Focus (`GearMenuSheet.kt`, `MainActivity.kt`, `AquariumPrefs.kt`)**: single **`Deep Sleep Rhodes`** toggle in Settings (persisted), automatic duck/pause on calls or Spotify/YouTube (`AudioManager` AudioFocus), click-free fade-out on `onPause()`, and **silent in Live Wallpaper mode** (`AquariumWallpaperService.kt`).
+- **Automated DSP testing (`AquariumEngineTest.kt`)**: Added `deepSleepRhodesSynthRendersCleanStereoPcmAcrossAllSixBiomes` verifying clean audible stereo PCM, zero clipping, chimes, and smooth fade-to-silence across all 6 biomes.
+
+---
+
 ## [0.2.0-rc.8] — 2026-11-29 (Test Candidate / Prerelease — Landscape/Portrait Toggle & Random Mix Button)
 
 ### Added (Android High-DPI Live Port)

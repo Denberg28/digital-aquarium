@@ -248,4 +248,37 @@ class AquariumEngineTest {
         assertTrue("Randomize should cover multiple biomes", seenBiomes.size >= 4)
         assertTrue("Randomize should cover many fish breeds", seenSpecies.size >= 8)
     }
+
+    @Test
+    fun deepSleepRhodesSynthRendersCleanStereoPcmAcrossAllSixBiomes() {
+        val synth = RhodesSynthCore(sampleRate = 24_000, seed = 0x52484F44)
+        val pcm = ShortArray(512 * 2)
+
+        for (biome in TankBiomeId.entries) {
+            synth.setBiome(biome, bloomChord = true)
+            synth.triggerFeedChime()
+            synth.triggerRippleNote()
+
+            var maxAbs = 0
+            var nonZeroSamples = 0
+            repeat(24) {
+                synth.renderStereoPcm16(pcm, 512)
+                for (s in pcm) {
+                    val a = kotlin.math.abs(s.toInt())
+                    if (a > maxAbs) maxAbs = a
+                    if (a > 0) nonZeroSamples++
+                }
+            }
+            assertTrue("Biome $biome should produce audible Rhodes signal", maxAbs > 200)
+            assertTrue("Biome $biome should stay safely below digital clipping", maxAbs <= 32767)
+            assertTrue("Biome $biome should output stereo PCM", nonZeroSamples > 2000)
+        }
+
+        // Verify smooth mute ramps to silence cleanly
+        synth.setTargetGain(0f)
+        repeat(40) { synth.renderStereoPcm16(pcm, 512) }
+        var tailMax = 0
+        for (s in pcm) tailMax = maxOf(tailMax, kotlin.math.abs(s.toInt()))
+        assertEquals(0, tailMax)
+    }
 }

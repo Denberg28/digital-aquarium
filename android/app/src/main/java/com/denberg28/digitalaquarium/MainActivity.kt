@@ -30,6 +30,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
     private lateinit var aquariumView: AquariumView
     private lateinit var gearButton: GearIconButton
     private lateinit var gearMenu: GearMenuSheet
+    private lateinit var soundEngine: AquariumSoundEngine
     private var settings: AquariumSettings = AquariumSettings()
 
     private val handler = Handler(Looper.getMainLooper())
@@ -44,6 +45,11 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
         settings = AquariumPrefs.load(this)
         applyOrientation(settings.orientationMode)
+
+        soundEngine = AquariumSoundEngine(this).apply {
+            setBiome(settings.biome, bloomChord = false)
+            setEnabled(settings.calmPiano)
+        }
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(0xFF000000.toInt())
@@ -64,7 +70,14 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
                     settings.copy(biome = biome, fish1 = theme.speciesA, fish2 = theme.speciesB)
                 }
                 AquariumPrefs.save(this@MainActivity, settings)
+                soundEngine.setBiome(biome, bloomChord = true)
                 if (gearMenu.isShowing()) gearMenu.refreshState(settings, isCurrentlyLandscape())
+            }
+            onFeedDropped = {
+                soundEngine.playFeedChime()
+            }
+            onRippleTriggered = {
+                soundEngine.playRippleNote()
             }
             onUserInteraction = {
                 wakeGearButton()
@@ -134,16 +147,21 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         super.onResume()
         enterImmersiveMode()
         aquariumView.startLoop()
+        if (settings.calmPiano) soundEngine.start()
     }
 
     override fun onPause() {
         super.onPause()
         aquariumView.stopLoop()
+        soundEngine.stop()
         handler.removeCallbacks(autoDimRunnable)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        if (::soundEngine.isInitialized) {
+            soundEngine.stop()
+        }
         if (::aquariumView.isInitialized) {
             aquariumView.stopLoop()
         }
@@ -236,6 +254,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
             settings.copy(biome = biome, fish1 = theme.speciesA, fish2 = theme.speciesB)
         }
         AquariumPrefs.save(this, settings)
+        soundEngine.setBiome(biome, bloomChord = true)
         gearMenu.refreshState(settings, isCurrentlyLandscape())
     }
 
@@ -275,7 +294,14 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
             customPair = aquariumView.engine.customPair,
         )
         AquariumPrefs.save(this, settings)
+        soundEngine.setBiome(settings.biome, bloomChord = true)
         gearMenu.refreshState(settings, isCurrentlyLandscape(), scrollToSelected = true)
+    }
+
+    override fun onCalmPianoToggle(enabled: Boolean) {
+        settings = settings.copy(calmPiano = enabled)
+        soundEngine.setEnabled(enabled)
+        AquariumPrefs.save(this, settings)
     }
 
     override fun onKeepScreenOnToggle(enabled: Boolean) {
