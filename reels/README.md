@@ -56,14 +56,71 @@ Ready-to-upload **9:16 vertical (`1080×1920`, 30 FPS, H.264 `yuv420p`, 44.1 kHz
   > `#DigitalAquarium #SleepVibes #AmbientVisuals #OLED #LiveWallpaper #OceanWaves #LofiSleep #Calm`
 - **Pinned Comment**: `Drop your number (1–6) — the top-voted world becomes our next 8-hour live sleep stream! 🌊`
 
+## Volume II — Nostalgic & Magical (Floating in the Water)
+
+Dreamy, weightless midnight water atmosphere featuring glowing floating paper lanterns, a starlight origami paper boat (+ animated doodle sketch), bioluminescent zero-gravity moon jellyfish, warm midnight rain ripples, and a firefly constellation sea-turtle tide — paired with vintage tape-warm **Deep Sleep Rhodes + Starlight Celesta + Stereo Deep Sea Ocean Waves**.
+
+| # | Preview | File | Duration | Size | Biome & Magical Concept |
+|---|:---:|---|---:|---:|---|
+| 6 | <img src="previews/reel_06_paper_lantern_drift.jpg" width="110" alt="Reel 6 preview"> | [`reel_06_paper_lantern_drift.mp4`](reel_06_paper_lantern_drift.mp4) | `22s` | `4.5 MB` | **Zen Koi Pond** — Glowing paper lanterns + warm water reflections + *The Paper Lantern* note |
+| 7 | <img src="previews/reel_07_starlight_origami_boat.jpg" width="110" alt="Reel 7 preview"> | [`reel_07_starlight_origami_boat.mp4`](reel_07_starlight_origami_boat.mp4) | `22s` | `4.1 MB` | **Mystic Bamboo Stream** — Floating origami boat + animated *The Paper Boat* doodle sketch |
+| 8 | <img src="previews/reel_08_bioluminescent_weightless.jpg" width="110" alt="Reel 8 preview"> | [`reel_08_bioluminescent_weightless.mp4`](reel_08_bioluminescent_weightless.mp4) | `24s` | `5.1 MB` | **Abyssal Trench** — Moonlight rays, twin Moon Jellyfish & weightless midnight float prompts |
+| 9 | <img src="previews/reel_09_rain_on_memory_water.jpg" width="110" alt="Reel 9 preview"> | [`reel_09_rain_on_memory_water.mp4`](reel_09_rain_on_memory_water.mp4) | `22s` | `4.2 MB` | **Amazon Blackwater** — Midnight rain + expanding ripples, floating bottle & *Rain on Still Water* note |
+| 10 | <img src="previews/reel_10_firefly_constellation_tide.jpg" width="110" alt="Reel 10 preview"> | [`reel_10_firefly_constellation_tide.mp4`](reel_10_firefly_constellation_tide.mp4) | `20s` | `4.5 MB` | **Coral Reef Lagoon** — Crescent moon, lantern, sea-fireflies & bioluminescent Sea Turtle wake |
+
+### 6. Floating Paper Lanterns (`reel_06_paper_lantern_drift.mp4`)
+- **YouTube Shorts Title**: `Do you remember when nights felt slow and endless? 🏮✨ #shorts #nostalgia`
+- **Facebook Reels Caption**:
+  > Do you remember when nights felt slow and endless? 🏮🌊
+  > Somewhere downstream, every small wish you ever whispered to the dark is still glowing gently on the surface.
+  > Turn the sound on for vintage Deep Sleep Rhodes + starlight celesta + deep-sea waves.
+  > `#Nostalgia #PaperLanterns #DigitalAquarium #MagicalNights #SleepMusic #CalmAesthetic #KoiPond #DeepSleep`
+- **Pinned Comment**: `If you could release one wish on a glowing paper lantern tonight, what would it be? 🏮`
+
+### 7. Starlight Origami Paper Boat (`reel_07_starlight_origami_boat.mp4`)
+- **YouTube Shorts Title**: `A tiny paper boat drifting through a quiet dream ⛵🌙 #shorts #doodleart`
+- **Facebook Reels Caption**:
+  > A tiny paper boat drifting through a quiet dream… ⛵✨
+  > You did not lose your childhood wonder. It simply sailed ahead to wait for you in quieter waters.
+  > `#ChildhoodWonder #OrigamiBoat #NostalgicVibes #DoodleArt #DigitalAquarium #AmbientMusic #Dreamcore #OLED`
+- **Pinned Comment**: `Save this for a night when you miss how simple things used to feel. ⛵🌙`
+
+### 8. Weightless Bioluminescent Float (`reel_08_bioluminescent_weightless.mp4`)
+- **YouTube Shorts Title**: `Imagine floating on your back in warm midnight water 🌙🫧 #shorts #deepsea`
+- **Facebook Reels Caption**:
+  > Imagine floating on your back in warm midnight water.
+  > No clocks. No noise. Just starlight drifting above the surface. 🫧🌙
+  > Let the tide hold everything you are tired of carrying tonight.
+  > `#FloatingInWater #Bioluminescence #SleepAid #MidnightVibes #MoonJellyfish #OceanWaves #DeepSleepRhodes #Peaceful`
+- **Pinned Comment**: `Take one slow breath while watching the jellyfish drift. How does your chest feel now? 🫧`
+
+### 9. Warm Midnight Rain on Memory Water (`reel_09_rain_on_memory_water.mp4`)
+- **YouTube Shorts Title**: `Midnight rain on quiet water hits a place words can't reach 🌧️✨ #shorts #rainsounds`
+- **Facebook Reels Caption**:
+  > Midnight rain on quiet water hits a place words can't reach. 🌧️🌊
+  > Rain never apologizes for falling, and the river never hurries to hold it. Listen with headphones.
+  > `#MidnightRain #RainOnWater #NostalgicSounds #SleepRain #DigitalAquarium #RelaxingRain #RhodesPiano #HealingVibes`
+- **Pinned Comment**: `Are you a midnight rain person or a calm ocean waves person? 🌧️🌊`
+
+### 10. Firefly Constellation Tide (`reel_10_firefly_constellation_tide.mp4`)
+- **YouTube Shorts Title**: `Close your eyes for 10 seconds and float here 🐢✨ #shorts #calm`
+- **Facebook Reels Caption**:
+  > Close your eyes for 10 seconds and float here. 🐢🌙
+  > The quietest places are where your soul remembers who it is. Save this glow for a heavy night.
+  > `#MagicalOcean #SeaTurtle #Fireflies #NostalgicMusic #DigitalAquarium #SleepVibes #GhibliVibes #OLEDWallpaper`
+- **Pinned Comment**: `Send this to someone whose mind deserves 20 seconds of peace tonight. 🐢✨`
+
 ## Regenerating or Customizing Reels
 
 Requirements: Python 3, `ffmpeg`, `pillow`, `numpy`, and `fonts-liberation`.
 
 ```bash
-# Regenerate all 5 reels
+# Regenerate Volume I (Reels 01-05)
 python3 reels/generate_reels.py reels
 
-# Or regenerate specific reels (e.g., 1 and 4 only)
-python3 reels/generate_reels.py reels 1 4
+# Regenerate Volume II — Nostalgic & Magical (Reels 06-10)
+python3 reels/generate_reels_vol2.py reels
+
+# Or regenerate specific reels only (e.g., 6 and 9)
+python3 reels/generate_reels_vol2.py reels 6 9
 ```
