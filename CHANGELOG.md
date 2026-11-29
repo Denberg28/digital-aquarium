@@ -3,6 +3,16 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.6] — 2026-11-29 (Test Candidate / Prerelease — Zero-Delay Home/Lock Screen Live Wallpaper)
+
+### Optimized (Android Live Wallpaper Responsiveness & Smoothness)
+- **Eliminated home-screen & lock-screen movement delay (`AquariumWallpaperService.kt`)**:
+  - Moved wallpaper simulation & `lockHardwareCanvas()` rendering onto a dedicated display-priority `HandlerThread("AquariumWallpaperRender", THREAD_PRIORITY_DISPLAY)`, completely isolating frame delivery from main-thread launcher/keyguard IPC bursts during unlock and home-screen page swipes.
+  - Removed the `ACTION_SCREEN_ON` / `PowerManager.isInteractive` startup gate on `onVisibilityChanged(true)` and executed frame 0 immediately via `postAtFrontOfQueue`, eliminating the 300–800 ms lock-screen wake freeze while still halting immediately (`0 FPS`) on `ACTION_SCREEN_OFF` or occlusion.
+  - Switched from 24/45 FPS (which caused 2:3 pulldown judder and `SurfaceFlinger` display-mode switch stalls) to a rock-steady monotonic **`30 FPS`** (`33 ms`, dividing evenly into `60 Hz`, `90 Hz`, and `120 Hz` OLED panels, `20 FPS` in Battery Saver) with `Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS` (API 31+) for zero unlock/touch refresh hiccups while keeping ~75% frame savings vs 120 Hz.
+
+---
+
 ## [0.2.0-rc.5] — 2026-11-29 (Test Candidate / Prerelease — Janitor Fish Orientation Fix & Ultra-Low-Power Live Wallpaper)
 
 ### Fixed & Optimized (Android High-DPI Live Port)

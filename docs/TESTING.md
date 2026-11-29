@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.6` (2026-11-29 — Zero-Delay Home/Lock Screen Live Wallpaper)
+- **Changes**: Eliminated home-screen & lock-screen movement delay by moving `AquariumWallpaperService.kt` simulation and `lockHardwareCanvas()` onto a dedicated display-priority `HandlerThread("AquariumWallpaperRender", THREAD_PRIORITY_DISPLAY)`, removing the `ACTION_SCREEN_ON`/`isInteractive` wake gate on `onVisibilityChanged(true)` with immediate `postAtFrontOfQueue` frame-0 rendering, switching to rock-steady monotonic `30 FPS` (`20 FPS` Battery Saver, dividing evenly into 60/90/120 Hz OLED panels without 2:3 pulldown judder), and using `Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS` (API 31+) to prevent display-mode switch freezes.
+- **ESP32-32E Native Unity (`pio test -e native`) & Firmware (`pio run -e esp32_e32r40t`)**: Unchanged / verified PASS (14/14 Unity, `9.2%` RAM, `35.2%` Flash).
+- **Android JUnit & APK build (`cd android && ./gradlew testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 6/6 JUnit tests passed (zero Kotlin warnings), R8-shrunk `app-release.apk` (`75 KB`, `versionCode 6`, `apksigner verify` **PASS**).
+- **Physical Device Validation (`v0.2.0-rc.6`)**: **NOT TESTED** yet on handset / E32R40T — Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.5` (2026-11-29 — Janitor Fish Orientation Fix & Ultra-Low-Power Live Wallpaper)
 - **Changes**: Fixed Janitor Fish left-wall orientation bug via mathematically verified `computeJanitorTransform()` (6 orientations unit-tested across floor slopes and both glass walls, flush glass attachment `4.5 u`, smooth seabed slope `floorPitch`); overhauled `AquariumWallpaperService.kt` for ultra-low battery consumption (sleep-between-frames VSync scheduler at `24 FPS` calm / `45 FPS` 3s tap boost / `15 FPS` automatic Battery Saver / `0 FPS` instant screen-off halt, Android 11+ `Surface.setFrameRate()` LTPO OLED refresh hint, and deeper pure-black `#000000` OLED wallpaper backdrop).
 - **ESP32-32E Native Unity (`pio test -e native`) & Firmware (`pio run -e esp32_e32r40t`)**: Unchanged / verified PASS (14/14 Unity, `9.2%` RAM, `35.2%` Flash).

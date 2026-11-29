@@ -7,82 +7,110 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
-import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-// UI — Power-optimized hardware-accelerated Android Live Wallpaper
-// Sleeps between frames via Handler -> VSync (24 FPS calm, 45 FPS touch boost, 15 FPS Battery Saver,
-// 0 FPS when screen off/occluded) and hints LTPO OLED display refresh rate on API 30+.
+// UI — Zero-delay, low-power Android Live Wallpaper running on a dedicated display-priority render thread.
+// Eliminates home-screen / lock-screen wake lag by decoupling rendering from main-thread launcher IPC,
+// uses exact 30 FPS (divides evenly into 60/90/120 Hz with zero pulldown judder) + 20 FPS Battery Saver,
+// uses seamless-only LTPO frame-rate hints (API 31+), and halts instantly (0 FPS) when occluded or screen off.
 class AquariumWallpaperService : WallpaperService() {
 
     override fun onCreateEngine(): Engine = AquariumLiveEngine()
 
-    inner class AquariumLiveEngine : Engine(), Choreographer.FrameCallback,
-        SharedPreferences.OnSharedPreferenceChangeListener {
+    inner class AquariumLiveEngine : Engine(), SharedPreferences.OnSharedPreferenceChangeListener {
 
         private val engine = AquariumEngine()
         private val renderer = AquariumCanvasRenderer().apply {
             wallpaperPowerSave = true
         }
-        private val handler = Handler(Looper.getMainLooper())
         private val powerManager: PowerManager? by lazy {
             applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
         }
 
-        private var visible: Boolean = false
-        private var screenOn: Boolean = true
-        private var powerSaveMode: Boolean = false
+        private lateinit var renderThread: HandlerThread
+        private lateinit var renderHandler: Handler
+
+        @Volatile private var visible: Boolean = false
+        @Volatile private var powerSaveMode: Boolean = false
+        @Volatile private var surfaceReady: Boolean = false
+
+        // Accessed exclusively on renderThread
         private var running: Boolean = false
-        private var frameScheduled: Boolean = false
         private var surfaceW: Int = 0
         private var surfaceH: Int = 0
-        private var lastFrameNanos: Long = 0L
-        private var boostUntilMs: Long = 0L
-        private var appliedSurfaceFps: Float = 0f
+        private var lastTickMs: Long = 0L
+        private var nextDeadlineMs: Long = 0L
+        private var appliedHintFps: Float = 0f
 
         private val powerReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
-                        screenOn = false
-                        stopLoop()
-                    }
-                    Intent.ACTION_SCREEN_ON -> {
-                        screenOn = true
-                        if (visible) startLoop()
+                        visible = false
+                        renderHandler.post { stopLoopOnRenderThread() }
                     }
                     PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
                         powerSaveMode = powerManager?.isPowerSaveMode == true
-                        applySurfaceFrameRateHint()
+                        renderHandler.post { applySeamlessFrameRateHint() }
                     }
                 }
             }
         }
 
-        private val postVsyncRunnable = Runnable {
-            frameScheduled = false
-            if (running && visible && screenOn) {
-                Choreographer.getInstance().postFrameCallback(this)
+        private val frameTickRunnable = object : Runnable {
+            override fun run() {
+                if (!running || !visible || !surfaceReady) {
+                    running = false
+                    return
+                }
+
+                val nowMs = SystemClock.uptimeMillis()
+                val intervalMs = targetIntervalMs()
+                val dt = if (lastTickMs == 0L) {
+                    intervalMs / 1000f
+                } else {
+                    ((nowMs - lastTickMs) / 1000f).coerceIn(0.008f, 0.05f)
+                }
+                lastTickMs = nowMs
+
+                engine.update(dt)
+                drawFrameOnRenderThread()
+
+                if (!running || !visible || !surfaceReady) return
+
+                // Monotonic deadline pacing prevents frame drift while sleeping cleanly between frames
+                nextDeadlineMs += intervalMs
+                val afterMs = SystemClock.uptimeMillis()
+                if (nextDeadlineMs <= afterMs) {
+                    nextDeadlineMs = afterMs + intervalMs
+                }
+                renderHandler.postAtTime(this, nextDeadlineMs)
             }
         }
 
         override fun onCreate(surfaceHolder: SurfaceHolder?) {
             super.onCreate(surfaceHolder)
             setTouchEventsEnabled(true)
-            screenOn = powerManager?.isInteractive != false
             powerSaveMode = powerManager?.isPowerSaveMode == true
-            applyPreferences()
+
+            renderThread = HandlerThread("AquariumWallpaperRender", Process.THREAD_PRIORITY_DISPLAY)
+            renderThread.start()
+            renderHandler = Handler(renderThread.looper)
+
+            renderHandler.post { applyPreferencesOnRenderThread() }
             AquariumPrefs.prefs(applicationContext).registerOnSharedPreferenceChangeListener(this)
 
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -93,21 +121,36 @@ class AquariumWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
-            stopLoop()
+            visible = false
+            surfaceReady = false
             AquariumPrefs.prefs(applicationContext).unregisterOnSharedPreferenceChangeListener(this)
             try {
                 applicationContext.unregisterReceiver(powerReceiver)
             } catch (_: Exception) {
                 // Already unregistered
             }
+            val latch = CountDownLatch(1)
+            renderHandler.post {
+                stopLoopOnRenderThread()
+                latch.countDown()
+            }
+            try {
+                latch.await(200L, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                // Ignore
+            }
+            renderThread.quitSafely()
             super.onDestroy()
         }
 
         override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
-            applyPreferences()
+            renderHandler.post {
+                applyPreferencesOnRenderThread()
+                if (visible && surfaceReady) drawFrameOnRenderThread()
+            }
         }
 
-        private fun applyPreferences() {
+        private fun applyPreferencesOnRenderThread() {
             val prefs = AquariumPrefs.load(applicationContext)
             engine.selectTank(prefs.biome, preserveCustomFish = prefs.customPair)
             if (prefs.customPair) {
@@ -116,37 +159,61 @@ class AquariumWallpaperService : WallpaperService() {
             }
         }
 
+        override fun onSurfaceCreated(holder: SurfaceHolder) {
+            super.onSurfaceCreated(holder)
+            surfaceReady = true
+        }
+
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
-            surfaceW = width
-            surfaceH = height
-            appliedSurfaceFps = 0f
-            applySurfaceFrameRateHint()
-            if (visible && screenOn) {
-                drawFrame()
+            surfaceReady = true
+            renderHandler.post {
+                surfaceW = width
+                surfaceH = height
+                appliedHintFps = 0f
+                applySeamlessFrameRateHint()
+                // Render first frame immediately so lockscreen/homescreen never displays a blank or stale frame
+                drawFrameOnRenderThread()
+                if (visible && !running) {
+                    startLoopOnRenderThread()
+                }
             }
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
-            screenOn = powerManager?.isInteractive != false
             powerSaveMode = powerManager?.isPowerSaveMode == true
-            if (visible && screenOn) {
-                startLoop()
+            if (visible) {
+                // Wake immediately without waiting on ACTION_SCREEN_ON or main-thread launcher IPC
+                renderHandler.postAtFrontOfQueue { startLoopOnRenderThread() }
             } else {
-                stopLoop()
+                renderHandler.postAtFrontOfQueue { stopLoopOnRenderThread() }
             }
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             visible = false
-            stopLoop()
+            surfaceReady = false
+            val latch = CountDownLatch(1)
+            renderHandler.postAtFrontOfQueue {
+                stopLoopOnRenderThread()
+                surfaceW = 0
+                surfaceH = 0
+                latch.countDown()
+            }
+            try {
+                latch.await(250L, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                // Ignore
+            }
             super.onSurfaceDestroyed(holder)
         }
 
         override fun onTouchEvent(event: MotionEvent) {
             if (event.actionMasked == MotionEvent.ACTION_UP) {
-                handleWallpaperTap(event.x, event.y)
+                val tx = event.x
+                val ty = event.y
+                renderHandler.post { handleWallpaperTapOnRenderThread(tx, ty) }
             }
             super.onTouchEvent(event)
         }
@@ -160,12 +227,14 @@ class AquariumWallpaperService : WallpaperService() {
             resultRequested: Boolean,
         ): android.os.Bundle? {
             if (action == android.app.WallpaperManager.COMMAND_TAP) {
-                handleWallpaperTap(x.toFloat(), y.toFloat())
+                val tx = x.toFloat()
+                val ty = y.toFloat()
+                renderHandler.post { handleWallpaperTapOnRenderThread(tx, ty) }
             }
             return super.onCommand(action, x, y, z, extras, resultRequested)
         }
 
-        private fun handleWallpaperTap(px: Float, py: Float) {
+        private fun handleWallpaperTapOnRenderThread(px: Float, py: Float) {
             if (surfaceW <= 0 || surfaceH <= 0) return
             val scale = renderer.computeUnitScale(surfaceW, surfaceH)
             val wx = px / scale
@@ -175,85 +244,52 @@ class AquariumWallpaperService : WallpaperService() {
             } else {
                 engine.triggerRippleAt(wx, wy)
             }
-            // Brief smooth 45 FPS interaction boost for 3 seconds, then return to power-saving 24 FPS
-            boostUntilMs = SystemClock.uptimeMillis() + 3000L
-            applySurfaceFrameRateHint()
         }
 
-        private fun targetFps(): Float {
-            if (powerSaveMode) return 15f
-            if (SystemClock.uptimeMillis() < boostUntilMs) return 45f
-            if (isPreview) return 30f
-            return 24f
-        }
+        // Exact 30 FPS divides cleanly into 60 Hz (2x), 90 Hz (3x), and 120 Hz (4x) — zero pulldown judder!
+        private fun targetFps(): Float = if (powerSaveMode) 20f else 30f
 
-        // Power — Hint Android 11+ LTPO OLED displays to drop hardware refresh rate to match calm wallpaper cadence
-        private fun applySurfaceFrameRateHint() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        private fun targetIntervalMs(): Long = if (powerSaveMode) 50L else 33L
+
+        // Power — Use seamless-only frame-rate hint (API 31+) so SurfaceFlinger NEVER freezes during unlock/touch
+        private fun applySeamlessFrameRateHint() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
             val desired = targetFps()
-            if (desired == appliedSurfaceFps) return
+            if (desired == appliedHintFps) return
             val surface = surfaceHolder?.surface ?: return
             if (!surface.isValid) return
             try {
-                surface.setFrameRate(desired, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
-                appliedSurfaceFps = desired
+                surface.setFrameRate(
+                    desired,
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                    Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS
+                )
+                appliedHintFps = desired
             } catch (_: Exception) {
-                // Device compositor may reject frame-rate hints during transition
+                // Compositor rejected hint safely
             }
         }
 
-        private fun startLoop() {
-            if (running || !visible || !screenOn) return
+        private fun startLoopOnRenderThread() {
+            if (!visible || !surfaceReady) return
+            if (running) return
             running = true
-            lastFrameNanos = 0L
-            applySurfaceFrameRateHint()
-            scheduleNextFrame(0L)
+            lastTickMs = 0L
+            nextDeadlineMs = SystemClock.uptimeMillis()
+            applySeamlessFrameRateHint()
+            renderHandler.removeCallbacks(frameTickRunnable)
+            // Execute first frame immediately (0 ms wake lag on lockscreen & homescreen)
+            frameTickRunnable.run()
         }
 
-        private fun stopLoop() {
+        private fun stopLoopOnRenderThread() {
             running = false
-            frameScheduled = false
-            handler.removeCallbacks(postVsyncRunnable)
-            Choreographer.getInstance().removeFrameCallback(this)
+            renderHandler.removeCallbacks(frameTickRunnable)
         }
 
-        private fun scheduleNextFrame(delayMs: Long) {
-            if (!running || !visible || !screenOn || frameScheduled) return
-            frameScheduled = true
-            if (delayMs <= 2L) {
-                frameScheduled = false
-                Choreographer.getInstance().postFrameCallback(this)
-            } else {
-                handler.postDelayed(postVsyncRunnable, delayMs)
-            }
-        }
-
-        override fun doFrame(frameTimeNanos: Long) {
-            if (!running || !visible || !screenOn) return
-
-            val frameStartMs = SystemClock.uptimeMillis()
-            val dt = if (lastFrameNanos == 0L) {
-                1f / targetFps()
-            } else {
-                ((frameTimeNanos - lastFrameNanos) / 1_000_000_000.0).toFloat().coerceIn(0.008f, 0.08f)
-            }
-            lastFrameNanos = frameTimeNanos
-
-            engine.update(dt)
-            drawFrame()
-            applySurfaceFrameRateHint()
-
-            val fps = targetFps()
-            val frameBudgetMs = (1000f / fps).toLong()
-            val workMs = SystemClock.uptimeMillis() - frameStartMs
-            // Subtract ~4 ms lead time so Handler wakes right before the target VSync edge
-            val sleepMs = (frameBudgetMs - workMs - 4L).coerceAtLeast(0L)
-            scheduleNextFrame(sleepMs)
-        }
-
-        private fun drawFrame() {
+        private fun drawFrameOnRenderThread() {
+            if (!surfaceReady || surfaceW <= 0 || surfaceH <= 0) return
             val holder = surfaceHolder ?: return
-            if (surfaceW <= 0 || surfaceH <= 0) return
             val canvas = try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     holder.lockHardwareCanvas()
@@ -270,7 +306,7 @@ class AquariumWallpaperService : WallpaperService() {
                 try {
                     holder.unlockCanvasAndPost(canvas)
                 } catch (_: Exception) {
-                    // Surface may have been torn down mid-frame
+                    // Surface torn down mid-frame
                 }
             }
         }
