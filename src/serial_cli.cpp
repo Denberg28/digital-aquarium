@@ -46,19 +46,23 @@ void SerialCli::printHelp() {
   Serial.println(F("  cal               - run interactive 4-corner touch calibration"));
   Serial.println(F("  unlock <0-3>      - unlock species locally (marketplace hook test)"));
   Serial.println(F("  add <0-3>         - add unlocked species fish to tank"));
+  Serial.println(F("  visit [0-2]       - summon passing visitor (0=minnows, 1=jelly, 2=manta)"));
+  Serial.println(F("  crawl [0-1]       - summon bottom crawler (0=crab, 1=shrimp)"));
   Serial.println(F("  reset_save        - clear NVS tank state and restore starter defaults"));
 }
 
 void SerialCli::printStatus(const aquarium::AquariumSim& sim,
                             const aquarium::TouchFilter& touch_filter, uint32_t fps_x10,
                             uint32_t free_heap) {
-  Serial.printf("[status] ver=%s fps=%lu.%lu heap=%lu fish=%u pellets=%u bubbles=%u "
-                "feeds=%lu eaten=%lu bright=%u mask=0x%lX rejected_touch=%lu\n",
+  Serial.printf("[status] ver=%s fps=%lu.%lu heap=%lu fish=%u visitors=%u crawler=%u pellets=%u "
+                "bubbles=%u feeds=%lu eaten=%lu bright=%u mask=0x%lX rejected_touch=%lu\n",
                 AQUARIUM_VERSION,
                 static_cast<unsigned long>(fps_x10 / 10),
                 static_cast<unsigned long>(fps_x10 % 10),
                 static_cast<unsigned long>(free_heap),
                 static_cast<unsigned>(sim.activeFishCount()),
+                static_cast<unsigned>(sim.activeVisitorCount()),
+                static_cast<unsigned>(sim.crawler().active ? 1 : 0),
                 static_cast<unsigned>(sim.activePelletCount()),
                 static_cast<unsigned>(sim.activeBubbleCount()),
                 static_cast<unsigned long>(sim.totalFeeds()),
@@ -87,6 +91,30 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
   if (std::strcmp(line, "reset_save") == 0) {
     out_actions.request_reset_save = true;
     Serial.println(F("[cli] resetting NVS state to starter defaults"));
+    return;
+  }
+  if (std::strncmp(line, "visit", 5) == 0) {
+    int8_t kind = -1;
+    if (line[5] == ' ') {
+      kind = static_cast<int8_t>(std::atoi(line + 6));
+    }
+    if (sim.triggerVisitor(kind)) {
+      Serial.println(F("[cli] spawned passing visitor"));
+    } else {
+      Serial.println(F("[cli] visitor already active"));
+    }
+    return;
+  }
+  if (std::strncmp(line, "crawl", 5) == 0) {
+    int8_t kind = -1;
+    if (line[5] == ' ') {
+      kind = static_cast<int8_t>(std::atoi(line + 6));
+    }
+    if (sim.triggerCrawler(kind)) {
+      Serial.println(F("[cli] spawned bottom crawler"));
+    } else {
+      Serial.println(F("[cli] crawler already active"));
+    }
     return;
   }
   if (std::strncmp(line, "feed", 4) == 0) {

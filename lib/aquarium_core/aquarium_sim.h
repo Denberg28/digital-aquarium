@@ -19,9 +19,11 @@ class AquariumSim {
 
   void step(uint32_t dt_ms);
 
-  // User interactions
+  // User interactions & ambient cameo triggers (also used by Serial CLI / tests)
   uint8_t feedAt(int16_t tap_x, int16_t tap_y);
   void tapWaterAt(int16_t tap_x, int16_t tap_y);
+  bool triggerVisitor(int8_t forced_kind = -1);
+  bool triggerCrawler(int8_t forced_kind = -1);
 
   // Local inventory / future Wi-Fi marketplace hooks
   bool unlockSpecies(SpeciesId id);
@@ -50,6 +52,9 @@ class AquariumSim {
   uint8_t activeBubbleCount() const;
   const Ripple* ripples() const { return ripples_; }
   const Seaweed* seaweeds() const { return seaweeds_; }
+  const Visitor* visitors() const { return visitors_; }
+  uint8_t activeVisitorCount() const;
+  const Crawler& crawler() const { return crawler_; }
 
   // Lifetime counters
   uint32_t totalFeeds() const { return total_feeds_; }
@@ -61,7 +66,10 @@ class AquariumSim {
   void spawnFishAtSlot(uint8_t slot, SpeciesId species);
   void pickCruiseTarget(Fish& fish);
   int8_t findBestPelletFor(const Fish& fish) const;
-  void updateFish(Fish& fish, float dt);
+  void updateFish(uint8_t idx, float dt);
+  void updateSocialInteractions(float dt);
+  void updateVisitors(float dt);
+  void updateCrawler(float dt);
   void updatePellets(float dt);
   void updateBubbles(float dt);
   void updateRipples(float dt);
@@ -74,6 +82,10 @@ class AquariumSim {
   Rng rng_;
   float elapsed_sec_ = 0.0f;
   float next_ambient_bubble_sec_ = 1.2f;
+  float next_visitor_sec_ = 22.0f;
+  float next_crawler_sec_ = 30.0f;
+  float next_social_sec_ = 14.0f;
+  float greet_cooldown_sec_ = 0.0f;
 
   uint8_t backlight_level_ = 190;
   uint32_t total_feeds_ = 0;
@@ -86,6 +98,8 @@ class AquariumSim {
   Bubble bubbles_[config::MAX_BUBBLES]{};
   Ripple ripples_[config::MAX_RIPPLES]{};
   Seaweed seaweeds_[config::MAX_SEAWEED]{};
+  Visitor visitors_[config::MAX_VISITORS]{};
+  Crawler crawler_{};
 };
 
 }  // namespace aquarium

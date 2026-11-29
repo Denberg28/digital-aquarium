@@ -3,6 +3,16 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.4] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Added
+- **Rare passing visitors (`Visitor`)**: Occasional background cameos (every 55–115 s, keeping the tank peaceful with only the couple fish ~75% of the time) — **Neon Minnow Trio** (3 tiny seafoam darts), **Moon Jelly** (pulsing lavender drifter with trailing tentacles), and **Manta Ray** (serene wide-winged deep-aqua glider) entering smoothly from off-screen and exiting cleanly.
+- **Rare bottom crawlers (`Crawler`)**: Occasional floor cameos (every 65–135 s) — **Mini Neon Crab** (coral-pink with animated scuttling legs and waving pinchers) and **Glass Shrimp** (golden arched body with sweeping antennae) that crawl along the pebble floor, scavenge fallen food pellets, and do a cute sideways scuttle if tapped nearby.
+- **Couple-fish random interactions**: Periodic playful tandem swimming (`FishState::SocialFollow`, every 16–34 s) and subtle greeting shimmer + shared bubble when the two resident fish pass close by each other.
+- **Serial CLI cameo triggers**: Added `visit [0-2]` and `crawl [0-1]` commands in `src/serial_cli.cpp` for instant testing over `115200` baud Serial.
+
+---
+
 ## [0.1.0-rc.3] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Changed

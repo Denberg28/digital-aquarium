@@ -36,6 +36,12 @@ constexpr uint32_t COLOR_RIPPLE = 0x38C6F4;        // Water tap ripple
 constexpr uint32_t COLOR_SEAWEED_CORE = 0x2EF58A;  // Bold neon emerald frond core
 constexpr uint32_t COLOR_SEAWEED_GLOW = 0x0B5430;  // Soft outer kelp halo
 
+constexpr uint32_t COLOR_VISITOR_MINNOW = 0x7CF7D4;  // Soft seafoam-mint passing minnows
+constexpr uint32_t COLOR_VISITOR_JELLY = 0xC882FF;   // Bioluminescent lavender passing jelly
+constexpr uint32_t COLOR_VISITOR_MANTA = 0x30C8E8;   // Deep electric-aqua passing manta ray
+constexpr uint32_t COLOR_CRAWLER_CRAB = 0xFF6B7A;    // Warm neon coral-pink floor crab
+constexpr uint32_t COLOR_CRAWLER_SHRIMP = 0xFFD068;  // Luminous golden glass shrimp
+
 // Input — Touch feeding zone and debounce timing
 // Tapping anywhere from y=0 down to FEED_ZONE_MAX_Y drops food aligned under your finger.
 // Tapping below FEED_ZONE_MAX_Y creates a gentle water ripple without spawning food.
@@ -54,6 +60,17 @@ constexpr uint8_t MAX_PELLETS = 24;
 constexpr uint8_t MAX_BUBBLES = 24;
 constexpr uint8_t MAX_RIPPLES = 8;
 constexpr uint8_t MAX_SEAWEED = 5;
+constexpr uint8_t MAX_VISITORS = 3;               // Up to 3 minnows in a tiny school, or 1 jelly/manta
+
+// Simulation — Rare passing visitors, bottom crawlers, and couple-fish social moments
+// Long cooldown intervals keep the tank peaceful with only the couple fish ~75% of the time.
+constexpr float VISITOR_COOLDOWN_MIN_SEC = 55.0f; // Min quiet gap between passing visitors (sec)
+constexpr float VISITOR_COOLDOWN_MAX_SEC = 115.0f;// Max quiet gap between passing visitors (sec)
+constexpr float CRAWLER_COOLDOWN_MIN_SEC = 65.0f; // Min quiet gap between floor crawlers (sec)
+constexpr float CRAWLER_COOLDOWN_MAX_SEC = 135.0f;// Max quiet gap between floor crawlers (sec)
+constexpr float SOCIAL_COOLDOWN_MIN_SEC = 16.0f;  // Min gap between playful couple interactions (sec)
+constexpr float SOCIAL_COOLDOWN_MAX_SEC = 34.0f;  // Max gap between playful couple interactions (sec)
+constexpr float CRAWLER_EAT_RADIUS = 18.0f;       // Distance at which floor crawler snips a pellet (px)
 
 // Simulation — Feeding pellet cluster and sinking physics
 // Tight PELLET_SPAWN_SPREAD_X keeps food aligned directly beneath your fingertip.

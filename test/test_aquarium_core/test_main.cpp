@@ -280,6 +280,62 @@ void test_endurance_and_large_dt_clamping() {
   TEST_ASSERT_EQUAL_UINT16(0u, mask & static_cast<uint16_t>(~((1u << config::BAND_COUNT) - 1u)));
 }
 
+// Behavior — Passing visitors & bottom crawlers enter/exit cleanly and remain rare overall
+void test_passing_visitors_and_crawlers_lifecycle_and_rarity() {
+  AquariumSim sim;
+  sim.init(9090u, 195);
+
+  // Tank starts peacefully with only the couple fish (no visitors or crawlers at boot).
+  TEST_ASSERT_EQUAL_UINT8(0, sim.activeVisitorCount());
+  TEST_ASSERT_FALSE(sim.crawler().active);
+
+  // On-demand Minnow trio spawns 3 visitors and exits cleanly within 30 simulated seconds.
+  TEST_ASSERT_TRUE(sim.triggerVisitor(0));
+  TEST_ASSERT_EQUAL_UINT8(config::MAX_VISITORS, sim.activeVisitorCount());
+  TEST_ASSERT_FALSE(sim.triggerVisitor(1));  // Only one cameo at a time
+
+  for (int f = 0; f < 900; ++f) {
+    sim.step(33);
+  }
+  TEST_ASSERT_EQUAL_UINT8(0, sim.activeVisitorCount());
+
+  // On-demand bottom Crab reacts to nearby lower tap and exits cleanly.
+  TEST_ASSERT_TRUE(sim.triggerCrawler(0));
+  TEST_ASSERT_TRUE(sim.crawler().active);
+  for (int f = 0; f < 150; ++f) {
+    sim.step(33);
+  }
+  const int16_t crab_x = static_cast<int16_t>(sim.crawler().x);
+  const int16_t crab_y = static_cast<int16_t>(sim.crawler().y);
+  sim.tapWaterAt(crab_x, crab_y);
+  TEST_ASSERT_TRUE(sim.crawler().boost_timer > 0.5f);
+
+  // Over 5 simulated minutes (9000 frames), verify cameos appear naturally AND stay rare.
+  uint32_t quiet_frames = 0;
+  uint32_t visitor_frames = 0;
+  uint32_t crawler_frames = 0;
+  uint32_t social_frames = 0;
+
+  for (int f = 0; f < 9000; ++f) {
+    sim.step(33);
+    const bool has_v = (sim.activeVisitorCount() > 0);
+    const bool has_c = sim.crawler().active;
+    if (has_v) ++visitor_frames;
+    if (has_c) ++crawler_frames;
+    if (!has_v && !has_c) ++quiet_frames;
+    if (sim.fishes()[0].state == FishState::SocialFollow ||
+        sim.fishes()[1].state == FishState::SocialFollow) {
+      ++social_frames;
+    }
+  }
+
+  TEST_ASSERT_TRUE(visitor_frames > 0u);
+  TEST_ASSERT_TRUE(crawler_frames > 0u);
+  TEST_ASSERT_TRUE(social_frames > 0u);
+  // Most of the time, only the resident couple fish are in the tank.
+  TEST_ASSERT_TRUE(quiet_frames > 4500u);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_initializes_starter_fauna);
@@ -289,6 +345,7 @@ int main() {
   RUN_TEST(test_touch_filter_zones_debounce_and_fault_rejection);
   RUN_TEST(test_save_roundtrip_corruption_recovery_and_unlock);
   RUN_TEST(test_feed_alignment_and_dirty_tile_grid);
+  RUN_TEST(test_passing_visitors_and_crawlers_lifecycle_and_rarity);
   RUN_TEST(test_endurance_and_large_dt_clamping);
   return UNITY_END();
 }

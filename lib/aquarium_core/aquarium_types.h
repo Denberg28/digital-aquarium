@@ -10,10 +10,11 @@ namespace aquarium {
 
 // Simulation — Fish AI state
 enum class FishState : uint8_t {
-  Cruise = 0,     // Relaxed wandering across preferred depth band
-  Pause = 1,      // Calm hover / gentle bobbing rest
-  SeekFood = 2,   // Pursuing an active falling pellet
-  Startled = 3    // Brief gentle glide away from a close lower-tank tap
+  Cruise = 0,       // Relaxed wandering across preferred depth band
+  Pause = 1,        // Calm hover / gentle bobbing rest
+  SeekFood = 2,     // Pursuing an active falling pellet
+  Startled = 3,     // Brief gentle glide away from a close lower-tank tap
+  SocialFollow = 4  // Playful tandem swimming alongside companion fish
 };
 
 struct Fish {
@@ -32,10 +33,49 @@ struct Fish {
   float pitch = 0.0f;          // Smooth vertical swim tilt (radians, -0.45..+0.45)
   float hunger = 0.55f;        // 0.0 = full, 1.0 = very hungry
   float swim_phase = 0.0f;     // Tail/body oscillation phase (radians)
-  float state_timer = 2.0f;    // Remaining time in current cruise/pause/startle phase (sec)
-  float glow_boost = 0.0f;     // Brief satisfaction shimmer after eating (0.0..1.0)
+  float state_timer = 2.0f;    // Remaining time in current cruise/pause/startle/social phase (sec)
+  float glow_boost = 0.0f;     // Brief satisfaction/greeting shimmer (0.0..1.0)
   float speed_factor = 1.0f;   // Per-fish personality speed variance (0.85..1.15)
   int8_t target_pellet = -1;   // Index into pellet pool, or -1 if none
+  int8_t companion_idx = -1;   // Index of companion fish during SocialFollow, or -1
+};
+
+// Simulation — Rare passing visitor species (enter from one side, glide across, exit cleanly)
+enum class VisitorKind : uint8_t {
+  Minnow = 0,     // Small graceful neon schooling minnows (2-3 together)
+  MoonJelly = 1,  // Bioluminescent lavender drifter pulsing gently across
+  MantaRay = 2    // Serene wide-winged neon ray gliding overhead
+};
+
+struct Visitor {
+  bool active = false;
+  VisitorKind kind = VisitorKind::Minnow;
+  float x = 0.0f;
+  float y = 120.0f;
+  float vx = 32.0f;
+  float vy = 0.0f;
+  float base_y = 120.0f;
+  float phase = 0.0f;
+  float bob_amp = 6.0f;
+  int8_t facing = 1;
+};
+
+// Simulation — Rare bottom crawler species (scuttle/glide along floor substrate, nibble crumbs)
+enum class CrawlerKind : uint8_t {
+  Crab = 0,    // Cute glowing coral sideways-scuttling mini crab
+  Shrimp = 1   // Delicate golden neon glass shrimp with flowing antennae
+};
+
+struct Crawler {
+  bool active = false;
+  CrawlerKind kind = CrawlerKind::Crab;
+  float x = 0.0f;
+  float y = static_cast<float>(config::SUBSTRATE_TOP_Y - 5);
+  float vx = 18.0f;
+  float phase = 0.0f;
+  float pause_timer = 0.0f;    // Brief natural foraging pauses on the floor
+  float boost_timer = 0.0f;    // Cute quick sideways scuttle if tapped nearby
+  int8_t dir = 1;              // +1 left-to-right, -1 right-to-left
 };
 
 struct Pellet {

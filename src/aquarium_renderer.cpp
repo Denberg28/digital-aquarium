@@ -155,6 +155,8 @@ void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t 
                                     int16_t width, const aquarium::AquariumSim& sim) {
   drawWaterBackdrop(dst, origin_x, origin_y, width, sim.elapsedSec());
   drawSeaweeds(dst, origin_x, origin_y, width, sim);
+  drawVisitors(dst, origin_x, origin_y, width, sim);
+  drawCrawler(dst, origin_x, origin_y, width, sim);
   drawRipples(dst, origin_x, origin_y, width, sim);
   drawBubbles(dst, origin_x, origin_y, width, sim);
   drawPellets(dst, origin_x, origin_y, width, sim);
@@ -247,6 +249,171 @@ void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t 
     for (uint8_t s = 0; s < segs; ++s) {
       dst.drawWideLine(px[s], py[s], px[s + 1], py[s + 1], 1.4f, core_col);
     }
+  }
+}
+
+// UI — Rare passing visitors (minnow school, bioluminescent jelly, serene manta ray)
+void AquariumRenderer::drawVisitors(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                    int16_t width, const aquarium::AquariumSim& sim) {
+  const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
+  const int16_t region_right = origin_x + width;
+
+  for (uint8_t i = 0; i < config::MAX_VISITORS; ++i) {
+    const aquarium::Visitor& v = sim.visitors()[i];
+    if (!v.active) {
+      continue;
+    }
+
+    int16_t pad_x = 22;
+    int16_t pad_y = 14;
+    if (v.kind == aquarium::VisitorKind::MoonJelly) {
+      pad_x = 24;
+      pad_y = 30;
+    } else if (v.kind == aquarium::VisitorKind::MantaRay) {
+      pad_x = 46;
+      pad_y = 28;
+    }
+
+    const int16_t vx = static_cast<int16_t>(v.x);
+    const int16_t vy = static_cast<int16_t>(v.y);
+    if (vy + pad_y < origin_y || vy - pad_y > region_bottom ||
+        vx + pad_x < origin_x || vx - pad_x > region_right) {
+      continue;
+    }
+
+    const int32_t cx = vx - origin_x;
+    const int32_t cy = vy - origin_y;
+    const int32_t dir = static_cast<int32_t>(v.facing);
+
+    if (v.kind == aquarium::VisitorKind::Minnow) {
+      const uint16_t glow_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_VISITOR_MINNOW, 0.35f);
+      const uint16_t core_col = rgb888To565(config::COLOR_VISITOR_MINNOW);
+      const int32_t wag = static_cast<int32_t>(fastSin(v.phase) * 3.0f);
+      for (int pass = 0; pass < 2; ++pass) {
+        const uint16_t col = (pass == 0) ? glow_col : core_col;
+        const float r = (pass == 0) ? 2.0f : 1.0f;
+        // Sleek tiny glowing dart: curved brow + micro rib + swinging tail
+        dst.drawWideLine(cx + dir * 9, cy, cx + dir * 3, cy - 3, r, col);
+        dst.drawWideLine(cx + dir * 9, cy, cx + dir * 3, cy + 3, r, col);
+        dst.drawWideLine(cx - dir * 1, cy - 3, cx - dir * 3, cy, r, col);
+        dst.drawWideLine(cx - dir * 3, cy, cx - dir * 1, cy + 3, r, col);
+        dst.drawWideLine(cx - dir * 6, cy, cx - dir * 12, cy - 4 + wag, r, col);
+        dst.drawWideLine(cx - dir * 6, cy, cx - dir * 12, cy + 4 + wag, r, col);
+      }
+    } else if (v.kind == aquarium::VisitorKind::MoonJelly) {
+      const uint16_t glow_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_VISITOR_JELLY, 0.38f);
+      const uint16_t core_col = rgb888To565(config::COLOR_VISITOR_JELLY);
+      const int32_t pulse = static_cast<int32_t>(fastSin(v.phase) * 3.0f);
+      const int32_t bell_w = 12 + pulse;
+      for (int pass = 0; pass < 2; ++pass) {
+        const uint16_t col = (pass == 0) ? glow_col : core_col;
+        const float r = (pass == 0) ? 2.4f : 1.2f;
+        // Soft curved bell dome
+        dst.drawWideLine(cx - bell_w, cy, cx - bell_w / 2, cy - 10, r, col);
+        dst.drawWideLine(cx - bell_w / 2, cy - 10, cx + bell_w / 2, cy - 10, r, col);
+        dst.drawWideLine(cx + bell_w / 2, cy - 10, cx + bell_w, cy, r, col);
+        // 3 trailing undulating tentacles
+        for (int32_t tx = -6; tx <= 6; tx += 6) {
+          const int32_t s1 = static_cast<int32_t>(fastSin(v.phase + tx * 0.4f) * 3.5f);
+          const int32_t s2 = static_cast<int32_t>(fastSin(v.phase - 1.2f + tx * 0.4f) * 5.0f);
+          dst.drawWideLine(cx + tx, cy + 2, cx + tx - dir * 2 + s1, cy + 12, r * 0.8f, col);
+          dst.drawWideLine(cx + tx - dir * 2 + s1, cy + 12, cx + tx - dir * 5 + s2, cy + 22, r * 0.7f, col);
+        }
+      }
+    } else {
+      // Serene wide-winged neon manta ray gliding smoothly across upper water
+      const uint16_t glow_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_VISITOR_MANTA, 0.35f);
+      const uint16_t core_col = rgb888To565(config::COLOR_VISITOR_MANTA);
+      const int32_t flap = static_cast<int32_t>(fastSin(v.phase) * 7.0f);
+      const int32_t tail_sway = static_cast<int32_t>(fastSin(v.phase - 1.5f) * 4.0f);
+      for (int pass = 0; pass < 2; ++pass) {
+        const uint16_t col = (pass == 0) ? glow_col : core_col;
+        const float r = (pass == 0) ? 2.3f : 1.15f;
+        // Sweeping upper and lower wing arcs (minimalist open silhouette)
+        dst.drawWideLine(cx + dir * 22, cy, cx + dir * 4, cy - 14 + flap, r, col);
+        dst.drawWideLine(cx + dir * 4, cy - 14 + flap, cx - dir * 12, cy - 2, r, col);
+        dst.drawWideLine(cx + dir * 22, cy, cx + dir * 4, cy + 14 - flap / 2, r, col);
+        dst.drawWideLine(cx + dir * 4, cy + 14 - flap / 2, cx - dir * 12, cy + 2, r, col);
+        // Slender trailing whip tail
+        dst.drawWideLine(cx - dir * 12, cy, cx - dir * 26, cy + tail_sway / 2, r * 0.8f, col);
+        dst.drawWideLine(cx - dir * 26, cy + tail_sway / 2, cx - dir * 38, cy + tail_sway, r * 0.7f, col);
+      }
+    }
+  }
+}
+
+// UI — Rare bottom crawlers (mini neon crab & glowing glass shrimp along pebble floor)
+void AquariumRenderer::drawCrawler(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                   int16_t width, const aquarium::AquariumSim& sim) {
+  const aquarium::Crawler& cr = sim.crawler();
+  if (!cr.active) {
+    return;
+  }
+
+  const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
+  const int16_t region_right = origin_x + width;
+  const int16_t cx_w = static_cast<int16_t>(cr.x);
+  const int16_t cy_w = static_cast<int16_t>(cr.y);
+  if (cy_w + 14 < origin_y || cy_w - 20 > region_bottom ||
+      cx_w + 26 < origin_x || cx_w - 26 > region_right) {
+    return;
+  }
+
+  const int32_t cx = cx_w - origin_x;
+  const int32_t cy = cy_w - origin_y;
+
+  if (cr.kind == aquarium::CrawlerKind::Crab) {
+    const uint16_t glow_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_CRAWLER_CRAB, 0.38f);
+    const uint16_t core_col = rgb888To565(config::COLOR_CRAWLER_CRAB);
+    const int32_t step_a = static_cast<int32_t>(fastSin(cr.phase) * 2.5f);
+    const int32_t step_b = -step_a;
+    const int32_t pinch = static_cast<int32_t>(fastSin(cr.phase * 0.7f) * 2.0f);
+
+    for (int pass = 0; pass < 2; ++pass) {
+      const uint16_t col = (pass == 0) ? glow_col : core_col;
+      const float r = (pass == 0) ? 2.2f : 1.15f;
+      // Curved crab shell dome (open bottom modern line art)
+      dst.drawWideLine(cx - 9, cy - 2, cx - 5, cy - 7, r, col);
+      dst.drawWideLine(cx - 5, cy - 7, cx + 5, cy - 7, r, col);
+      dst.drawWideLine(cx + 5, cy - 7, cx + 9, cy - 2, r, col);
+      // Raised playful pinchers
+      dst.drawWideLine(cx - 8, cy - 4, cx - 14, cy - 10 + pinch, r * 0.9f, col);
+      dst.drawWideLine(cx - 14, cy - 10 + pinch, cx - 11, cy - 13 + pinch, r * 0.85f, col);
+      dst.drawWideLine(cx + 8, cy - 4, cx + 14, cy - 10 - pinch, r * 0.9f, col);
+      dst.drawWideLine(cx + 14, cy - 10 - pinch, cx + 11, cy - 13 - pinch, r * 0.85f, col);
+      // Scuttling animated legs
+      dst.drawWideLine(cx - 7, cy - 1, cx - 13, cy + 4 + step_a, r * 0.75f, col);
+      dst.drawWideLine(cx - 4, cy - 1, cx - 8, cy + 5 + step_b, r * 0.75f, col);
+      dst.drawWideLine(cx + 4, cy - 1, cx + 8, cy + 5 + step_a, r * 0.75f, col);
+      dst.drawWideLine(cx + 7, cy - 1, cx + 13, cy + 4 + step_b, r * 0.75f, col);
+    }
+    // Crisp tiny eye dots
+    dst.fillCircle(cx - 3, cy - 9, 1, 0xFFFFu);
+    dst.fillCircle(cx + 3, cy - 9, 1, 0xFFFFu);
+  } else {
+    // Delicate glowing golden glass shrimp gliding along floor
+    const uint16_t glow_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_CRAWLER_SHRIMP, 0.38f);
+    const uint16_t core_col = rgb888To565(config::COLOR_CRAWLER_SHRIMP);
+    const int32_t d = static_cast<int32_t>(cr.dir);
+    const int32_t leg = static_cast<int32_t>(fastSin(cr.phase) * 2.0f);
+    const int32_t ant = static_cast<int32_t>(fastSin(cr.phase * 0.6f) * 3.0f);
+
+    for (int pass = 0; pass < 2; ++pass) {
+      const uint16_t col = (pass == 0) ? glow_col : core_col;
+      const float r = (pass == 0) ? 2.1f : 1.05f;
+      // Graceful arched shrimp spine
+      dst.drawWideLine(cx + d * 10, cy - 4, cx + d * 2, cy - 8, r, col);
+      dst.drawWideLine(cx + d * 2, cy - 8, cx - d * 7, cy - 4, r, col);
+      dst.drawWideLine(cx - d * 7, cy - 4, cx - d * 13, cy - 1, r * 0.9f, col);
+      // Sweeping curved antennae trailing above
+      dst.drawWideLine(cx + d * 10, cy - 5, cx + d * 3, cy - 13 + ant, r * 0.7f, col);
+      dst.drawWideLine(cx + d * 3, cy - 13 + ant, cx - d * 6, cy - 14 + ant, r * 0.65f, col);
+      // Fluttering floor legs
+      dst.drawWideLine(cx + d * 4, cy - 3, cx + d * 6, cy + 4 + leg, r * 0.7f, col);
+      dst.drawWideLine(cx, cy - 3, cx + d * 1, cy + 4 - leg, r * 0.7f, col);
+      dst.drawWideLine(cx - d * 4, cy - 2, cx - d * 4, cy + 4 + leg, r * 0.7f, col);
+    }
+    dst.fillCircle(cx + d * 9, cy - 5, 1, 0xFFFFu);
   }
 }
 

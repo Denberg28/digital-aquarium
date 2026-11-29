@@ -54,9 +54,14 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.1.0-rc.4` (2026-11-28)
+- **Changes**: Added rare passing visitors (Neon Minnow Trio, Moon Jelly, Manta Ray — 55..115 s cooldown), rare bottom crawlers (Mini Crab, Glass Shrimp — 65..135 s cooldown, pellet scavenging & tap scuttle), couple-fish random social interactions (`SocialFollow` + close-pass greeting bubble), and Serial CLI `visit`/`crawl` triggers.
+- **Native test run (`pio test -e native`)**: **PASS** — 9/9 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), verifying cameo lifecycles, >50% quiet couple-fish occupancy over 5 simulated minutes, crawler tap boost, and social follow.
+- **HIL Status (`v0.1.0-rc.4`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual check).
+
 ### `v0.1.0-rc.3` (2026-11-28)
 - **Changes**: Option D Hybrid fish design (open curved head, wide-spaced curved ribs, detached dorsal fin, crescent tail) with two-pass layered glow for both fish and kelp.
-- **HIL Status (`v0.1.0-rc.3`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual check).
+- **HIL Status (`v0.1.0-rc.3`)**: **NOT TESTED** on physical hardware yet (superseded by `v0.1.0-rc.4`).
 
 ### `v0.1.0-rc.2` (2026-11-28 — User Hardware Photo Verification)
 - **Native test run (`pio test -e native`)**: **PASS** — 8/8 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).

@@ -31,6 +31,10 @@ class AquariumRenderer {
                          float elapsed_sec);
   void drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                     const aquarium::AquariumSim& sim);
+  void drawVisitors(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                    const aquarium::AquariumSim& sim);
+  void drawCrawler(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                   const aquarium::AquariumSim& sim);
   void drawRipples(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                    const aquarium::AquariumSim& sim);
   void drawBubbles(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
