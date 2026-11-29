@@ -35,8 +35,10 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
   elapsed_sec_ = 0.0f;
   next_ambient_bubble_sec_ = rng_.rangeFloat(config::AMBIENT_BUBBLE_MIN_SEC,
                                              config::AMBIENT_BUBBLE_MAX_SEC);
-  next_visitor_sec_ = rng_.rangeFloat(22.0f, 44.0f);
-  next_crawler_sec_ = rng_.rangeFloat(28.0f, 52.0f);
+  next_vent_stream_sec_ = rng_.rangeFloat(10.0f, 18.0f);
+  next_surface_kiss_sec_ = rng_.rangeFloat(10.0f, 20.0f);
+  next_visitor_sec_ = rng_.rangeFloat(24.0f, 46.0f);
+  next_crawler_sec_ = rng_.rangeFloat(36.0f, 62.0f);
   next_social_sec_ = rng_.rangeFloat(2.5f, 6.0f);
   next_baby_sec_ = rng_.rangeFloat(28.0f, 52.0f);
   greet_cooldown_sec_ = 0.0f;
@@ -70,6 +72,7 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
 
   initSeaweed();
   initShells();
+  initMotes();
 
   const bool valid = isSaveDataValid(save);
   const AquariumSaveData effective = valid ? save : makeDefaultSaveData(default_backlight);
@@ -121,9 +124,21 @@ void AquariumSim::initShells() {
     s.vx = 0.0f;
     s.tilt = rng_.rangeFloat(-0.18f, 0.18f);
     s.life = 1.0f;
-    s.max_age = rng_.rangeFloat(45.0f, 85.0f);
-    s.age = rng_.rangeFloat(4.0f, 18.0f);
+    s.max_age = rng_.rangeFloat(85.0f, 150.0f);
+    s.age = rng_.rangeFloat(6.0f, 24.0f);
     s.size = static_cast<uint8_t>(rng_.rangeInt(6, 9));
+  }
+}
+
+void AquariumSim::initMotes() {
+  for (uint8_t i = 0; i < config::MAX_MOTES; ++i) {
+    Mote& m = motes_[i];
+    m.x = rng_.rangeFloat(8.0f, static_cast<float>(config::TANK_WIDTH - 8));
+    m.y = rng_.rangeFloat(static_cast<float>(config::WATER_SURFACE_Y + 14),
+                          static_cast<float>(config::SUBSTRATE_TOP_Y - 14));
+    m.speed = rng_.rangeFloat(3.5f, 8.5f);
+    m.phase = rng_.rangeFloat(0.0f, kTwoPi);
+    m.bright = static_cast<uint8_t>(i & 1u);
   }
 }
 
@@ -136,14 +151,14 @@ void AquariumSim::spawnShell(bool from_edge) {
       s.color_index = static_cast<uint8_t>(
           rng_.rangeInt(0, static_cast<int32_t>(kShellColorCount) - 1));
       s.y = static_cast<float>(config::SUBSTRATE_TOP_Y) + rng_.rangeFloat(2.0f, 8.0f);
-      s.tilt = rng_.rangeFloat(-0.22f, 0.22f);
-      s.max_age = rng_.rangeFloat(48.0f, 92.0f);
+      s.tilt = rng_.rangeFloat(-0.18f, 0.18f);
+      s.max_age = rng_.rangeFloat(85.0f, 150.0f);
       s.age = 0.0f;
       s.size = static_cast<uint8_t>(rng_.rangeInt(6, 9));
       if (from_edge) {
         const bool from_left = (floor_current_ >= 0.0f);
-        s.x = from_left ? -8.0f : static_cast<float>(config::TANK_WIDTH + 8);
-        s.vx = floor_current_ * rng_.rangeFloat(10.0f, 16.0f);
+        s.x = from_left ? -6.0f : static_cast<float>(config::TANK_WIDTH + 6);
+        s.vx = floor_current_ * rng_.rangeFloat(2.2f, 3.8f);
         s.life = 1.0f;
       } else {
         s.x = rng_.rangeFloat(36.0f, static_cast<float>(config::TANK_WIDTH - 36));
@@ -174,6 +189,7 @@ void AquariumSim::spawnFishAtSlot(uint8_t slot, SpeciesId species) {
   fish.hunger = rng_.rangeFloat(0.45f, 0.70f);
   fish.swim_phase = rng_.rangeFloat(0.0f, kTwoPi);
   fish.speed_factor = rng_.rangeFloat(0.88f, 1.14f);
+  fish.bubble_timer = rng_.rangeFloat(config::FISH_BUBBLE_MIN_SEC, config::FISH_BUBBLE_MAX_SEC);
   fish.glow_boost = 0.0f;
   fish.target_pellet = -1;
   pickNextSwimPace(fish.pace, fish.pace_timer);
@@ -265,15 +281,15 @@ void AquariumSim::tapWaterAt(int16_t tap_x, int16_t tap_y) {
     }
   }
 
-  // Gentle water-pulse swirl nudges nearby seashells when tapping near the tank floor.
+  // Gentle water-pulse swirl gradually shifts nearby seashells when tapping near the tank floor.
   if (ry > static_cast<float>(config::SUBSTRATE_TOP_Y - 76)) {
     for (auto& s : shells_) {
       if (!s.active) {
         continue;
       }
       const float dx = s.x - rx;
-      if (std::fabs(dx) < 92.0f) {
-        s.vx += ((dx >= 0.0f) ? 1.0f : -1.0f) * rng_.rangeFloat(14.0f, 24.0f);
+      if (std::fabs(dx) < 88.0f) {
+        s.vx += ((dx >= 0.0f) ? 1.0f : -1.0f) * rng_.rangeFloat(4.5f, 8.5f);
       }
     }
   }
@@ -421,15 +437,60 @@ bool AquariumSim::triggerBaby() {
   return true;
 }
 
-// Simulation — Trigger a noticeable bottom-floor current surge that tumbles/sweeps seashells away
+// Simulation — Send a resident fish gracefully up to the water surface to kiss/sip air & exhale bubbles
+bool AquariumSim::triggerSurfaceKiss(int8_t fish_idx) {
+  int8_t chosen = -1;
+  if (fish_idx >= 0 && fish_idx < config::MAX_FISH && fishes_[fish_idx].active) {
+    chosen = fish_idx;
+  } else {
+    const uint8_t first = (rng_.nextU32() & 1u) ? 1u : 0u;
+    for (uint8_t step_i = 0; step_i < 2; ++step_i) {
+      const uint8_t cand = first ^ step_i;
+      if (fishes_[cand].active && fishes_[cand].state != FishState::Startled &&
+          fishes_[cand].state != FishState::SeekFood &&
+          fishes_[cand].state != FishState::SurfaceKiss) {
+        chosen = static_cast<int8_t>(cand);
+        break;
+      }
+    }
+  }
+  if (chosen < 0) {
+    return false;
+  }
+
+  Fish& f = fishes_[chosen];
+  f.state = FishState::SurfaceKiss;
+  f.companion_idx = -1;
+  f.target_pellet = -1;
+  f.target_x = clampFloat(f.x + static_cast<float>(f.facing) * rng_.rangeFloat(36.0f, 88.0f),
+                          config::FISH_MARGIN_X + 10.0f,
+                          static_cast<float>(config::TANK_WIDTH) - config::FISH_MARGIN_X - 10.0f);
+  f.target_y = config::FISH_SURFACE_Y;
+  f.state_timer = 8.0f;
+
+  // Occasionally let the affectionate partner glide up nearby to watch!
+  if (chosen < 2) {
+    const uint8_t mate_idx = static_cast<uint8_t>(chosen ^ 1);
+    if (fishes_[mate_idx].active && fishes_[mate_idx].state == FishState::Cruise &&
+        rng_.nextUnit() < 0.45f) {
+      fishes_[mate_idx].state = FishState::SocialFollow;
+      fishes_[mate_idx].companion_idx = chosen;
+      fishes_[mate_idx].state_timer = rng_.rangeFloat(5.0f, 8.0f);
+    }
+  }
+  return true;
+}
+
+// Simulation — Trigger a gradual bottom-floor tide surge that slowly creeps seashells along the bed
 void AquariumSim::triggerFloorCurrent(float strength) {
   float clamped = clampFloat(strength, -1.0f, 1.0f);
-  if (std::fabs(clamped) < 0.25f) {
+  if (std::fabs(clamped) < 0.35f) {
     clamped = (rng_.nextU32() & 1u) ? 0.85f : -0.85f;
   }
   target_current_ = clamped;
-  floor_current_ = clamped * 0.72f;
-  next_current_sec_ = rng_.rangeFloat(8.0f, 14.0f);
+  // Let floor_current_ build gradually from its current value rather than snapping abruptly.
+  floor_current_ += (clamped - floor_current_) * 0.25f;
+  next_current_sec_ = rng_.rangeFloat(14.0f, 22.0f);
 }
 
 // Simulation — Local species unlock and tank stocking (marketplace-ready hooks)
@@ -508,6 +569,7 @@ void AquariumSim::step(uint32_t dt_ms) {
   updatePellets(dt);
   updateBubbles(dt);
   updateShells(dt);
+  updateMotes(dt);
   updateVisitors(dt);
   updateCrawler(dt);
   updateSocialInteractions(dt);
@@ -519,6 +581,16 @@ void AquariumSim::step(uint32_t dt_ms) {
   }
   updateBaby(dt);
 
+  // Periodically let one of the couple fish naturally rise to kiss the water surface.
+  next_surface_kiss_sec_ -= dt;
+  if (next_surface_kiss_sec_ <= 0.0f) {
+    next_surface_kiss_sec_ = rng_.rangeFloat(config::SURFACE_KISS_MIN_SEC,
+                                             config::SURFACE_KISS_MAX_SEC);
+    if (activePelletCount() == 0) {
+      triggerSurfaceKiss(-1);
+    }
+  }
+
   // Spawn gentle ambient bubbles from random kelp fronds.
   next_ambient_bubble_sec_ -= dt;
   if (next_ambient_bubble_sec_ <= 0.0f) {
@@ -529,6 +601,38 @@ void AquariumSim::step(uint32_t dt_ms) {
     spawnBubble(bx, by, static_cast<uint8_t>(rng_.rangeInt(2, 4)));
     next_ambient_bubble_sec_ = rng_.rangeFloat(config::AMBIENT_BUBBLE_MIN_SEC,
                                                config::AMBIENT_BUBBLE_MAX_SEC);
+  }
+
+  // Occasional serene micro-vent bubble ribbon rising from a floor pebble crevice.
+  next_vent_stream_sec_ -= dt;
+  if (next_vent_stream_sec_ <= 0.0f) {
+    next_vent_stream_sec_ = rng_.rangeFloat(12.0f, 22.0f);
+    constexpr float kVentX[3] = {152.0f, 268.0f, 318.0f};
+    const float vx = kVentX[rng_.rangeInt(0, 2)];
+    spawnBubble(vx, static_cast<float>(config::SUBSTRATE_TOP_Y - 5), 2);
+    spawnBubble(vx + rng_.rangeFloat(-3.0f, 3.0f), static_cast<float>(config::SUBSTRATE_TOP_Y - 16), 3);
+    spawnBubble(vx + rng_.rangeFloat(-4.0f, 4.0f), static_cast<float>(config::SUBSTRATE_TOP_Y - 28), 2);
+  }
+}
+
+void AquariumSim::updateMotes(float dt) {
+  const float cur_vx = floor_current_ * 14.0f;
+  for (auto& m : motes_) {
+    m.phase += dt * 1.1f;
+    if (m.phase > kTwoPi) {
+      m.phase -= kTwoPi;
+    }
+    const float vx = cur_vx + ((m.bright != 0u) ? m.speed : -m.speed * 0.5f) * 0.35f;
+    m.x += vx * dt;
+    m.y += std::sin(m.phase) * 2.2f * dt;
+
+    if (m.x < 4.0f) {
+      m.x = static_cast<float>(config::TANK_WIDTH - 6);
+    } else if (m.x > static_cast<float>(config::TANK_WIDTH - 4)) {
+      m.x = 6.0f;
+    }
+    m.y = clampFloat(m.y, static_cast<float>(config::WATER_SURFACE_Y + 12),
+                     static_cast<float>(config::SUBSTRATE_TOP_Y - 12));
   }
 }
 
@@ -734,23 +838,24 @@ void AquariumSim::updateBaby(float dt) {
 }
 
 void AquariumSim::updateShells(float dt) {
-  // Shift gentle floor current organically between calm lulls, soft drift, and sweeping surges.
+  // Shift gentle floor tide very gradually between calm lulls, soft drift, and rising tide surges.
   next_current_sec_ -= dt;
   if (next_current_sec_ <= 0.0f) {
-    next_current_sec_ = rng_.rangeFloat(config::CURRENT_CHANGE_MIN_SEC,
-                                        config::CURRENT_CHANGE_MAX_SEC);
+    next_current_sec_ = rng_.rangeFloat(config::CURRENT_CHANGE_MIN_SEC + 6.0f,
+                                        config::CURRENT_CHANGE_MAX_SEC + 12.0f);
     const float roll = rng_.nextUnit();
     const float dir = (rng_.nextU32() & 1u) ? 1.0f : -1.0f;
-    if (roll < 0.35f) {
-      target_current_ = dir * rng_.rangeFloat(0.70f, 1.00f);  // Noticeable sweeping surge
-    } else if (roll < 0.75f) {
-      target_current_ = dir * rng_.rangeFloat(0.24f, 0.52f);  // Gentle drift
+    if (roll < 0.28f) {
+      target_current_ = dir * rng_.rangeFloat(0.68f, 0.96f);  // Gradual rising tide
+    } else if (roll < 0.70f) {
+      target_current_ = dir * rng_.rangeFloat(0.20f, 0.48f);  // Gentle underwater drift
     } else {
-      target_current_ = rng_.rangeFloat(-0.12f, 0.12f);       // Tranquil calm bed
+      target_current_ = rng_.rangeFloat(-0.10f, 0.10f);       // Tranquil calm bed
     }
   }
 
-  floor_current_ += (target_current_ - floor_current_) * clampFloat(dt * 0.65f, 0.0f, 1.0f);
+  // Slow organic tide ramp (~15-20s transition so nothing jerks suddenly).
+  floor_current_ += (target_current_ - floor_current_) * clampFloat(dt * 0.18f, 0.0f, 1.0f);
 
   for (auto& s : shells_) {
     if (!s.active) {
@@ -762,42 +867,45 @@ void AquariumSim::updateShells(float dt) {
       continue;
     }
 
-    // Softly uncover from sand or gently fade/bury before disappearing.
-    const float fade_in = clampFloat(s.age / 2.5f, 0.0f, 1.0f);
-    const float fade_out = clampFloat((s.max_age - s.age) / 4.0f, 0.0f, 1.0f);
+    // Softly uncover from sand (6s) and gradually bury/fade out (8s) before disappearing.
+    const float fade_in = clampFloat(s.age / 6.0f, 0.0f, 1.0f);
+    const float fade_out = clampFloat((s.max_age - s.age) / 8.0f, 0.0f, 1.0f);
     s.life = std::min(fade_in, fade_out);
 
-    // Stronger floor currents visibly nudge and tumble seashells along the substrate.
+    // Weighty sand static friction: shells stay settled during light drift and only creep
+    // gradually (~2-4.5 px/sec) once a rising tide exceeds threshold.
     const float abs_cur = std::fabs(floor_current_);
-    if (abs_cur > 0.30f) {
-      const float size_factor = 14.0f + static_cast<float>(10 - std::min<uint8_t>(s.size, 9)) * 2.5f;
-      const float push_vx = floor_current_ * size_factor;
-      s.vx += (push_vx - s.vx) * clampFloat(dt * 1.4f, 0.0f, 1.0f);
+    if (abs_cur > 0.52f) {
+      const float excess = abs_cur - 0.52f;
+      const float dir_sign = (floor_current_ >= 0.0f) ? 1.0f : -1.0f;
+      const float size_factor = 4.8f + static_cast<float>(10 - std::min<uint8_t>(s.size, 9)) * 1.2f;
+      const float push_vx = dir_sign * excess * size_factor;
+      s.vx += (push_vx - s.vx) * clampFloat(dt * 0.45f, 0.0f, 1.0f);
     } else {
-      s.vx *= std::max(0.0f, 1.0f - dt * 2.2f);
+      s.vx *= std::max(0.0f, 1.0f - dt * 1.6f);
     }
 
     s.x += s.vx * dt;
-    if (std::fabs(s.vx) > 0.8f) {
-      s.tilt = clampFloat(s.tilt + s.vx * dt * 0.035f, -0.55f, 0.55f);
+    if (std::fabs(s.vx) > 0.35f) {
+      s.tilt = clampFloat(s.tilt + s.vx * dt * 0.018f, -0.32f, 0.32f);
     } else {
-      s.tilt *= std::max(0.0f, 1.0f - dt * 0.7f);
+      s.tilt *= std::max(0.0f, 1.0f - dt * 0.35f);
     }
 
-    // Swept cleanly off the floor edge by current.
+    // Gradually drifted off the floor edge by sustained tide.
     if (s.x < -16.0f || s.x > static_cast<float>(config::TANK_WIDTH + 16)) {
       s.active = false;
     }
   }
 
-  // Periodically drift in or uncover a fresh shell so the bed evolves subtly over hours.
+  // Periodically uncover or slowly drift in a fresh shell so the bed evolves subtly over minutes.
   next_shell_sec_ -= dt;
   if (next_shell_sec_ <= 0.0f) {
-    next_shell_sec_ = rng_.rangeFloat(config::SHELL_RESPAWN_MIN_SEC,
-                                      config::SHELL_RESPAWN_MAX_SEC);
+    next_shell_sec_ = rng_.rangeFloat(config::SHELL_RESPAWN_MIN_SEC + 6.0f,
+                                      config::SHELL_RESPAWN_MAX_SEC + 12.0f);
     const uint8_t count = activeShellCount();
-    if (count < 2 || (count < config::MAX_SHELLS - 1 && rng_.nextUnit() < 0.65f)) {
-      spawnShell(std::fabs(floor_current_) > 0.35f);
+    if (count < 2 || (count < config::MAX_SHELLS - 1 && rng_.nextUnit() < 0.60f)) {
+      spawnShell(std::fabs(floor_current_) > 0.55f);
     }
   }
 }
@@ -1018,6 +1126,17 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
   fish.pace_mult += (paceTargetMultiplier(fish.pace) - fish.pace_mult) *
                     clampFloat(dt * 1.8f, 0.0f, 1.0f);
 
+  // Organic couple mouth bubbles: fish naturally exhale tiny crisp bubbles while swimming.
+  fish.bubble_timer -= dt;
+  if (fish.bubble_timer <= 0.0f) {
+    fish.bubble_timer = rng_.rangeFloat(config::FISH_BUBBLE_MIN_SEC, config::FISH_BUBBLE_MAX_SEC);
+    const float mx = fish.x + static_cast<float>(fish.facing) * (def.body_length_px * 0.46f);
+    spawnBubble(mx, fish.y - 2.0f, 2);
+    if (rng_.nextUnit() < 0.30f) {
+      spawnBubble(mx + rng_.rangeFloat(-3.0f, 3.0f), fish.y - 7.0f, 2);
+    }
+  }
+
   // Decide whether to pursue falling food unless currently startled.
   if (fish.state != FishState::Startled) {
     const int8_t best_pellet = findBestPelletFor(fish.x, fish.y, fish.hunger);
@@ -1044,6 +1163,36 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     if (fish.state_timer <= 0.0f) {
       fish.state = FishState::Cruise;
       pickCruiseTarget(idx);
+    }
+  } else if (fish.state == FishState::SurfaceKiss) {
+    // Rise naturally up to the water surface like a true fish, kiss the crest, ripple & exhale bubbles.
+    fish.state_timer -= dt;
+    const float dx = fish.target_x - fish.x;
+    const float dy = config::FISH_SURFACE_Y - fish.y;
+    const float dist = std::sqrt(dx * dx + dy * dy);
+
+    if (fish.y <= config::FISH_SURFACE_Y + 4.5f) {
+      const float mouth_x = clampFloat(
+          fish.x + static_cast<float>(fish.facing) * (def.body_length_px * 0.48f),
+          18.0f, static_cast<float>(config::TANK_WIDTH - 18));
+      spawnRipple(mouth_x, static_cast<float>(config::WATER_SURFACE_Y + 2), 25.0f, 0.68f, false);
+      spawnBubble(mouth_x, static_cast<float>(config::WATER_SURFACE_Y + 8), 3);
+      spawnBubble(mouth_x - static_cast<float>(fish.facing) * 6.0f,
+                  static_cast<float>(config::WATER_SURFACE_Y + 13), 2);
+      spawnBubble(mouth_x + rng_.rangeFloat(-5.0f, 5.0f),
+                  static_cast<float>(config::WATER_SURFACE_Y + 16), 2);
+      fish.glow_boost = std::max(fish.glow_boost, 0.55f);
+      fish.vy = rng_.rangeFloat(20.0f, 30.0f);
+      fish.state = FishState::Cruise;
+      pickCruiseTarget(idx);
+    } else if (fish.state_timer <= 0.0f) {
+      fish.state = FishState::Cruise;
+      pickCruiseTarget(idx);
+    } else if (dist > 0.01f) {
+      const float speed = def.cruise_speed * 1.18f;
+      desired_vx = (dx / dist) * speed;
+      desired_vy = (dy / dist) * speed;
+      steer_rate = 3.2f;
     }
   } else if (fish.state == FishState::SeekFood && fish.target_pellet >= 0 &&
              pellets_[fish.target_pellet].active) {
@@ -1077,7 +1226,7 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     const float offset_x = -static_cast<float>(mate.facing) * 30.0f;
     const float offset_y = (idx == 0) ? -14.0f : 14.0f;
     const float dx = (mate.x + offset_x) - fish.x;
-    const float dy = clampFloat(mate.y + offset_y, config::FISH_MIN_Y, config::FISH_MAX_Y) - fish.y;
+    const float dy = clampFloat(mate.y + offset_y, config::FISH_SURFACE_Y + 10.0f, config::FISH_MAX_Y) - fish.y;
     const float dist = std::sqrt(dx * dx + dy * dy);
     if (fish.state_timer <= 0.0f) {
       fish.state = FishState::Cruise;
@@ -1133,7 +1282,7 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
   fish.x += fish.vx * dt;
   fish.y += fish.vy * dt;
 
-  // Keep fish cleanly inside tank glass and above substrate.
+  // Keep fish cleanly inside tank glass, water surface crest, and above substrate.
   const float min_x = config::FISH_MARGIN_X;
   const float max_x = static_cast<float>(config::TANK_WIDTH) - config::FISH_MARGIN_X;
   if (fish.x < min_x) {
@@ -1148,8 +1297,8 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     }
   }
 
-  if (fish.y < config::FISH_MIN_Y) {
-    fish.y = config::FISH_MIN_Y;
+  if (fish.y < config::FISH_SURFACE_Y) {
+    fish.y = config::FISH_SURFACE_Y;
     if (fish.vy < 0.0f) {
       fish.vy = 0.0f;
     }
@@ -1167,7 +1316,7 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     fish.facing = -1;
   }
 
-  // Smooth vertical pitch angle so kinetic bones tilt naturally when climbing/diving for food.
+  // Smooth vertical pitch angle so kinetic bones tilt naturally when climbing/diving for surface or food.
   const float horiz = std::max(16.0f, std::fabs(fish.vx));
   const float target_pitch = clampFloat(std::atan2(fish.vy, horiz), -0.45f, 0.45f);
   fish.pitch += (target_pitch - fish.pitch) * clampFloat(6.0f * dt, 0.0f, 1.0f);
@@ -1212,10 +1361,14 @@ void AquariumSim::updateBubbles(float dt) {
       continue;
     }
     b.wobble_phase += dt * 3.1f;
-    b.x = clampFloat(b.x + std::sin(b.wobble_phase) * 9.0f * dt, 8.0f,
-                     static_cast<float>(config::TANK_WIDTH - 8));
+    const float drift = std::sin(b.wobble_phase) * 9.0f + floor_current_ * 8.0f;
+    b.x = clampFloat(b.x + drift * dt, 8.0f, static_cast<float>(config::TANK_WIDTH - 8));
     b.y += b.vy * dt;
     if (b.y <= static_cast<float>(config::WATER_SURFACE_Y + 2)) {
+      // Larger bubbles create a delicate micro surface-pop ring when breaking the crest.
+      if (b.radius >= 3 && rng_.nextUnit() < 0.35f) {
+        spawnRipple(b.x, static_cast<float>(config::WATER_SURFACE_Y + 2), 11.0f, 0.42f, false);
+      }
       b.active = false;
     }
   }
@@ -1314,11 +1467,17 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
   }
 
   if (include_kelp) {
+    const float current_lean = std::fabs(floor_current_) * 14.0f;
     for (const auto& sw : seaweeds_) {
-      const int16_t half_w = static_cast<int16_t>(sw.sway_amp + 10.0f);
+      const int16_t half_w = static_cast<int16_t>(sw.sway_amp + current_lean + 10.0f);
       const int16_t bx = static_cast<int16_t>(sw.base_x);
       const int16_t top = static_cast<int16_t>(config::SUBSTRATE_TOP_Y - sw.height - 8);
       markTileRect(out_rows, bx - half_w, top, bx + half_w, config::SUBSTRATE_TOP_Y + 6);
+    }
+    for (const auto& m : motes_) {
+      const int16_t mx = static_cast<int16_t>(m.x);
+      const int16_t my = static_cast<int16_t>(m.y);
+      markTileRect(out_rows, mx - 2, my - 2, mx + 2, my + 2);
     }
   }
 
@@ -1326,7 +1485,7 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
     if (!s.active) {
       continue;
     }
-    if (include_kelp || std::fabs(s.vx) > 0.25f || s.life < 0.99f) {
+    if (include_kelp || std::fabs(s.vx) > 0.15f || s.life < 0.99f) {
       const int16_t sx = static_cast<int16_t>(s.x);
       const int16_t sy = static_cast<int16_t>(s.y);
       markTileRect(out_rows, sx - 15, sy - 12, sx + 15, sy + 12);

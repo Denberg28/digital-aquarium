@@ -25,6 +25,7 @@ class AquariumSim {
   bool triggerVisitor(int8_t forced_kind = -1);
   bool triggerCrawler(int8_t forced_kind = -1);
   bool triggerBaby();
+  bool triggerSurfaceKiss(int8_t fish_idx = -1);
   void triggerFloorCurrent(float strength = 0.85f);
 
   // Local inventory / future Wi-Fi marketplace hooks
@@ -61,6 +62,7 @@ class AquariumSim {
   const BabyFish& baby() const { return baby_; }
   const Shell* shells() const { return shells_; }
   uint8_t activeShellCount() const;
+  const Mote* motes() const { return motes_; }
 
   // Lifetime counters
   uint32_t totalFeeds() const { return total_feeds_; }
@@ -70,6 +72,7 @@ class AquariumSim {
  private:
   void initSeaweed();
   void initShells();
+  void initMotes();
   void spawnShell(bool from_edge);
   void spawnFishAtSlot(uint8_t slot, SpeciesId species);
   void pickCruiseTarget(uint8_t idx);
@@ -79,6 +82,7 @@ class AquariumSim {
   void updateFish(uint8_t idx, float dt);
   void updateBaby(float dt);
   void updateShells(float dt);
+  void updateMotes(float dt);
   void updateSocialInteractions(float dt);
   void updateVisitors(float dt);
   void updateCrawler(float dt);
@@ -94,6 +98,8 @@ class AquariumSim {
   Rng rng_;
   float elapsed_sec_ = 0.0f;
   float next_ambient_bubble_sec_ = 1.2f;
+  float next_vent_stream_sec_ = 14.0f;
+  float next_surface_kiss_sec_ = 18.0f;
   float next_visitor_sec_ = 22.0f;
   float next_crawler_sec_ = 30.0f;
   float next_social_sec_ = 5.0f;
@@ -120,6 +126,7 @@ class AquariumSim {
   Crawler crawler_{};
   BabyFish baby_{};
   Shell shells_[config::MAX_SHELLS]{};
+  Mote motes_[config::MAX_MOTES]{};
 };
 
 }  // namespace aquarium

@@ -49,7 +49,8 @@ void SerialCli::printHelp() {
   Serial.println(F("  visit [0-2]       - summon passing visitor (0=minnows, 1=jelly, 2=manta)"));
   Serial.println(F("  crawl [0-1]       - summon bottom crawler (0=crab, 1=shrimp)"));
   Serial.println(F("  baby              - hatch a distinct-color child fish between the couple"));
-  Serial.println(F("  current [-1..1]   - trigger bottom floor current surge to drift seashells"));
+  Serial.println(F("  surface           - send a couple fish up to kiss the water surface & bubble"));
+  Serial.println(F("  current [-1..1]   - trigger gradual bottom tide surge to drift seashells"));
   Serial.println(F("  reset_save        - clear NVS tank state and restore starter defaults"));
 }
 
@@ -107,13 +108,21 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
     }
     return;
   }
+  if (std::strcmp(line, "surface") == 0) {
+    if (sim.triggerSurfaceKiss(-1)) {
+      Serial.println(F("[cli] fish rising to kiss water surface"));
+    } else {
+      Serial.println(F("[cli] no fish available for surface kiss"));
+    }
+    return;
+  }
   if (std::strncmp(line, "current", 7) == 0) {
     float strength = 0.85f;
     if (line[7] == ' ') {
       strength = static_cast<float>(std::atof(line + 8));
     }
     sim.triggerFloorCurrent(strength);
-    Serial.printf("[cli] floor current surge triggered (cur=%.2f)\n",
+    Serial.printf("[cli] gradual floor tide triggered (cur=%.2f)\n",
                   static_cast<double>(sim.floorCurrent()));
     return;
   }

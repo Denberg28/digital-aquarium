@@ -14,7 +14,8 @@ enum class FishState : uint8_t {
   Pause = 1,        // Calm hover / gentle bobbing rest
   SeekFood = 2,     // Pursuing an active falling pellet
   Startled = 3,     // Brief gentle glide away from a close lower-tank tap
-  SocialFollow = 4  // Playful tandem swimming alongside companion fish
+  SocialFollow = 4, // Playful tandem swimming alongside companion fish
+  SurfaceKiss = 5   // Rising organically to kiss the water surface, create a ripple, and exhale bubbles
 };
 
 // Simulation — Natural swimming pace mood (slow dreamy glide, average cruise, brief playful fast dart)
@@ -44,6 +45,7 @@ struct Fish {
   float state_timer = 2.0f;    // Remaining time in current cruise/pause/startle/social phase (sec)
   float pace_timer = 4.0f;     // Remaining time in current Slow/Average/Fast swim pace (sec)
   float pace_mult = 1.0f;      // Smoothly eased speed multiplier (0.56..1.58)
+  float bubble_timer = 5.0f;   // Remaining time before next organic mouth bubble (sec)
   float glow_boost = 0.0f;     // Brief satisfaction/affection shimmer (0.0..1.0)
   float speed_factor = 1.0f;   // Per-fish personality speed variance (0.88..1.14)
   int8_t target_pellet = -1;   // Index into pellet pool, or -1 if none
@@ -74,8 +76,8 @@ struct BabyFish {
   int8_t facing = 1;
   int8_t depart_dir = 1;       // Edge side (+1 right, -1 left) chosen for farewell swim
   float pitch = 0.0f;
-  float age_sec = 0.0f;        // Drives continuous growth from scale 0.30 -> 0.78
-  float scale = 0.32f;         // Visual scale relative to 68 px hero Option D fish
+  float age_sec = 0.0f;        // Drives continuous growth from scale 0.36 -> 0.78
+  float scale = 0.36f;         // Visual scale relative to 58 px hero Bold Kinetic-Bone fish
   float swim_phase = 0.0f;
   float pace_timer = 3.0f;
   float pace_mult = 1.0f;
@@ -180,6 +182,15 @@ struct Seaweed {
   float sway_speed = 1.1f;
   float sway_amp = 7.0f;
   uint8_t segments = 6;
+};
+
+// Environment — Crisp 1 px floating plankton/water motes drifting organically with tank current
+struct Mote {
+  float x = 100.0f;
+  float y = 120.0f;
+  float speed = 5.0f;
+  float phase = 0.0f;
+  uint8_t bright = 1;          // 0 = dim deep mote, 1 = crisp mid-water glint
 };
 
 // Storage — Versioned local save record (CRC32 validated)

@@ -3,6 +3,16 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.7] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Added & Refined (Living Aquarium Environment & Gradual Tide Seashells)
+- **Fish reaching the water surface (`FishState::SurfaceKiss`)**: The couple naturally rises up to kiss the water crest (`FISH_SURFACE_Y = 27 px`, every `16–34 s`), triggering an expanding surface ripple ring and exhaling 3 rising air bubbles before gracefully pitching back down into mid-water (often with their partner gliding along nearby). Added Serial CLI `surface` trigger.
+- **Couple natural mouth bubbles & surface-pop micro ripples**: Resident fish organically exhale crisp tiny bubbles from their mouths every `4–10.5 s` while swimming; rising bubbles drift gently with the underwater tide and occasionally pop into delicate micro surface-rings when breaking the crest, joined by occasional floor pebble air-stone bubble wisps.
+- **Living water ecosystem**: Added 10 crisp 1 px floating water/plankton motes (`Mote`) drifting organically with the live tide, subtle overhead light glints riding the surface wave peaks, and neon emerald kelp fronds that visibly lean and breathe with `floorCurrent()`.
+- **Fixed gradual bottom seashell tide physics**: Added weighty sand static friction (`abs(floor_current_) > 0.52` threshold), slow tide ramp (`dt * 0.18`), gradual sand-creep velocity (`~2–4.5 px/sec` at peak tide instead of skating quickly), gentler floor-tap shifts, and longer `85–150 s` lifespans with smooth `6–8 s` sand-burial fades.
+
+---
+
 ## [0.1.0-rc.6] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Changed (Crisp Zero-Fog Graphics, Performance & Standardized Bold-Bone Design)

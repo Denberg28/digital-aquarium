@@ -270,7 +270,7 @@ void test_endurance_and_large_dt_clamping() {
     TEST_ASSERT_TRUE(f.pitch >= -0.46f && f.pitch <= 0.46f);
     TEST_ASSERT_TRUE(f.x >= config::FISH_MARGIN_X - 0.1f);
     TEST_ASSERT_TRUE(f.x <= config::TANK_WIDTH - config::FISH_MARGIN_X + 0.1f);
-    TEST_ASSERT_TRUE(f.y >= config::FISH_MIN_Y - 0.1f);
+    TEST_ASSERT_TRUE(f.y >= config::FISH_SURFACE_Y - 0.1f);
     TEST_ASSERT_TRUE(f.y <= config::FISH_MAX_Y + 0.1f);
   }
 
@@ -428,6 +428,68 @@ void test_affectionate_couple_baby_lifecycle_shells_and_swim_paces() {
   TEST_ASSERT_TRUE(affectionate_frames > 1800u);
 }
 
+// Behavior — Couple fish naturally reach water surface to kiss & ripple, produce mouth bubbles,
+// seashells creep only gradually under strong tides, and plankton motes drift cleanly in bounds
+void test_surface_kiss_mouth_bubbles_and_living_motes() {
+  AquariumSim sim;
+  sim.init(77889u, 195);
+
+  // Trigger fish 0 to rise gracefully to the water surface.
+  TEST_ASSERT_TRUE(sim.triggerSurfaceKiss(0));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(FishState::SurfaceKiss),
+                          static_cast<uint8_t>(sim.fishes()[0].state));
+
+  bool reached_surface = false;
+  bool surface_ripple_seen = false;
+  bool returned_to_cruise = false;
+  float max_shell_speed = 0.0f;
+
+  // Simulate 10 seconds (300 frames @ 33 ms).
+  for (int f = 0; f < 300; ++f) {
+    sim.step(33);
+    if (sim.fishes()[0].y <= config::FISH_SURFACE_Y + 6.0f) {
+      reached_surface = true;
+    }
+    if (reached_surface && sim.fishes()[0].state == FishState::Cruise) {
+      returned_to_cruise = true;
+    }
+    for (uint8_t r = 0; r < config::MAX_RIPPLES; ++r) {
+      if (sim.ripples()[r].active && sim.ripples()[r].y <= config::WATER_SURFACE_Y + 6.0f) {
+        surface_ripple_seen = true;
+      }
+    }
+  }
+
+  TEST_ASSERT_TRUE(reached_surface);
+  TEST_ASSERT_TRUE(surface_ripple_seen);
+  TEST_ASSERT_TRUE(returned_to_cruise);
+  TEST_ASSERT_TRUE(sim.activeBubbleCount() > 0u);
+
+  // Trigger a strong rising tide and confirm seashells creep gradually (never darting fast).
+  sim.triggerFloorCurrent(0.95f);
+  const float mote0_start_x = sim.motes()[0].x;
+  for (int f = 0; f < 300; ++f) {
+    sim.step(33);
+    for (uint8_t i = 0; i < config::MAX_SHELLS; ++i) {
+      if (sim.shells()[i].active) {
+        max_shell_speed = std::max(max_shell_speed, std::fabs(sim.shells()[i].vx));
+      }
+    }
+  }
+
+  // Peak shell creep speed must stay genuinely gradual (<= 6.5 px/sec).
+  TEST_ASSERT_TRUE(max_shell_speed > 0.3f);
+  TEST_ASSERT_TRUE(max_shell_speed <= 6.5f);
+
+  // Floating water motes must drift and stay strictly within tank bounds.
+  TEST_ASSERT_TRUE(std::fabs(sim.motes()[0].x - mote0_start_x) > 1.0f);
+  for (uint8_t i = 0; i < config::MAX_MOTES; ++i) {
+    TEST_ASSERT_TRUE(sim.motes()[i].x >= 0.0f && sim.motes()[i].x <= config::TANK_WIDTH);
+    TEST_ASSERT_TRUE(sim.motes()[i].y >= config::WATER_SURFACE_Y &&
+                     sim.motes()[i].y <= config::SUBSTRATE_TOP_Y);
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_initializes_starter_fauna);
@@ -439,6 +501,7 @@ int main() {
   RUN_TEST(test_feed_alignment_and_dirty_tile_grid);
   RUN_TEST(test_passing_visitors_and_crawlers_lifecycle_and_rarity);
   RUN_TEST(test_affectionate_couple_baby_lifecycle_shells_and_swim_paces);
+  RUN_TEST(test_surface_kiss_mouth_bubbles_and_living_motes);
   RUN_TEST(test_endurance_and_large_dt_clamping);
   return UNITY_END();
 }

@@ -41,6 +41,7 @@ constexpr uint32_t COLOR_VISITOR_JELLY = 0xD28EFF;   // Vivid lavender passing m
 constexpr uint32_t COLOR_VISITOR_MANTA = 0x38D6FF;   // Crisp electric-aqua passing manta ray
 constexpr uint32_t COLOR_CRAWLER_CRAB = 0xFF6E7E;    // Vivid coral-pink floor crab
 constexpr uint32_t COLOR_CRAWLER_SHRIMP = 0xFFD466;  // Crisp golden glass shrimp
+constexpr uint32_t COLOR_MOTE = 0x286E8C;            // Subtle crisp floating water dust motes
 
 // UI — Standardized 3-tier vector stroke weights (radius in px; single-pass crisp lines, zero fog)
 constexpr float STROKE_HERO_PX = 1.65f;            // Hero adult bold kinetic-bone fish (~3.3 px)
@@ -62,16 +63,21 @@ constexpr uint32_t MAX_FRAME_DT_MS = 100;         // Clamp dt after pauses to pr
 constexpr uint8_t MAX_FISH = 8;                   // Room for future Wi-Fi marketplace additions
 constexpr uint8_t STARTER_FISH_COUNT = 2;         // Minimal calming starter fauna
 constexpr uint8_t MAX_PELLETS = 24;
-constexpr uint8_t MAX_BUBBLES = 24;
+constexpr uint8_t MAX_BUBBLES = 28;
 constexpr uint8_t MAX_RIPPLES = 8;
 constexpr uint8_t MAX_SEAWEED = 5;
 constexpr uint8_t MAX_VISITORS = 3;               // Up to 3 minnows in a tiny school, or 1 jelly/manta
 constexpr uint8_t MAX_SHELLS = 5;                 // Subtle neon seashells along tank floor
+constexpr uint8_t MAX_MOTES = 10;                 // Crisp floating plankton motes drifting with current
 
 // Simulation — Affectionate couple cadence, single growing child, and natural swim paces
 // Couple stays close & affectionate most of the time; up to 1 child grows up and departs smoothly.
 constexpr float SOCIAL_COOLDOWN_MIN_SEC = 3.5f;   // Frequent warm paired swimming (sec)
 constexpr float SOCIAL_COOLDOWN_MAX_SEC = 8.5f;
+constexpr float SURFACE_KISS_MIN_SEC = 16.0f;     // Natural rise to water surface for air gulp & ripple
+constexpr float SURFACE_KISS_MAX_SEC = 34.0f;
+constexpr float FISH_BUBBLE_MIN_SEC = 4.0f;       // Organic couple mouth bubble interval (sec)
+constexpr float FISH_BUBBLE_MAX_SEC = 10.5f;
 constexpr float BABY_COOLDOWN_MIN_SEC = 48.0f;    // Quiet couple gap before next child hatches (sec)
 constexpr float BABY_COOLDOWN_MAX_SEC = 96.0f;
 constexpr float BABY_HATCHLING_END_SEC = 24.0f;   // Stays close to parents while tiny (sec)
@@ -83,10 +89,10 @@ constexpr float PACE_FAST_FACTOR = 1.58f;         // Brief lively dart/play burs
 
 // Simulation — Rare passing visitors, bottom crawlers, and shifting floor current
 // Long cooldown intervals keep the tank peaceful with only the couple fish ~75% of the time.
-constexpr float VISITOR_COOLDOWN_MIN_SEC = 55.0f; // Min quiet gap between passing visitors (sec)
-constexpr float VISITOR_COOLDOWN_MAX_SEC = 115.0f;// Max quiet gap between passing visitors (sec)
-constexpr float CRAWLER_COOLDOWN_MIN_SEC = 65.0f; // Min quiet gap between floor crawlers (sec)
-constexpr float CRAWLER_COOLDOWN_MAX_SEC = 135.0f;// Max quiet gap between floor crawlers (sec)
+constexpr float VISITOR_COOLDOWN_MIN_SEC = 65.0f; // Min quiet gap between passing visitors (sec)
+constexpr float VISITOR_COOLDOWN_MAX_SEC = 125.0f;// Max quiet gap between passing visitors (sec)
+constexpr float CRAWLER_COOLDOWN_MIN_SEC = 75.0f; // Min quiet gap between floor crawlers (sec)
+constexpr float CRAWLER_COOLDOWN_MAX_SEC = 145.0f;// Max quiet gap between floor crawlers (sec)
 constexpr float CRAWLER_EAT_RADIUS = 18.0f;       // Distance at which floor crawler snips a pellet (px)
 constexpr float CURRENT_CHANGE_MIN_SEC = 14.0f;   // Floor current gentle shift interval (sec)
 constexpr float CURRENT_CHANGE_MAX_SEC = 30.0f;
@@ -106,7 +112,8 @@ constexpr float PELLET_FLOOR_TTL_SEC = 5.5f;      // Uneaten pellets dissolve cl
 // Simulation — Fish movement, steering, and hunger cadence
 // Lower speeds and softer acceleration keep the tank tranquil; feeding triggers lively pursuit.
 constexpr float FISH_MARGIN_X = 56.0f;            // Horizontal turn-around margin from glass (px)
-constexpr float FISH_MIN_Y = 54.0f;               // Highest swim depth below surface (px)
+constexpr float FISH_SURFACE_Y = 27.0f;           // Surface-kiss nose crest right at water line (px)
+constexpr float FISH_MIN_Y = 54.0f;               // Normal relaxed upper cruise bound (px)
 constexpr float FISH_MAX_Y = 260.0f;              // Lowest swim depth above floor (px)
 constexpr float FISH_FEED_DETECT_RADIUS = 250.0f; // Distance at which fish notice falling food (px)
 constexpr float FISH_EAT_RADIUS = 18.0f;          // Mouth contact distance to consume pellet (px)

@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.1.0-rc.7` (2026-11-28)
+- **Changes**: Made the aquarium environment genuinely alive — couple fish naturally rise to kiss the water surface (`FishState::SurfaceKiss` at `FISH_SURFACE_Y = 27 px`), creating expanding surface ripples and exhaling 3 rising bubbles; resident fish produce organic mouth bubbles every `4–10.5 s`; rising bubbles drift with tide and pop into micro surface-rings; added 10 crisp 1 px floating water motes, overhead surface wave glints, floor pebble air-stone bubble wisps, and tide-bent emerald kelp; fixed bottom seashells to be heavy & gradual (sand static friction threshold `> 0.52`, slow tide ramp, gradual `~2–4.5 px/s` creep, `85–150 s` lifespans); added Serial `surface` trigger.
+- **Native test run (`pio test -e native`)**: **PASS** — 11/11 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `8.9%` = `29,060 B`, Flash `33.4%` = `437,841 B`).
+- **HIL Status (`v0.1.0-rc.7`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual check — Test Candidate / Prerelease).
+
 ### `v0.1.0-rc.6` (2026-11-28)
 - **Changes**: Eliminated TFT LCD "fog" / hazy glow by removing wide dark bloom halos across all entities and deepening water to pure ink-black (`0x000000`), rolled back & standardized all fish (couple parents, growing child, and passing minnows) to unified single-pass Bold Kinetic-Bone (`> o ((( >`) via `AquariumRenderer::drawStandardBoneFish()`, standardized 3-tier vector line weights (`1.65 / 1.30 / 0.95 px`), halved `drawWideLine` draw calls (~2× faster), and tightened dirty-tile envelopes.
 - **Native test run (`pio test -e native`)**: **PASS** — 10/10 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).

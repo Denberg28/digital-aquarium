@@ -154,6 +154,7 @@ void AquariumRenderer::render(hw::AquariumDisplay& display, const aquarium::Aqua
 void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                     int16_t width, const aquarium::AquariumSim& sim) {
   drawWaterBackdrop(dst, origin_x, origin_y, width, sim.elapsedSec());
+  drawMotes(dst, origin_x, origin_y, width, sim);
   drawShells(dst, origin_x, origin_y, width, sim);
   drawSeaweeds(dst, origin_x, origin_y, width, sim);
   drawVisitors(dst, origin_x, origin_y, width, sim);
@@ -165,7 +166,7 @@ void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   drawBabyFish(dst, origin_x, origin_y, width, sim);
 }
 
-// UI — Smoked-glass water backdrop, subtle animated surface line, and minimal floor
+// UI — Pure ink-black water backdrop, crisp shimmering surface wave, and minimal floor
 void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                          int16_t width, float elapsed_sec) {
   for (int16_t row = 0; row < config::TILE_HEIGHT; ++row) {
@@ -173,11 +174,12 @@ void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int
     dst.drawFastHLine(0, row, width, bg_row_colors_[world_y]);
   }
 
-  // Subtle luminous surface wave near top of tank.
+  // Crisp luminous surface wave with subtle traveling overhead light glints.
   if (origin_y <= config::WATER_SURFACE_Y + 4 &&
       origin_y + config::TILE_HEIGHT >= config::WATER_SURFACE_Y - 4) {
     const uint16_t line_col = rgb888To565(config::COLOR_SURFACE_LINE);
     const uint16_t glow_col = rgb888To565(config::COLOR_SURFACE_GLOW);
+    const uint16_t glint_col = rgb888To565(0x9EEBFFu);
     const int16_t x_start = std::max<int16_t>(0, (origin_x / 16) * 16);
     const int16_t x_end = std::min<int16_t>(config::TANK_WIDTH, origin_x + width + 16);
     int16_t prev_x = x_start;
@@ -187,10 +189,13 @@ void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int
                      origin_y;
 
     for (int16_t wx = x_start + 16; wx <= x_end; wx += 16) {
-      const float wave = fastSin(static_cast<float>(wx) * 0.025f + elapsed_sec * 1.4f) * 1.5f;
-      const int16_t sy = static_cast<int16_t>(config::WATER_SURFACE_Y + wave) - origin_y;
+      const float s = fastSin(static_cast<float>(wx) * 0.025f + elapsed_sec * 1.4f);
+      const int16_t sy = static_cast<int16_t>(config::WATER_SURFACE_Y + s * 1.5f) - origin_y;
       dst.drawLine(prev_x - origin_x, prev_y + 1, wx - origin_x, sy + 1, glow_col);
       dst.drawLine(prev_x - origin_x, prev_y, wx - origin_x, sy, line_col);
+      if (s > 0.78f && wx - 4 >= origin_x && wx + 4 <= origin_x + width) {
+        dst.drawFastHLine(wx - origin_x - 3, sy, 6, glint_col);
+      }
       prev_x = wx;
       prev_y = sy;
     }
@@ -210,6 +215,25 @@ void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int
         dst.drawEllipse(px - origin_x, config::SUBSTRATE_TOP_Y + 9 - origin_y, 13, 3, peb_col);
       }
     }
+  }
+}
+
+// UI — Crisp 1 px floating plankton motes drifting gently with the live underwater tide
+void AquariumRenderer::drawMotes(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                 int16_t width, const aquarium::AquariumSim& sim) {
+  const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
+  const int16_t region_right = origin_x + width;
+  const uint16_t bright_col = rgb888To565(config::COLOR_MOTE);
+  const uint16_t dim_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_MOTE, 0.55f);
+
+  for (uint8_t i = 0; i < config::MAX_MOTES; ++i) {
+    const aquarium::Mote& m = sim.motes()[i];
+    const int16_t mx = static_cast<int16_t>(m.x);
+    const int16_t my = static_cast<int16_t>(m.y);
+    if (my < origin_y || my >= region_bottom || mx < origin_x || mx >= region_right) {
+      continue;
+    }
+    dst.drawPixel(mx - origin_x, my - origin_y, (m.bright != 0u) ? bright_col : dim_col);
   }
 }
 
@@ -306,18 +330,19 @@ void AquariumRenderer::drawShells(LGFX_Sprite& dst, int16_t origin_x, int16_t or
   }
 }
 
-// UI — Crisp single-pass continuous neon emerald kelp fronds (zero murky halo, 2x faster)
+// UI — Crisp single-pass continuous neon emerald kelp fronds bending gently with live tide
 void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                     int16_t width, const aquarium::AquariumSim& sim) {
   const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
   const int16_t region_right = origin_x + width;
   const uint16_t core_col = rgb888To565(config::COLOR_SEAWEED_CORE);
   const float t = sim.elapsedSec();
+  const float tide_lean = sim.floorCurrent() * 12.0f;
 
   for (uint8_t i = 0; i < config::MAX_SEAWEED; ++i) {
     const aquarium::Seaweed& sw = sim.seaweeds()[i];
     const int16_t top_y = static_cast<int16_t>(config::SUBSTRATE_TOP_Y - sw.height) - 6;
-    const int16_t half_w = static_cast<int16_t>(sw.sway_amp + 10.0f);
+    const int16_t half_w = static_cast<int16_t>(sw.sway_amp + std::fabs(tide_lean) + 10.0f);
     if (region_bottom < top_y || sw.base_x + half_w < origin_x || sw.base_x - half_w > region_right) {
       continue;
     }
@@ -329,7 +354,8 @@ void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t 
     for (uint8_t s = 1; s <= segs; ++s) {
       const float frac = static_cast<float>(s) / static_cast<float>(segs);
       const float sway = fastSin(t * sw.sway_speed + sw.phase_offset + frac * 2.4f) *
-                         sw.sway_amp * frac;
+                             sw.sway_amp * frac +
+                         tide_lean * frac * frac;
       const int32_t nx = static_cast<int32_t>(sw.base_x + sway) - origin_x;
       const int32_t ny = static_cast<int32_t>(config::SUBSTRATE_TOP_Y + 2 - sw.height * frac) - origin_y;
       dst.drawWideLine(prev_x, prev_y, nx, ny, config::STROKE_MEDIUM_PX, core_col);
