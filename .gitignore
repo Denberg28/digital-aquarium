@@ -24,3 +24,7 @@ android/local.properties
 Thumbs.db
 *~
 *.swp
+
+# Python bytecode caches
+__pycache__/
+*.pyc
