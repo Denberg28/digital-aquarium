@@ -47,8 +47,11 @@ class AquariumRenderer {
                   const aquarium::AquariumSim& sim);
   void drawBabyFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                     const aquarium::AquariumSim& sim);
-  void drawBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
-                    const aquarium::Fish& fish, float elapsed_sec);
+  void drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                            float world_x, float world_y, int8_t facing, float pitch,
+                            float swim_phase, float body_length_px, float body_height_px,
+                            uint8_t rib_count, float stroke_r, uint32_t core_rgb,
+                            uint32_t accent_rgb, float glow_boost);
 
   float fastSin(float rad) const;
   static uint16_t rgb888To565(uint32_t rgb);

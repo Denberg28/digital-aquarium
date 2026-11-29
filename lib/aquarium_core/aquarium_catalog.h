@@ -42,13 +42,13 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         "neon_drift",
         "Neon Drift",
         true,
-        0x3CF6FF,  // Electric cyan core
-        0x0A4B66,  // Soft aqua bloom
-        0xD8FEFF,  // Crisp bright eye ring
-        68.0f,
-        24.0f,
+        0x00F6FF,  // Vivid electric cyan core
+        0x074159,  // Clean deep aqua accent
+        0xE8FFFF,  // Crisp bright eye ring
+        58.0f,
+        22.0f,
         3,
-        1.45f,
+        1.65f,
         30.0f,
         82.0f,
         78.0f,
@@ -59,13 +59,13 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         "ember_tetra",
         "Ember Tetra",
         true,
-        0xFF9342,  // Warm coral-amber core
-        0x66270B,  // Soft ember bloom
-        0xFFE8A8,  // Golden eye ring
-        46.0f,
-        16.0f,
+        0xFF822E,  // Vivid warm coral-orange core
+        0x5E2408,  // Clean ember accent
+        0xFFF0C2,  // Crisp golden eye ring
+        44.0f,
+        17.0f,
         3,
-        1.15f,
+        1.35f,
         36.0f,
         90.0f,
         112.0f,
@@ -76,13 +76,13 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         "moon_jelly",
         "Moon Jelly",
         false,
-        0xC882FF,  // Soft violet core
-        0x421C6E,  // Twilight bloom
-        0xF3E0FF,  // Translucent bell rim
-        34.0f,
-        26.0f,
+        0xD28EFF,  // Vivid violet core
+        0x421C6E,  // Twilight accent
+        0xF5E6FF,  // Translucent bell rim
+        32.0f,
+        24.0f,
         3,
-        1.35f,
+        1.30f,
         18.0f,
         46.0f,
         66.0f,
@@ -93,13 +93,13 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         "jade_loach",
         "Jade Loach",
         false,
-        0x48F5A8,  // Luminous mint-jade core
-        0x0D5436,  // Deep emerald bloom
-        0xD6FFEE,  // Bright eye ring
-        72.0f,
-        18.0f,
+        0x3BFF9E,  // Vivid mint-jade core
+        0x0B4D30,  // Emerald accent
+        0xDCFFEE,  // Bright eye ring
+        62.0f,
+        17.0f,
         4,
-        1.35f,
+        1.45f,
         34.0f,
         86.0f,
         185.0f,
@@ -128,7 +128,7 @@ inline bool isValidSpeciesId(uint8_t raw_id) {
   return raw_id < kSpeciesCount;
 }
 
-// Fauna — Distinct child fish neon palettes (intentionally different from cyan & coral parents)
+// Fauna — Distinct vivid child fish neon palettes (intentionally different from cyan & coral parents)
 struct BabyPalette {
   uint32_t core_color;
   uint32_t glow_color;
@@ -136,11 +136,11 @@ struct BabyPalette {
 };
 
 constexpr BabyPalette kBabyPalettes[] = {
-    {0x6EFFC8, 0x10573E, 0xE2FFF4},  // Pearl Mint
-    {0xD59BFF, 0x4A216E, 0xF5E6FF},  // Soft Lavender
-    {0xFF85C8, 0x661C47, 0xFFE3F3},  // Rose Blush
-    {0xFFE66D, 0x635412, 0xFFF9D6},  // Warm Lemon Gold
-    {0x8AB8FF, 0x1E3A6E, 0xE6F0FF},  // Periwinkle Sky
+    {0x5CFFC4, 0x0E4F38, 0xE6FFF6},  // Pearl Mint
+    {0xD694FF, 0x4A216E, 0xF7EBFF},  // Soft Lavender
+    {0xFF78C4, 0x611842, 0xFFE6F4},  // Rose Blush
+    {0xFFE85C, 0x5E4F0E, 0xFFFAD9},  // Warm Lemon Gold
+    {0x7EB4FF, 0x1A3666, 0xEBF3FF},  // Periwinkle Sky
 };
 
 constexpr size_t kBabyPaletteCount = sizeof(kBabyPalettes) / sizeof(kBabyPalettes[0]);
@@ -149,12 +149,12 @@ inline const BabyPalette& getBabyPalette(uint8_t idx) {
   return kBabyPalettes[idx % kBabyPaletteCount];
 }
 
-// Environment — Muted pearlescent bottom seashell hues (subtle contrast against obsidian floor)
+// Environment — Crisp pearlescent bottom seashell hues (clear, sharp line art against pure black)
 constexpr uint32_t kShellColors[] = {
-    0x5A96AD,  // Sea-glass teal
-    0x78A89D,  // Pale sage pearl
-    0x9886B0,  // Soft dusk violet
-    0xB09778,  // Warm sand shell
+    0x7EC8E3,  // Crisp sea-glass teal
+    0x8CE0C4,  // Clear mint pearl
+    0xC4A4F0,  // Crisp dusk lavender
+    0xE6C28B,  // Warm sand shell
 };
 
 constexpr size_t kShellColorCount = sizeof(kShellColors) / sizeof(kShellColors[0]);

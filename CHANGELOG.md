@@ -3,6 +3,16 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.6] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Changed (Crisp Zero-Fog Graphics, Performance & Standardized Bold-Bone Design)
+- **Eliminated TFT LCD "fog" / hazy glow**: Removed wide murky dark-colored glow halos (`glow_col` outer smudge) across fish, child fish, kelp, visitors, crawlers, pellets, and bubbles. Deepened water backdrop to pure ink-black (`0x000000` rising to `0x020812` at surface) with crisp line-art floor pebbles and vivid high-contrast neon colors so every line pops razor-sharp on the ST7796S panel.
+- **Rolled back & standardized Bold Kinetic-Bone fish (`> o ((( >`)**: Replaced Option D (floating dorsal fin + crescent tail) with one unified [`AquariumRenderer::drawStandardBoneFish()`](src/aquarium_renderer.cpp) helper shared across **couple parents** (`NeonDrift` 58×22 px, `EmberTetra` 44×17 px, 3 wide-spaced ribs so bones never fuse), the **growing distinct-color child fish**, and **passing minnows**.
+- **Standardized 3-tier vector line weights**: Added authoritative `STROKE_HERO_PX` (`1.65 px`), `STROKE_MEDIUM_PX` (`1.30 px`), and `STROKE_FINE_PX` (`0.95 px`) radii in `include/aquarium_config.h` applied consistently across all aquatic life, kelp, crawlers, and pearlescent bottom seashells.
+- **~2× faster rendering & lighter SPI DMA traffic**: Single-pass crisp strokes halve `drawWideLine` software CPU work per frame, while tighter dirty-tile envelopes reduce SPI bytes flushed per frame.
+
+---
+
 ## [0.1.0-rc.5] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Added

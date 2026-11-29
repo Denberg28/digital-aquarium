@@ -58,15 +58,15 @@ jobs:
       - name: Package candidate binaries and SHA-256 checksums
         run: |
           mkdir -p dist
-          cp .pio/build/esp32_e32r40t/bootloader.bin dist/digital-aquarium-v0.1.0-rc.5-e32r40t-bootloader.bin
-          cp .pio/build/esp32_e32r40t/partitions.bin dist/digital-aquarium-v0.1.0-rc.5-e32r40t-partitions.bin
-          cp .pio/build/esp32_e32r40t/firmware.bin dist/digital-aquarium-v0.1.0-rc.5-e32r40t-firmware.bin
+          cp .pio/build/esp32_e32r40t/bootloader.bin dist/digital-aquarium-v0.1.0-rc.6-e32r40t-bootloader.bin
+          cp .pio/build/esp32_e32r40t/partitions.bin dist/digital-aquarium-v0.1.0-rc.6-e32r40t-partitions.bin
+          cp .pio/build/esp32_e32r40t/firmware.bin dist/digital-aquarium-v0.1.0-rc.6-e32r40t-firmware.bin
           python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin \
-            -o dist/digital-aquarium-v0.1.0-rc.5-e32r40t-merged.bin \
+            -o dist/digital-aquarium-v0.1.0-rc.6-e32r40t-merged.bin \
             --flash_mode dio --flash_freq 80m --flash_size 4MB \
-            0x1000 dist/digital-aquarium-v0.1.0-rc.5-e32r40t-bootloader.bin \
-            0x8000 dist/digital-aquarium-v0.1.0-rc.5-e32r40t-partitions.bin \
-            0x10000 dist/digital-aquarium-v0.1.0-rc.5-e32r40t-firmware.bin
+            0x1000 dist/digital-aquarium-v0.1.0-rc.6-e32r40t-bootloader.bin \
+            0x8000 dist/digital-aquarium-v0.1.0-rc.6-e32r40t-partitions.bin \
+            0x10000 dist/digital-aquarium-v0.1.0-rc.6-e32r40t-firmware.bin
           (cd dist && sha256sum *.bin > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 

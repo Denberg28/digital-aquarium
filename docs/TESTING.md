@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.1.0-rc.6` (2026-11-28)
+- **Changes**: Eliminated TFT LCD "fog" / hazy glow by removing wide dark bloom halos across all entities and deepening water to pure ink-black (`0x000000`), rolled back & standardized all fish (couple parents, growing child, and passing minnows) to unified single-pass Bold Kinetic-Bone (`> o ((( >`) via `AquariumRenderer::drawStandardBoneFish()`, standardized 3-tier vector line weights (`1.65 / 1.30 / 0.95 px`), halved `drawWideLine` draw calls (~2× faster), and tightened dirty-tile envelopes.
+- **Native test run (`pio test -e native`)**: **PASS** — 10/10 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `8.8%` = `28,724 B`, Flash `33.2%` = `434,937 B` — 3.6 KB smaller than `rc.5`).
+- **HIL Status (`v0.1.0-rc.6`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual fog-free sharpness verification — Test Candidate / Prerelease).
+
 ### `v0.1.0-rc.5` (2026-11-28)
 - **Changes**: Added single growing & departing child fish (`BabyFish`, 1 at a time in 5 distinct palettes different from cyan/coral parents, hatches near couple, grows `Hatchling -> Juvenile -> Departing`, eats pellets, glides smoothly off-screen), more affectionate couple behavior (frequent tandem `SocialFollow`, warm partner-biased cruising, close-pass bubble pairs), subtle bottom seashells (`Scallop`/`Spiral`/`Clam`) tumbled and swept away by shifting floor currents, natural `Slow`/`Average`/`Fast` swim paces, and Serial CLI `baby`/`current` triggers.
 - **Native test run (`pio test -e native`)**: **PASS** — 10/10 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).

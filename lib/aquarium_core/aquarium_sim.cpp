@@ -406,7 +406,7 @@ bool AquariumSim::triggerBaby() {
   baby_.target_x = mid_x;
   baby_.target_y = mid_y;
   baby_.age_sec = 0.0f;
-  baby_.scale = 0.30f;
+  baby_.scale = 0.36f;
   baby_.swim_phase = rng_.rangeFloat(0.0f, kTwoPi);
   baby_.glow_boost = 0.90f;
   pickNextSwimPace(baby_.pace, baby_.pace_timer);
@@ -590,9 +590,9 @@ void AquariumSim::updateBaby(float dt) {
     baby_.glow_boost = std::max(0.0f, baby_.glow_boost - dt * 1.3f);
   }
 
-  // Smooth natural growth from tiny hatchling (0.30) to strong young swimmer (0.76).
+  // Smooth natural growth from crisp tiny hatchling (0.36) to strong young swimmer (0.78).
   const float growth_t = clampFloat(baby_.age_sec / config::BABY_DEPART_AGE_SEC, 0.0f, 1.0f);
-  baby_.scale = 0.30f + growth_t * 0.46f;
+  baby_.scale = 0.36f + growth_t * 0.42f;
 
   // Natural Slow / Average / Fast pace rhythm for the child as well.
   baby_.pace_timer -= dt;
@@ -1338,18 +1338,20 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
       continue;
     }
     const SpeciesDef& def = getSpeciesDef(fish.species);
-    // Generous envelope covering Option D open head, ribs, floating dorsal fin, crescent tail, and pitch tilt.
-    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.62f + 14.0f);
-    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.85f +
-                                               def.body_length_px * 0.36f + 12.0f);
+    // Tight accurate envelope for standardized Bold Kinetic-Bone fish (> o ((( >) with pitch & wave.
+    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.62f + 10.0f);
+    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.72f +
+                                               def.body_length_px * 0.28f + 10.0f);
     const int16_t fx = static_cast<int16_t>(fish.x);
     const int16_t fy = static_cast<int16_t>(fish.y);
     markTileRect(out_rows, fx - pad_x, fy - pad_y, fx + pad_x, fy + pad_y);
   }
 
   if (baby_.active) {
-    const int16_t pad_x = static_cast<int16_t>(68.0f * baby_.scale * 0.64f + 12.0f);
-    const int16_t pad_y = static_cast<int16_t>((24.0f * 0.85f + 68.0f * 0.36f) * baby_.scale + 12.0f);
+    const float body_len = 58.0f * baby_.scale;
+    const float body_h = 22.0f * baby_.scale;
+    const int16_t pad_x = static_cast<int16_t>(body_len * 0.62f + 10.0f);
+    const int16_t pad_y = static_cast<int16_t>(body_h * 0.72f + body_len * 0.28f + 10.0f);
     const int16_t bx = static_cast<int16_t>(baby_.x);
     const int16_t by = static_cast<int16_t>(baby_.y);
     markTileRect(out_rows, bx - pad_x, by - pad_y, bx + pad_x, by + pad_y);
@@ -1359,7 +1361,7 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
     if (!p.active) {
       continue;
     }
-    const int16_t pad = static_cast<int16_t>(p.radius + 7);
+    const int16_t pad = static_cast<int16_t>(p.radius + 4);
     const int16_t px = static_cast<int16_t>(p.x);
     const int16_t py = static_cast<int16_t>(p.y);
     markTileRect(out_rows, px - pad, py - pad, px + pad, py + pad);

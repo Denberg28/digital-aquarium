@@ -19,28 +19,33 @@ constexpr int16_t WATER_SURFACE_Y = 20;                   // Top luminous surfac
 constexpr int16_t SUBSTRATE_TOP_Y = 298;                  // Minimalist dark floor start (px)
 
 // UI — Theme colors (24-bit RGB888; converted cleanly to RGB565 in renderer)
-// Deep smoked-glass obsidian backdrop makes bold neon bone fish, amber pellets, and kelp pop.
-constexpr uint32_t COLOR_BG_TOP = 0x050C17;        // Deep midnight water near surface
-constexpr uint32_t COLOR_BG_BOTTOM = 0x02050A;     // Obsidian tank depth at floor
-constexpr uint32_t COLOR_SURFACE_LINE = 0x164E6B;  // Subtle surface shimmer line
-constexpr uint32_t COLOR_SURFACE_GLOW = 0x092438;  // Soft glow just beneath surface
-constexpr uint32_t COLOR_SUBSTRATE = 0x060E16;     // Subtle dark floor silhouette
-constexpr uint32_t COLOR_PEBBLE = 0x0D1D2C;        // Faint floor pebbles
+// Pure ink-black depth eliminates TFT LCD fog/haze so standardized bold neon strokes look razor-sharp.
+constexpr uint32_t COLOR_BG_TOP = 0x020812;        // Ultra-deep midnight near surface
+constexpr uint32_t COLOR_BG_BOTTOM = 0x000000;     // Pure ink-black depth (maximum TFT contrast)
+constexpr uint32_t COLOR_SURFACE_LINE = 0x26B8F0;  // Crisp luminous surface wave
+constexpr uint32_t COLOR_SURFACE_GLOW = 0x0B3852;  // Subtle tight underside surface line
+constexpr uint32_t COLOR_SUBSTRATE = 0x03070C;     // Clean minimal dark floor silhouette
+constexpr uint32_t COLOR_PEBBLE = 0x10283B;        // Crisp minimal floor line and pebbles
 
-constexpr uint32_t COLOR_PELLET_CORE = 0xFFBC38;   // Bold glowing amber-gold food ring/core
-constexpr uint32_t COLOR_PELLET_GLOW = 0x99420A;   // Warm orange outer halo
-constexpr uint32_t COLOR_BUBBLE_RIM = 0x42DCFF;    // Bold glowing cyan bubble ring
-constexpr uint32_t COLOR_BUBBLE_INNER = 0x0A2738;  // Deep hollow bubble center
-constexpr uint32_t COLOR_RIPPLE = 0x38C6F4;        // Water tap ripple
+constexpr uint32_t COLOR_PELLET_CORE = 0xFFC832;   // Crisp bright amber-gold food ring
+constexpr uint32_t COLOR_PELLET_GLOW = 0xD97B12;   // Clean warm accent (no muddy haze)
+constexpr uint32_t COLOR_BUBBLE_RIM = 0x4CE4FF;    // Razor-crisp hollow cyan bubble ring
+constexpr uint32_t COLOR_BUBBLE_INNER = 0x000000;  // Pure black hollow bubble center
+constexpr uint32_t COLOR_RIPPLE = 0x3AD2FF;        // Crisp water tap ripple
 
-constexpr uint32_t COLOR_SEAWEED_CORE = 0x2EF58A;  // Bold neon emerald frond core
-constexpr uint32_t COLOR_SEAWEED_GLOW = 0x0B5430;  // Soft outer kelp halo
+constexpr uint32_t COLOR_SEAWEED_CORE = 0x1BFF80;  // Vivid clean neon emerald frond
+constexpr uint32_t COLOR_SEAWEED_GLOW = 0x073D22;  // Deep emerald accent
 
-constexpr uint32_t COLOR_VISITOR_MINNOW = 0x7CF7D4;  // Soft seafoam-mint passing minnows
-constexpr uint32_t COLOR_VISITOR_JELLY = 0xC882FF;   // Bioluminescent lavender passing jelly
-constexpr uint32_t COLOR_VISITOR_MANTA = 0x30C8E8;   // Deep electric-aqua passing manta ray
-constexpr uint32_t COLOR_CRAWLER_CRAB = 0xFF6B7A;    // Warm neon coral-pink floor crab
-constexpr uint32_t COLOR_CRAWLER_SHRIMP = 0xFFD068;  // Luminous golden glass shrimp
+constexpr uint32_t COLOR_VISITOR_MINNOW = 0x6EFFD8;  // Crisp seafoam-mint passing minnows
+constexpr uint32_t COLOR_VISITOR_JELLY = 0xD28EFF;   // Vivid lavender passing moon jelly
+constexpr uint32_t COLOR_VISITOR_MANTA = 0x38D6FF;   // Crisp electric-aqua passing manta ray
+constexpr uint32_t COLOR_CRAWLER_CRAB = 0xFF6E7E;    // Vivid coral-pink floor crab
+constexpr uint32_t COLOR_CRAWLER_SHRIMP = 0xFFD466;  // Crisp golden glass shrimp
+
+// UI — Standardized 3-tier vector stroke weights (radius in px; single-pass crisp lines, zero fog)
+constexpr float STROKE_HERO_PX = 1.65f;            // Hero adult bold kinetic-bone fish (~3.3 px)
+constexpr float STROKE_MEDIUM_PX = 1.30f;          // Companion fish, kelp, jelly, manta, crawlers (~2.6 px)
+constexpr float STROKE_FINE_PX = 0.95f;            // Newborn baby fish, minnows, bottom seashells (~1.9 px)
 
 // Input — Touch feeding zone and debounce timing
 // Tapping anywhere from y=0 down to FEED_ZONE_MAX_Y drops food aligned under your finger.
