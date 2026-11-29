@@ -110,6 +110,58 @@ Dreamy, weightless midnight water atmosphere featuring glowing floating paper la
   > `#MagicalOcean #SeaTurtle #Fireflies #NostalgicMusic #DigitalAquarium #SleepVibes #GhibliVibes #OLEDWallpaper`
 - **Pinned Comment**: `Send this to someone whose mind deserves 20 seconds of peace tonight. 🐢✨`
 
+## Volume III — Heroism of the Deep (3-Act Micro-Cinema)
+
+Five complete 3-act visual stories of courage, quiet protection, and leading others into dawn — acted out live by Digital Aquarium's glowing kinetic-bone fish & ocean guardians with a custom cinematic **Heroic Rhodes + Warm Low Cello/Pad Swell + Stereo Deep Sea Tide** soundtrack.
+
+| # | Preview | File | Duration | Size | 3-Act Heroism Storyboard |
+|---|:---:|---|---:|---:|---|
+| 11 | <img src="previews/reel_11_koi_against_the_current.jpg" width="110" alt="Reel 11 preview"> | [`reel_11_koi_against_the_current.mp4`](reel_11_koi_against_the_current.mp4) | `22s` | `4.7 MB` | **Koi Against the Current** (Zen Koi Pond) — Fights fierce downward cascade -> breaks through golden shockwave ring into liquid gold |
+| 12 | <img src="previews/reel_12_lantern_in_the_abyss.jpg" width="110" alt="Reel 12 preview"> | [`reel_12_lantern_in_the_abyss.mp4`](reel_12_lantern_in_the_abyss.mp4) | `22s` | `3.3 MB` | **Lantern in the Abyss** (Abyssal Trench) — Lantern Angler illuminates a lost hatchling in the dark and guides it upward to starlight |
+| 13 | <img src="previews/reel_13_shield_of_the_reef.jpg" width="110" alt="Reel 13 preview"> | [`reel_13_shield_of_the_reef.mp4`](reel_13_shield_of_the_reef.mp4) | `22s` | `4.5 MB` | **Shield of the Reef** (Coral Reef Lagoon) — Guardian Sea Turtle shields two tiny reef fish beneath an emerald-gold dome during a storm surge |
+| 14 | <img src="previews/reel_14_bottle_of_the_unbroken.jpg" width="110" alt="Reel 14 preview"> | [`reel_14_bottle_of_the_unbroken.mp4`](reel_14_bottle_of_the_unbroken.mp4) | `22s` | `3.5 MB` | **Bottle of the Unbroken** (Iwagumi Nature) — Floating bottle unfolds an animated *Lighthouse & Compass* sketch for anyone fighting a silent battle |
+| 15 | <img src="previews/reel_15_wings_over_the_storm.jpg" width="110" alt="Reel 15 preview"> | [`reel_15_wings_over_the_storm.mp4`](reel_15_wings_over_the_storm.mp4) | `24s` | `4.5 MB` | **Wings Over the Storm** (Amazon Blackwater) — Majestic Manta Ray rallies 3 scattered minnows in its luminous wake from midnight rain into dawn |
+
+### 11. Koi Against the Current (`reel_11_koi_against_the_current.mp4`)
+- **YouTube Shorts Title**: `Everyone drifted back — one Koi swam upward anyway 🐟🔥 #shorts #courage`
+- **Facebook Reels Caption**:
+  > Everyone else drifted back with the current. Even when the water pushed twice as hard… one Koi swam upward anyway. 🌊✨
+  > Heroes aren't born without fear — they climb the waterfall anyway.
+  > `#Heroism #KoiLegend #NeverGiveUp #Courage #DigitalAquarium #Motivation #ShortStory #OLEDAesthetic`
+- **Pinned Comment**: `What "current" are you swimming upstream against right now? Keep going. 🔥🐟`
+
+### 12. Lantern in the Abyss (`reel_12_lantern_in_the_abyss.mp4`)
+- **YouTube Shorts Title**: `In the darkest trench, one quiet soul became the light 🏮🌊 #shorts #heroism`
+- **Facebook Reels Caption**:
+  > In the deepest trench, no sunlight ever reaches. So one quiet soul became the light instead. 🏮✨
+  > True heroism is lighting the dark for someone smaller than you.
+  > `#BeTheLight #QuietHero #KindnessMatters #DigitalAquarium #Abyssal #Inspiration #Storytelling`
+- **Pinned Comment**: `Tag or remember someone who was your lantern when things got dark. 🏮`
+
+### 13. Shield of the Reef (`reel_13_shield_of_the_reef.mp4`)
+- **YouTube Shorts Title**: `Real strength isn't loud — watch the Sea Turtle shield them 🐢🛡️ #shorts #protector`
+- **Facebook Reels Caption**:
+  > A storm surge rolled into the quiet reef. Without a sound, a guardian stepped between them and the storm. 🐢🛡️
+  > Real strength isn't loud. It protects what cannot protect itself.
+  > `#QuietStrength #Protector #SeaTurtle #Heroism #DigitalAquarium #StormAndCalm #CinematicShorts`
+- **Pinned Comment**: `Here's to the quiet guardians who never ask for applause. 🐢🛡️`
+
+### 14. Bottle of the Unbroken (`reel_14_bottle_of_the_unbroken.mp4`)
+- **YouTube Shorts Title**: `For anyone fighting a silent battle nobody sees 🗼✨ #shorts #strength`
+- **Facebook Reels Caption**:
+  > A letter washed ashore for anyone fighting a silent battle… 🌊🗼
+  > "The bravest battles leave no medals — only the quiet courage to wake up, hold your compass steady, and shine anyway."
+  > `#Unbroken #SilentBattles #Lighthouse #KeepGoing #DigitalAquarium #DoodleArt #Hope`
+- **Pinned Comment**: `If you're still standing today, you're braver than you realize. Drop a 🗼 below.`
+
+### 15. Wings Over the Storm (`reel_15_wings_over_the_storm.mp4`)
+- **YouTube Shorts Title**: `Rise anyway — someone behind you is following your wake 🌊✨ #shorts #leadership`
+- **Facebook Reels Caption**:
+  > When the night feels too dark to find your way home… rise anyway. Someone behind you is following your wake. 🌊✨
+  > Be the courage that guides others safely through the storm.
+  > `#Leadership #Courage #MantaRay #ThroughTheStorm #DigitalAquarium #Inspiration #HeroicMusic`
+- **Pinned Comment**: `Who are you staying strong for right now? 🌊✨`
+
 ## Regenerating or Customizing Reels
 
 Requirements: Python 3, `ffmpeg`, `pillow`, `numpy`, and `fonts-liberation`.
@@ -121,6 +173,9 @@ python3 reels/generate_reels.py reels
 # Regenerate Volume II — Nostalgic & Magical (Reels 06-10)
 python3 reels/generate_reels_vol2.py reels
 
-# Or regenerate specific reels only (e.g., 6 and 9)
-python3 reels/generate_reels_vol2.py reels 6 9
+# Regenerate Volume III — Heroism of the Deep (Reels 11-15)
+python3 reels/generate_reels_vol3_heroism.py reels
+
+# Or regenerate specific reels only (e.g., 12 only)
+python3 reels/generate_reels_vol3_heroism.py reels 12
 ```
