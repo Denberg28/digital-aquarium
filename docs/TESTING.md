@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.1.0-rc.8` (2026-11-28)
+- **Changes**: Upgraded couple behavior to authentic bonded-pair independence (~78% independent landmark & open-water exploration, `30 px` personal-space cushion, `18–36 s` social interval) punctuated by French-Angelfish-style **Reunion Carouseling** (`FishState::Carouseling`, `4.2–6.5 s` oval orbit before parting) and relaxed parallel glides; added Serial CLI `dance` trigger. Upgraded the tank into a zero-fog **Takashi Amano Iwagumi Nature Aquascape** (`floorSurfaceY()` sloped substrate contour, 3-stone Seiryu rock formation Oyaishi/Fukuishi/Soeishi, spider-driftwood branch, Vallisneria clustered behind stones with open central negative space, foreground Dwarf Hairgrass tufts, and a far-left glass CO₂ diffuser cup releasing micro-bubbles) at 0 bytes extra dynamic RAM.
+- **Native test run (`pio test -e native`)**: **PASS** — 11/11 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), verifying both healthy couple independence (`independent_frames > 1000`) and reunion carouseling (`triggerCarousel()` + `bond_frames > 150`).
+- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `8.9%` = `29,092 B`, Flash `33.8%` = `442,825 B`).
+- **HIL Status (`v0.1.0-rc.8`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual check — Test Candidate / Prerelease).
+
 ### `v0.1.0-rc.7` (2026-11-28)
 - **Changes**: Made the aquarium environment genuinely alive — couple fish naturally rise to kiss the water surface (`FishState::SurfaceKiss` at `FISH_SURFACE_Y = 27 px`), creating expanding surface ripples and exhaling 3 rising bubbles; resident fish produce organic mouth bubbles every `4–10.5 s`; rising bubbles drift with tide and pop into micro surface-rings; added 10 crisp 1 px floating water motes, overhead surface wave glints, floor pebble air-stone bubble wisps, and tide-bent emerald kelp; fixed bottom seashells to be heavy & gradual (sand static friction threshold `> 0.52`, slow tide ramp, gradual `~2–4.5 px/s` creep, `85–150 s` lifespans); added Serial `surface` trigger.
 - **Native test run (`pio test -e native`)**: **PASS** — 11/11 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).

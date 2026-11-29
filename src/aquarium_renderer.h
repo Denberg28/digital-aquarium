@@ -29,6 +29,7 @@ class AquariumRenderer {
                     const aquarium::AquariumSim& sim);
   void drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                          float elapsed_sec);
+  void drawAquascapeForeground(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width);
   void drawMotes(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                  const aquarium::AquariumSim& sim);
   void drawShells(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,

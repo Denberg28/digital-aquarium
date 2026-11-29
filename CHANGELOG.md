@@ -3,6 +3,18 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.8] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Added & Refined (Natural Couple Independence & Iwagumi Nature Aquascape)
+- **Authentic bonded-pair independence & Reunion Carouseling (`FishState::Carouseling`)**: Rebalanced couple behavior from forced inseparable following to genuine real-aquarium pair ethology — both fish explore independently ~78% of the time (inspecting stones, driftwood, fronds, and full-tank open water, with a `30 px` personal-space cushion so they never awkwardly stack), punctuated every `18–36 s` by either a graceful French-Angelfish-style **Reunion Carousel** (`4.2–6.5 s` opposite-side oval orbit before parting into opposite halves of the tank) or a relaxed parallel glide (`42 px` comfortable spacing). Added Serial CLI `dance` trigger.
+- **Takashi Amano Iwagumi Nature Aquascape (0 bytes extra RAM, zero fog)**:
+  - **Sloped Iwagumi substrate contour (`config::floorSurfaceY(x)`)**: Gentle dark mounds beneath the left and right stone formations dipping into an open central sandy valley; shells, crawlers, kelp, and sinking pellets rest naturally along the live slope.
+  - **3-Stone Seiryu rock formation (`Oyaishi`, `Fukuishi`, `Soeishi`)**: Deep obsidian fill (`0x050E16`) with crisp angular silhouettes (`0x1B465E`) and subtle Seiryu mineral facet ridges (`0x2E6E8E`), layered cleanly in front of the background plants and wood.
+  - **Minimalist Spider-Driftwood & grouped flora**: Arching spider-driftwood branch behind the left stones, emerald Vallisneria fronds clustered organically behind the left and right rocks (leaving calm Iwagumi negative space in the center), and low foreground Dwarf Hairgrass tufts (`0x14B864`) tucked around rock bases.
+  - **Subtle glass CO₂ diffuser corner**: Delicate glass J-stem and ceramic diffuser cup tucked at far-left (`x = 24`) releasing steady micro-bubbles (`r = 2`) every `2.0–4.4 s`.
+
+---
+
 ## [0.1.0-rc.7] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Added & Refined (Living Aquarium Environment & Gradual Tide Seashells)

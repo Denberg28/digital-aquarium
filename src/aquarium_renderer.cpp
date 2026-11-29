@@ -155,8 +155,9 @@ void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t 
                                     int16_t width, const aquarium::AquariumSim& sim) {
   drawWaterBackdrop(dst, origin_x, origin_y, width, sim.elapsedSec());
   drawMotes(dst, origin_x, origin_y, width, sim);
-  drawShells(dst, origin_x, origin_y, width, sim);
   drawSeaweeds(dst, origin_x, origin_y, width, sim);
+  drawAquascapeForeground(dst, origin_x, origin_y, width);
+  drawShells(dst, origin_x, origin_y, width, sim);
   drawVisitors(dst, origin_x, origin_y, width, sim);
   drawCrawler(dst, origin_x, origin_y, width, sim);
   drawRipples(dst, origin_x, origin_y, width, sim);
@@ -166,7 +167,7 @@ void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   drawBabyFish(dst, origin_x, origin_y, width, sim);
 }
 
-// UI — Pure ink-black water backdrop, crisp shimmering surface wave, and minimal floor
+// UI — Pure ink-black water backdrop, shimmering surface wave, spider driftwood, and sloped substrate
 void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                          int16_t width, float elapsed_sec) {
   for (int16_t row = 0; row < config::TILE_HEIGHT; ++row) {
@@ -201,20 +202,126 @@ void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int
     }
   }
 
-  // Crisp minimalist dark floor bed (clean line pebbles instead of murky filled blobs).
-  if (origin_y + config::TILE_HEIGHT > config::SUBSTRATE_TOP_Y) {
-    const int16_t start_row = std::max<int16_t>(0, config::SUBSTRATE_TOP_Y - origin_y);
+  // Minimalist spider-driftwood branch arching cleanly behind the left Iwagumi stone cluster.
+  if (origin_y + config::TILE_HEIGHT >= 198 && origin_x <= 152 && origin_x + width >= 44) {
+    const uint16_t wood_col = rgb888To565(config::COLOR_WOOD_CORE);
+    const uint16_t hi_col = rgb888To565(config::COLOR_WOOD_HIGHLIGHT);
+    const int32_t root_y = config::floorSurfaceY(52);
+    auto branch = [&](int32_t x0, int32_t y0, int32_t x1, int32_t y1, float r) {
+      dst.drawWideLine(x0 - origin_x, y0 - origin_y, x1 - origin_x, y1 - origin_y, r, wood_col);
+      dst.drawLine(x0 - origin_x, y0 - 1 - origin_y, x1 - origin_x, y1 - 1 - origin_y, hi_col);
+    };
+    branch(52, root_y, 74, 260, config::STROKE_MEDIUM_PX);
+    branch(74, 260, 98, 232, config::STROKE_MEDIUM_PX);
+    branch(98, 232, 134, 210, config::STROKE_FINE_PX);
+    branch(98, 232, 82, 204, config::STROKE_FINE_PX);
+    branch(84, 246, 118, 238, config::STROKE_FINE_PX);
+    branch(118, 238, 144, 228, config::STROKE_FINE_PX);
+  }
+
+  // Natural Iwagumi sloped substrate contour (gentle rock mounds + open sandy valley).
+  if (origin_y + config::TILE_HEIGHT >= 288) {
     const uint16_t sub_col = rgb888To565(config::COLOR_SUBSTRATE);
     const uint16_t peb_col = rgb888To565(config::COLOR_PEBBLE);
-    dst.fillRect(0, start_row, width, config::TILE_HEIGHT - start_row, sub_col);
-    dst.drawFastHLine(0, start_row, width, peb_col);
-
-    constexpr int16_t kPebbleX[] = {44, 152, 268, 318, 442};
-    for (int16_t px : kPebbleX) {
-      if (px + 16 >= origin_x && px - 16 <= origin_x + width) {
-        dst.drawEllipse(px - origin_x, config::SUBSTRATE_TOP_Y + 9 - origin_y, 13, 3, peb_col);
+    for (int16_t lx = 0; lx < width; ++lx) {
+      const int16_t fy = config::floorSurfaceY(origin_x + lx);
+      if (fy < origin_y + config::TILE_HEIGHT) {
+        const int16_t local_y = std::max<int16_t>(0, fy - origin_y);
+        dst.drawFastVLine(lx, local_y, config::TILE_HEIGHT - local_y, sub_col);
+        if (fy >= origin_y && fy < origin_y + config::TILE_HEIGHT) {
+          dst.drawPixel(lx, fy - origin_y, peb_col);
+        }
       }
     }
+
+    // Subtle open-valley sand pebbles along the central negative space.
+    constexpr int16_t kPebbleX[] = {224, 276, 326};
+    for (int16_t px : kPebbleX) {
+      if (px + 14 >= origin_x && px - 14 <= origin_x + width) {
+        const int16_t py = config::floorSurfaceY(px) + 8;
+        dst.drawEllipse(px - origin_x, py - origin_y, 11, 3, peb_col);
+      }
+    }
+  }
+}
+
+// UI — Iwagumi 3-stone Seiryu hardscape (Oyaishi, Fukuishi, Soeishi), Dwarf Hairgrass, & glass CO2 diffuser
+// Drawn directly over Vallisneria roots for authentic front-to-back depth at 0 bytes extra RAM.
+void AquariumRenderer::drawAquascapeForeground(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                               int16_t width) {
+  if (origin_y + config::TILE_HEIGHT < 240) {
+    return;
+  }
+
+  const int16_t region_right = origin_x + width;
+  const uint16_t fill_col = rgb888To565(config::COLOR_STONE_FILL);
+  const uint16_t edge_col = rgb888To565(config::COLOR_STONE_EDGE);
+  const uint16_t ridge_col = rgb888To565(config::COLOR_STONE_RIDGE);
+
+  auto drawStone5 = [&](int16_t x0, int16_t y0, int16_t x1, int16_t y1, int16_t x2, int16_t y2,
+                        int16_t x3, int16_t y3, int16_t x4, int16_t y4, int16_t rx0, int16_t ry0,
+                        int16_t rx1, int16_t ry1) {
+    const int16_t min_x = std::min(x0, x1);
+    const int16_t max_x = std::max(x3, x4);
+    if (max_x < origin_x || min_x > region_right) {
+      return;
+    }
+    const int32_t lx0 = x0 - origin_x, ly0 = y0 - origin_y;
+    const int32_t lx1 = x1 - origin_x, ly1 = y1 - origin_y;
+    const int32_t lx2 = x2 - origin_x, ly2 = y2 - origin_y;
+    const int32_t lx3 = x3 - origin_x, ly3 = y3 - origin_y;
+    const int32_t lx4 = x4 - origin_x, ly4 = y4 - origin_y;
+
+    dst.fillTriangle(lx0, ly0, lx1, ly1, lx2, ly2, fill_col);
+    dst.fillTriangle(lx0, ly0, lx2, ly2, lx4, ly4, fill_col);
+    dst.fillTriangle(lx2, ly2, lx3, ly3, lx4, ly4, fill_col);
+
+    // Crisp Seiryu stone facet lines and silhouette edges.
+    dst.drawLine(lx2, ly2, rx0 - origin_x, ry0 - origin_y, ridge_col);
+    dst.drawLine(rx0 - origin_x, ry0 - origin_y, rx1 - origin_x, ry1 - origin_y, ridge_col);
+    dst.drawLine(lx0, ly0, lx1, ly1, edge_col);
+    dst.drawLine(lx1, ly1, lx2, ly2, edge_col);
+    dst.drawLine(lx2, ly2, lx3, ly3, edge_col);
+    dst.drawLine(lx3, ly3, lx4, ly4, edge_col);
+  };
+
+  // 1) Fukuishi (Supporting secondary stone, left of Oyaishi)
+  drawStone5(78, 296, 88, 276, 110, 267, 122, 280, 126, 294, 102, 282, 98, 292);
+  // 2) Oyaishi (Hero focal Seiryu stone at golden-ratio left third, angled smoothly rightward)
+  drawStone5(116, 294, 128, 266, 164, 246, 178, 268, 186, 295, 148, 274, 140, 292);
+  // 3) Soeishi (Balancing accent stone on right third, leaning subtly toward open center valley)
+  drawStone5(346, 296, 356, 276, 372, 265, 394, 274, 406, 294, 375, 281, 378, 292);
+
+  // Low foreground Dwarf Hairgrass tufts nestled cleanly at the rock bases.
+  const uint16_t grass_col = rgb888To565(config::COLOR_GRASS);
+  constexpr int16_t kTuftX[] = {76, 122, 188, 344, 408};
+  for (int16_t tx : kTuftX) {
+    if (tx + 12 < origin_x || tx - 12 > region_right) {
+      continue;
+    }
+    const int32_t bx = tx - origin_x;
+    const int32_t by = config::floorSurfaceY(tx) + 1 - origin_y;
+    dst.drawLine(bx - 1, by, bx - 7, by - 11, grass_col);
+    dst.drawLine(bx, by, bx - 3, by - 15, grass_col);
+    dst.drawLine(bx, by, bx + 2, by - 14, grass_col);
+    dst.drawLine(bx + 1, by, bx + 7, by - 10, grass_col);
+  }
+
+  // Minimalist glass CO2 diffuser cup tucked discreetly at far-left corner (x=24).
+  if (origin_x <= 34 && region_right >= 12) {
+    const uint16_t glass_col = rgb888To565(0x2D7596u);
+    const uint16_t disc_col = rgb888To565(0x9EEBFFu);
+    const int32_t fy = config::floorSurfaceY(24) - origin_y;
+    const int32_t cx = 24 - origin_x;
+    // Delicate glass J-stem & cylindrical cup
+    dst.drawFastVLine(cx - 8, fy - 24, 21, glass_col);
+    dst.drawFastHLine(cx - 8, fy - 3, 9, glass_col);
+    dst.drawFastVLine(cx, fy - 8, 6, glass_col);
+    dst.drawFastVLine(cx - 5, fy - 14, 7, glass_col);
+    dst.drawFastVLine(cx + 5, fy - 14, 7, glass_col);
+    dst.drawFastHLine(cx - 5, fy - 8, 11, glass_col);
+    // Crisp glowing ceramic CO2 disc at top of cup
+    dst.drawFastHLine(cx - 4, fy - 12, 9, disc_col);
   }
 }
 
@@ -341,7 +448,8 @@ void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t 
 
   for (uint8_t i = 0; i < config::MAX_SEAWEED; ++i) {
     const aquarium::Seaweed& sw = sim.seaweeds()[i];
-    const int16_t top_y = static_cast<int16_t>(config::SUBSTRATE_TOP_Y - sw.height) - 6;
+    const int16_t base_y = config::floorSurfaceY(static_cast<int16_t>(sw.base_x)) + 2;
+    const int16_t top_y = static_cast<int16_t>(base_y - sw.height) - 6;
     const int16_t half_w = static_cast<int16_t>(sw.sway_amp + std::fabs(tide_lean) + 10.0f);
     if (region_bottom < top_y || sw.base_x + half_w < origin_x || sw.base_x - half_w > region_right) {
       continue;
@@ -349,7 +457,7 @@ void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t 
 
     const uint8_t segs = std::min<uint8_t>(sw.segments, 8);
     int32_t prev_x = static_cast<int32_t>(sw.base_x) - origin_x;
-    int32_t prev_y = static_cast<int32_t>(config::SUBSTRATE_TOP_Y + 2) - origin_y;
+    int32_t prev_y = static_cast<int32_t>(base_y) - origin_y;
 
     for (uint8_t s = 1; s <= segs; ++s) {
       const float frac = static_cast<float>(s) / static_cast<float>(segs);
@@ -357,7 +465,7 @@ void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t 
                              sw.sway_amp * frac +
                          tide_lean * frac * frac;
       const int32_t nx = static_cast<int32_t>(sw.base_x + sway) - origin_x;
-      const int32_t ny = static_cast<int32_t>(config::SUBSTRATE_TOP_Y + 2 - sw.height * frac) - origin_y;
+      const int32_t ny = static_cast<int32_t>(base_y - sw.height * frac) - origin_y;
       dst.drawWideLine(prev_x, prev_y, nx, ny, config::STROKE_MEDIUM_PX, core_col);
       prev_x = nx;
       prev_y = ny;

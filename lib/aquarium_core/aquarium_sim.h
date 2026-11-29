@@ -26,6 +26,7 @@ class AquariumSim {
   bool triggerCrawler(int8_t forced_kind = -1);
   bool triggerBaby();
   bool triggerSurfaceKiss(int8_t fish_idx = -1);
+  bool triggerCarousel();
   void triggerFloorCurrent(float strength = 0.85f);
 
   // Local inventory / future Wi-Fi marketplace hooks
@@ -99,6 +100,7 @@ class AquariumSim {
   float elapsed_sec_ = 0.0f;
   float next_ambient_bubble_sec_ = 1.2f;
   float next_vent_stream_sec_ = 14.0f;
+  float next_diffuser_bubble_sec_ = 2.5f;
   float next_surface_kiss_sec_ = 18.0f;
   float next_visitor_sec_ = 22.0f;
   float next_crawler_sec_ = 30.0f;

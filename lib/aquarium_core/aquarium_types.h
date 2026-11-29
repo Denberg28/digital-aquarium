@@ -10,12 +10,13 @@ namespace aquarium {
 
 // Simulation — Fish AI state
 enum class FishState : uint8_t {
-  Cruise = 0,       // Relaxed wandering across preferred depth band
-  Pause = 1,        // Calm hover / gentle bobbing rest
+  Cruise = 0,       // Relaxed independent wandering across tank & aquascape landmarks
+  Pause = 1,        // Calm hover / gentle bobbing rest beside stones, wood, or open water
   SeekFood = 2,     // Pursuing an active falling pellet
   Startled = 3,     // Brief gentle glide away from a close lower-tank tap
-  SocialFollow = 4, // Playful tandem swimming alongside companion fish
-  SurfaceKiss = 5   // Rising organically to kiss the water surface, create a ripple, and exhale bubbles
+  SocialFollow = 4, // Brief natural parallel glide beside companion fish
+  SurfaceKiss = 5,  // Rising organically to kiss the water surface, create a ripple, and exhale bubbles
+  Carouseling = 6   // Graceful French-Angelfish-style reunion circling before separating again
 };
 
 // Simulation — Natural swimming pace mood (slow dreamy glide, average cruise, brief playful fast dart)
@@ -42,14 +43,15 @@ struct Fish {
   float pitch = 0.0f;          // Smooth vertical swim tilt (radians, -0.45..+0.45)
   float hunger = 0.55f;        // 0.0 = full, 1.0 = very hungry
   float swim_phase = 0.0f;     // Tail/body oscillation phase (radians)
-  float state_timer = 2.0f;    // Remaining time in current cruise/pause/startle/social phase (sec)
+  float state_timer = 2.0f;    // Remaining time in current state phase (sec)
   float pace_timer = 4.0f;     // Remaining time in current Slow/Average/Fast swim pace (sec)
   float pace_mult = 1.0f;      // Smoothly eased speed multiplier (0.56..1.58)
   float bubble_timer = 5.0f;   // Remaining time before next organic mouth bubble (sec)
+  float carousel_angle = 0.0f; // Orbit phase during graceful reunion carouseling
   float glow_boost = 0.0f;     // Brief satisfaction/affection shimmer (0.0..1.0)
   float speed_factor = 1.0f;   // Per-fish personality speed variance (0.88..1.14)
   int8_t target_pellet = -1;   // Index into pellet pool, or -1 if none
-  int8_t companion_idx = -1;   // Index of companion fish during SocialFollow, or -1
+  int8_t companion_idx = -1;   // Index of companion fish during SocialFollow/Carouseling, or -1
 };
 
 // Simulation — Single child fish raised by the couple (different color, grows up, departs smoothly)

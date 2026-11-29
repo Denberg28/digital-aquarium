@@ -50,6 +50,7 @@ void SerialCli::printHelp() {
   Serial.println(F("  crawl [0-1]       - summon bottom crawler (0=crab, 1=shrimp)"));
   Serial.println(F("  baby              - hatch a distinct-color child fish between the couple"));
   Serial.println(F("  surface           - send a couple fish up to kiss the water surface & bubble"));
+  Serial.println(F("  dance             - trigger a graceful couple reunion carousel dance"));
   Serial.println(F("  current [-1..1]   - trigger gradual bottom tide surge to drift seashells"));
   Serial.println(F("  reset_save        - clear NVS tank state and restore starter defaults"));
 }
@@ -113,6 +114,14 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
       Serial.println(F("[cli] fish rising to kiss water surface"));
     } else {
       Serial.println(F("[cli] no fish available for surface kiss"));
+    }
+    return;
+  }
+  if (std::strcmp(line, "dance") == 0) {
+    if (sim.triggerCarousel()) {
+      Serial.println(F("[cli] couple started graceful reunion carousel"));
+    } else {
+      Serial.println(F("[cli] couple busy (feeding/surface/already dancing)"));
     }
     return;
   }

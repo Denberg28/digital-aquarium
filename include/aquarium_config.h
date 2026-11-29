@@ -26,6 +26,12 @@ constexpr uint32_t COLOR_SURFACE_LINE = 0x26B8F0;  // Crisp luminous surface wav
 constexpr uint32_t COLOR_SURFACE_GLOW = 0x0B3852;  // Subtle tight underside surface line
 constexpr uint32_t COLOR_SUBSTRATE = 0x03070C;     // Clean minimal dark floor silhouette
 constexpr uint32_t COLOR_PEBBLE = 0x10283B;        // Crisp minimal floor line and pebbles
+constexpr uint32_t COLOR_STONE_FILL = 0x050E16;    // Deep obsidian Seiryu stone body
+constexpr uint32_t COLOR_STONE_EDGE = 0x1B465E;    // Crisp Iwagumi stone silhouette line
+constexpr uint32_t COLOR_STONE_RIDGE = 0x2E6E8E;   // Subtle Seiryu mineral facet ridge
+constexpr uint32_t COLOR_WOOD_CORE = 0x4A3525;     // Minimalist spider-driftwood branch
+constexpr uint32_t COLOR_WOOD_HIGHLIGHT = 0x73543A;// Fine driftwood upper edge accent
+constexpr uint32_t COLOR_GRASS = 0x14B864;         // Foreground Dwarf Hairgrass tufts
 
 constexpr uint32_t COLOR_PELLET_CORE = 0xFFC832;   // Crisp bright amber-gold food ring
 constexpr uint32_t COLOR_PELLET_GLOW = 0xD97B12;   // Clean warm accent (no muddy haze)
@@ -33,7 +39,7 @@ constexpr uint32_t COLOR_BUBBLE_RIM = 0x4CE4FF;    // Razor-crisp hollow cyan bu
 constexpr uint32_t COLOR_BUBBLE_INNER = 0x000000;  // Pure black hollow bubble center
 constexpr uint32_t COLOR_RIPPLE = 0x3AD2FF;        // Crisp water tap ripple
 
-constexpr uint32_t COLOR_SEAWEED_CORE = 0x1BFF80;  // Vivid clean neon emerald frond
+constexpr uint32_t COLOR_SEAWEED_CORE = 0x1BFF80;  // Vivid clean neon emerald Vallisneria frond
 constexpr uint32_t COLOR_SEAWEED_GLOW = 0x073D22;  // Deep emerald accent
 
 constexpr uint32_t COLOR_VISITOR_MINNOW = 0x6EFFD8;  // Crisp seafoam-mint passing minnows
@@ -42,6 +48,20 @@ constexpr uint32_t COLOR_VISITOR_MANTA = 0x38D6FF;   // Crisp electric-aqua pass
 constexpr uint32_t COLOR_CRAWLER_CRAB = 0xFF6E7E;    // Vivid coral-pink floor crab
 constexpr uint32_t COLOR_CRAWLER_SHRIMP = 0xFFD466;  // Crisp golden glass shrimp
 constexpr uint32_t COLOR_MOTE = 0x286E8C;            // Subtle crisp floating water dust motes
+
+// UI — Natural Iwagumi sloped substrate contour (gentle mounds under stone clusters, open center valley)
+inline int16_t floorSurfaceY(int16_t x) {
+  // Higher gentle mounds near left stone cluster (~x=128) and right accent stone (~x=390),
+  // dipping softly into an open sandy valley around x=265.
+  if (x < 0) x = 0;
+  if (x >= TANK_WIDTH) x = TANK_WIDTH - 1;
+  const float fx = static_cast<float>(x);
+  const float d_left = (fx - 120.0f) * 0.0115f;
+  const float d_right = (fx - 395.0f) * 0.0125f;
+  const float left_mound = 8.0f / (1.0f + d_left * d_left);
+  const float right_mound = 6.0f / (1.0f + d_right * d_right);
+  return static_cast<int16_t>(SUBSTRATE_TOP_Y + 3.0f - left_mound - right_mound);
+}
 
 // UI — Standardized 3-tier vector stroke weights (radius in px; single-pass crisp lines, zero fog)
 constexpr float STROKE_HERO_PX = 1.65f;            // Hero adult bold kinetic-bone fish (~3.3 px)
@@ -70,10 +90,13 @@ constexpr uint8_t MAX_VISITORS = 3;               // Up to 3 minnows in a tiny s
 constexpr uint8_t MAX_SHELLS = 5;                 // Subtle neon seashells along tank floor
 constexpr uint8_t MAX_MOTES = 10;                 // Crisp floating plankton motes drifting with current
 
-// Simulation — Affectionate couple cadence, single growing child, and natural swim paces
-// Couple stays close & affectionate most of the time; up to 1 child grows up and departs smoothly.
-constexpr float SOCIAL_COOLDOWN_MIN_SEC = 3.5f;   // Frequent warm paired swimming (sec)
-constexpr float SOCIAL_COOLDOWN_MAX_SEC = 8.5f;
+// Simulation — Balanced couple independence, reunion carousels, growing child, and natural swim paces
+// Couple explores independently most of the time (~70%) and genuinely reconnects via carousels & parallel glides.
+constexpr float SOCIAL_COOLDOWN_MIN_SEC = 18.0f;  // Natural independent gap before reconnecting (sec)
+constexpr float SOCIAL_COOLDOWN_MAX_SEC = 36.0f;
+constexpr float CAROUSEL_DURATION_MIN_SEC = 4.2f; // Graceful French-Angelfish-style reunion circling (sec)
+constexpr float CAROUSEL_DURATION_MAX_SEC = 6.5f;
+constexpr float FISH_PERSONAL_SPACE_PX = 30.0f;   // Gentle cushion so fish never awkwardly overlap
 constexpr float SURFACE_KISS_MIN_SEC = 16.0f;     // Natural rise to water surface for air gulp & ripple
 constexpr float SURFACE_KISS_MAX_SEC = 34.0f;
 constexpr float FISH_BUBBLE_MIN_SEC = 4.0f;       // Organic couple mouth bubble interval (sec)
@@ -114,7 +137,7 @@ constexpr float PELLET_FLOOR_TTL_SEC = 5.5f;      // Uneaten pellets dissolve cl
 constexpr float FISH_MARGIN_X = 56.0f;            // Horizontal turn-around margin from glass (px)
 constexpr float FISH_SURFACE_Y = 27.0f;           // Surface-kiss nose crest right at water line (px)
 constexpr float FISH_MIN_Y = 54.0f;               // Normal relaxed upper cruise bound (px)
-constexpr float FISH_MAX_Y = 260.0f;              // Lowest swim depth above floor (px)
+constexpr float FISH_MAX_Y = 256.0f;              // Lowest swim depth above contoured aquascape bed (px)
 constexpr float FISH_FEED_DETECT_RADIUS = 250.0f; // Distance at which fish notice falling food (px)
 constexpr float FISH_EAT_RADIUS = 18.0f;          // Mouth contact distance to consume pellet (px)
 constexpr float FISH_HUNGER_GROW_PER_SEC = 0.008f;// Slow organic hunger rise (0.0 full -> 1.0 hungry)

@@ -324,7 +324,9 @@ void test_passing_visitors_and_crawlers_lifecycle_and_rarity() {
     if (has_c) ++crawler_frames;
     if (!has_v && !has_c) ++quiet_frames;
     if (sim.fishes()[0].state == FishState::SocialFollow ||
-        sim.fishes()[1].state == FishState::SocialFollow) {
+        sim.fishes()[1].state == FishState::SocialFollow ||
+        sim.fishes()[0].state == FishState::Carouseling ||
+        sim.fishes()[1].state == FishState::Carouseling) {
       ++social_frames;
     }
   }
@@ -336,8 +338,8 @@ void test_passing_visitors_and_crawlers_lifecycle_and_rarity() {
   TEST_ASSERT_TRUE(quiet_frames > 4500u);
 }
 
-// Behavior — Single distinct-color child grows & departs, couple stays affectionate,
-// seashells drift away with floor currents, and fish naturally vary Slow/Average/Fast paces
+// Behavior — Single distinct-color child grows & departs, couple enjoys healthy independence
+// punctuated by genuine reunion carousels & glides, shells drift gradually, and swim paces vary
 void test_affectionate_couple_baby_lifecycle_shells_and_swim_paces() {
   AquariumSim sim;
   sim.init(31415u, 195);
@@ -345,6 +347,18 @@ void test_affectionate_couple_baby_lifecycle_shells_and_swim_paces() {
   // Subtle bottom seashells exist at boot and stay bounded by MAX_SHELLS.
   const uint8_t initial_shells = sim.activeShellCount();
   TEST_ASSERT_TRUE(initial_shells >= 2u && initial_shells <= config::MAX_SHELLS);
+
+  // Verify on-demand Reunion Carousel transitions both couple fish cleanly and parts them afterward.
+  TEST_ASSERT_TRUE(sim.triggerCarousel());
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(FishState::Carouseling),
+                          static_cast<uint8_t>(sim.fishes()[0].state));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(FishState::Carouseling),
+                          static_cast<uint8_t>(sim.fishes()[1].state));
+  for (int f = 0; f < 240; ++f) {
+    sim.step(33);
+  }
+  TEST_ASSERT_NOT_EQUAL_UINT8(static_cast<uint8_t>(FishState::Carouseling),
+                              static_cast<uint8_t>(sim.fishes()[0].state));
 
   // Hatch 1 child fish on demand; cannot hatch a second while one is already active.
   TEST_ASSERT_FALSE(sim.baby().active);
@@ -368,7 +382,8 @@ void test_affectionate_couple_baby_lifecycle_shells_and_swim_paces() {
   bool saw_slow = false;
   bool saw_avg = false;
   bool saw_fast = false;
-  uint32_t affectionate_frames = 0;
+  uint32_t bond_frames = 0;
+  uint32_t independent_frames = 0;
 
   // Trigger a strong floor current surge and verify at least one initial shell drifts/vanishes.
   const float first_shell_x = sim.shells()[0].x;
@@ -407,13 +422,18 @@ void test_affectionate_couple_baby_lifecycle_shells_and_swim_paces() {
       if (p == SwimPace::Fast) saw_fast = true;
     }
 
-    // Track affectionate couple time (tandem SocialFollow or close cozy swimming < 120 px).
+    // Track BOTH genuine reunion moments AND healthy independent exploration!
     const float dx = sim.fishes()[0].x - sim.fishes()[1].x;
     const float dy = sim.fishes()[0].y - sim.fishes()[1].y;
-    const bool tandem = (sim.fishes()[0].state == FishState::SocialFollow ||
-                         sim.fishes()[1].state == FishState::SocialFollow);
-    if (tandem || (dx * dx + dy * dy < 125.0f * 125.0f)) {
-      ++affectionate_frames;
+    const float dist_sq = dx * dx + dy * dy;
+    const bool in_social = (sim.fishes()[0].state == FishState::SocialFollow ||
+                            sim.fishes()[1].state == FishState::SocialFollow ||
+                            sim.fishes()[0].state == FishState::Carouseling ||
+                            sim.fishes()[1].state == FishState::Carouseling);
+    if (in_social || dist_sq < 95.0f * 95.0f) {
+      ++bond_frames;
+    } else if (dist_sq > 100.0f * 100.0f) {
+      ++independent_frames;
     }
   }
 
@@ -424,8 +444,9 @@ void test_affectionate_couple_baby_lifecycle_shells_and_swim_paces() {
   TEST_ASSERT_TRUE(saw_slow);
   TEST_ASSERT_TRUE(saw_avg);
   TEST_ASSERT_TRUE(saw_fast);
-  // Couple should spend a substantial majority of their time affectionately paired/close.
-  TEST_ASSERT_TRUE(affectionate_frames > 1800u);
+  // Couple must enjoy genuine independent exploration AND meaningful reunion bonding.
+  TEST_ASSERT_TRUE(independent_frames > 1000u);
+  TEST_ASSERT_TRUE(bond_frames > 150u);
 }
 
 // Behavior — Couple fish naturally reach water surface to kiss & ripple, produce mouth bubbles,
