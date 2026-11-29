@@ -3,6 +3,15 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.10] — 2026-11-29 (Test Candidate / Prerelease — Horizontal Scrolling Environment Selector)
+
+### Refined (Android Settings UI)
+- **Horizontal scrolling Environment strip (`GearMenuSheet.kt`)**:
+  - Converted the `ENVIRONMENT` selector from a 2×3 vertical grid to a compact horizontal scrolling chip strip matching `Fish 1` and `Fish 2`, making the matte Settings sheet noticeably sleeker in both portrait and landscape orientations.
+  - Auto-scrolls the `ENVIRONMENT` strip smoothly to the active biome whenever Settings opens or `✦ Random` rolls a new mix.
+
+---
+
 ## [0.2.0-rc.9] — 2026-11-29 (Test Candidate / Prerelease — Deep Sleep Rhodes Ambient Piano)
 
 ### Added (Android High-DPI Live Port)

@@ -5,13 +5,11 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -57,6 +55,7 @@ class GearMenuSheet(
     private val biomeCards = mutableMapOf<TankBiomeId, LinearLayout>()
     private val fish1Chips = mutableMapOf<SpeciesId, LinearLayout>()
     private val fish2Chips = mutableMapOf<SpeciesId, LinearLayout>()
+    private lateinit var biomeScroll: HorizontalScrollView
     private lateinit var fish1Scroll: HorizontalScrollView
     private lateinit var fish2Scroll: HorizontalScrollView
     private lateinit var orientationBtn: TextView
@@ -150,7 +149,7 @@ class GearMenuSheet(
             card.background = makeRoundedBg(
                 fillColor = if (selected) COL_CARD_BG_SELECTED else COL_CARD_BG,
                 strokeColor = if (selected) COL_CARD_BORDER_SELECTED else COL_CARD_BORDER,
-                radiusDp = 12f,
+                radiusDp = 10f,
                 strokeDp = if (selected) 1.3f else 1.0f
             )
         }
@@ -176,6 +175,7 @@ class GearMenuSheet(
         }
 
         if (scrollToSelected) {
+            scrollChipIntoView(biomeScroll, biomeCards[settings.biome])
             scrollChipIntoView(fish1Scroll, fish1Chips[settings.fish1])
             scrollChipIntoView(fish2Scroll, fish2Chips[settings.fish2])
         }
@@ -270,42 +270,40 @@ class GearMenuSheet(
     private fun buildEnvironmentSection() {
         panelContainer.addView(makeSectionTitle("ENVIRONMENT"))
 
-        val grid = GridLayout(context).apply {
-            columnCount = 2
-            useDefaultMargins = false
+        biomeScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val strip = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(4))
         }
         for (theme in AquariumCatalog.tankList) {
-            val card = LinearLayout(context).apply {
+            val chip = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(11), dp(11), dp(11), dp(11))
+                setPadding(dp(12), dp(9), dp(12), dp(9))
                 isClickable = true
                 setOnClickListener { callbacks.onSelectBiome(theme.id) }
             }
-            card.addView(View(context).apply {
+            chip.addView(View(context).apply {
                 background = makeCircleBg(theme.surfaceLineColor)
-            }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
-            card.addView(TextView(context).apply {
+            }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(7) })
+            chip.addView(TextView(context).apply {
                 text = theme.displayName
                 setTextColor(COL_TEXT_PRIMARY)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             })
-
-            val glp = GridLayout.LayoutParams().apply {
-                width = 0
-                height = ViewGroup.LayoutParams.WRAP_CONTENT
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-            grid.addView(card, glp)
-            biomeCards[theme.id] = card
+            strip.addView(
+                chip,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = dp(6)
+                }
+            )
+            biomeCards[theme.id] = chip
         }
-        panelContainer.addView(
-            grid,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        )
+        biomeScroll.addView(strip)
+        panelContainer.addView(biomeScroll)
     }
 
     private fun buildFishSection() {

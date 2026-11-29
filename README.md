@@ -72,16 +72,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.2.0-rc.9-e32r40t-merged.bin
+  0x0 digital-aquarium-v0.2.0-rc.10-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.2.0-rc.9-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.2.0-rc.9-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.2.0-rc.9-e32r40t-firmware.bin
+  0x1000 digital-aquarium-v0.2.0-rc.10-e32r40t-bootloader.bin \
+  0x8000 digital-aquarium-v0.2.0-rc.10-e32r40t-partitions.bin \
+  0x10000 digital-aquarium-v0.2.0-rc.10-e32r40t-firmware.bin
 ```
 
 ---

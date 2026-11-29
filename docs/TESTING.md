@@ -54,6 +54,13 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.10` (2026-11-29 — Horizontal Scrolling Environment Selector)
+- **Changes**: Converted the `ENVIRONMENT` biome selector in `GearMenuSheet.kt` from a 2×3 vertical `GridLayout` to a sleek horizontal scrolling chip strip (`HorizontalScrollView`) matching `Fish 1` and `Fish 2`, with automatic smooth scrolling to the active biome on Settings open and `✦ Random`.
+- **ESP32-32E Native Unity (`pio test -e native`)**: **PASS** — 14/14 Unity tests passed (`0.847 s`, `-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E Firmware (`pio run -e esp32_e32r40t`)**: **PASS** — Static RAM `9.2%` (`30,092 B`), Flash `35.2%` (`461,889 B`), zero warnings.
+- **Android JUnit & APK build (`./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 9/9 JUnit tests passed (`0.268 s`, zero Kotlin warnings), `lintVitalRelease` PASS, R8-shrunk signed `app-release.apk` (`83 KB`, `versionCode 10`, `apksigner verify` **PASS**).
+- **Physical Device Validation (`v0.2.0-rc.10`)**: **NOT TESTED** yet on handset / E32R40T — Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.9` (2026-11-29 — Deep Sleep Rhodes Ambient Piano)
 - **Changes**: Added real-time zero-bloat generative **Deep Sleep Rhodes** ambient piano engine (`AquariumSoundEngine.kt`: pure-Kotlin 24 kHz stereo 16-bit PCM `RhodesSynthCore` with 8-voice polyphony, 55 ms soft attack, detuned warm harmonics, dynamic low-pass damping `760 -> 300 Hz`, 4-comb + stereo allpass damped room reverb, whisper underwater tide hush, 6 biome-matched harmonic scales, subtle in-key feed/ripple notes, click-free fade envelopes, and Android `AudioManager` Audio Focus); added minimal **`Deep Sleep Rhodes`** toggle in `GearMenuSheet.kt` persisted via `AquariumPrefs.kt`; kept Live Wallpaper (`AquariumWallpaperService.kt`) silent.
 - **ESP32-32E Native Unity (`pio test -e native`)**: **PASS** — 14/14 Unity tests passed (`1.333 s`, `-Wall -Wextra -Werror`, zero warnings).
