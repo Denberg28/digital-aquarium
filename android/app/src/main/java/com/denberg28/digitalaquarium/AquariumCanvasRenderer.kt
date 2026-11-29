@@ -988,7 +988,7 @@ class AquariumCanvasRenderer {
         val ribs = if (baby.scale < 0.50f) 2 else 3
         val strokeR = max(AquariumCatalog.STROKE_FINE_U, min(AquariumCatalog.STROKE_MEDIUM_U, baby.scale * AquariumCatalog.STROKE_HERO_U))
         drawStandardBoneFish(
-            canvas, baby.x, baby.y, baby.facingScale, baby.pitch, baby.swimPhase, 0f,
+            canvas, baby.x, baby.y, baby.facingScale, baby.pitch, baby.swimPhase, baby.turnBend,
             bodyLen, bodyH, ribs, strokeR, parentDef.breedStyle,
             pal.coreColor, pal.accentColor, pal.accentColor, baby.glowBoost
         )

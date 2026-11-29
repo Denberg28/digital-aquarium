@@ -275,6 +275,9 @@ class AquariumWallpaperService : WallpaperService() {
             val scale = renderer.computeUnitScale(surfaceW, surfaceH)
             val wx = px / scale
             val wy = py / scale
+            if (engine.tryOpenBottleAt(wx, wy)) {
+                return
+            }
             if (wy <= engine.feedZoneMaxY()) {
                 engine.dropFoodAt(wx)
             } else {

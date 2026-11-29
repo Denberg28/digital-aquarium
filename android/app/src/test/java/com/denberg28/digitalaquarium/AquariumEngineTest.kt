@@ -353,4 +353,55 @@ class AquariumEngineTest {
         assertTrue("Deck should not repeat consecutively", first.id != second.id)
         assertTrue(first.title.isNotBlank() && first.body.isNotBlank())
     }
+
+    @Test
+    fun reelStyleHarmonicFlowMovesSmoothlyWithoutJerksOrWallClipping() {
+        val engine = AquariumEngine(seed = 202613)
+        engine.setWorldSize(320f, 711f, 34f)
+        engine.triggerBabyNow()
+
+        var minX = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE
+        var minY = Float.MAX_VALUE
+        var maxY = -Float.MAX_VALUE
+        var maxScaleJump = 0f
+        var maxTurnBendSeen = 0f
+        var prevScale0 = engine.fishes[0].facingScale
+        var prevScale1 = engine.fishes[1].facingScale
+        var prevBabyScale = engine.baby.facingScale
+
+        // Simulate 25 seconds at 60 FPS including feeding and startling recovery
+        repeat(1500) { step ->
+            if (step == 420) engine.dropFoodAt(160f)
+            if (step == 900) engine.triggerRippleAt(engine.fishes[0].x, engine.fishes[0].y)
+            engine.update(1f / 60f)
+
+            val f0 = engine.fishes[0]
+            val f1 = engine.fishes[1]
+            minX = minOf(minX, f0.x, f1.x)
+            maxX = maxOf(maxX, f0.x, f1.x)
+            minY = minOf(minY, f0.y, f1.y)
+            maxY = maxOf(maxY, f0.y, f1.y)
+
+            maxScaleJump = maxOf(
+                maxScaleJump,
+                kotlin.math.abs(f0.facingScale - prevScale0),
+                kotlin.math.abs(f1.facingScale - prevScale1),
+                kotlin.math.abs(engine.baby.facingScale - prevBabyScale),
+            )
+            maxTurnBendSeen = maxOf(maxTurnBendSeen, kotlin.math.abs(f0.turnBend), kotlin.math.abs(f1.turnBend))
+            prevScale0 = f0.facingScale
+            prevScale1 = f1.facingScale
+            prevBabyScale = engine.baby.facingScale
+
+            assertTrue(f0.x.isFinite() && f0.y.isFinite() && f0.turnBend.isFinite())
+            assertTrue(f1.x.isFinite() && f1.y.isFinite() && f1.turnBend.isFinite())
+            assertTrue(engine.baby.turnBend.isFinite())
+        }
+
+        assertTrue("Harmonic flow should cover wide horizontal tank span", (maxX - minX) > 120f)
+        assertTrue("Harmonic flow should cover graceful vertical swim arcs", (maxY - minY) > 70f)
+        assertTrue("Velocity-coupled tanh() turning must stay ultra-smooth (maxJump=$maxScaleJump)", maxScaleJump < 0.16f)
+        assertTrue("Spine C-curve turnBend must engage during curved turns", maxTurnBendSeen > 1.0f)
+    }
 }

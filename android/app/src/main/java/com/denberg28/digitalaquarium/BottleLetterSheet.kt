@@ -210,7 +210,11 @@ class BottleLetterSheet(
         return min(maxW, availW)
     }
 
+    private var showing: Boolean = false
+
     fun showNote(note: BottleNote) {
+        showing = true
+        isClickable = true
         categoryLabel.text = "✦  ${note.category.label}"
         titleView.text = note.title
         bodyView.text = note.body
@@ -231,13 +235,15 @@ class BottleLetterSheet(
     }
 
     fun hideLetter() {
+        showing = false
+        isClickable = false
         animate().cancel()
         animate().alpha(0f).setDuration(150L).withEndAction {
-            visibility = View.GONE
+            if (!showing) visibility = View.GONE
         }.start()
     }
 
-    fun isShowing(): Boolean = visibility == View.VISIBLE
+    fun isShowing(): Boolean = showing
 
     private fun makeRoundedBg(fillColor: Int, strokeColor: Int, radiusDp: Float, strokeDp: Float): GradientDrawable =
         GradientDrawable().apply {

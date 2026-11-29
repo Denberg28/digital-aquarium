@@ -118,6 +118,14 @@ class AquariumView @JvmOverloads constructor(
                 activePointerId = MotionEvent.INVALID_POINTER_ID
                 return true
             }
+            MotionEvent.ACTION_POINTER_UP -> {
+                val liftedId = event.getPointerId(event.actionIndex)
+                if (liftedId == activePointerId) {
+                    gestureMode = GestureMode.NONE
+                    activePointerId = MotionEvent.INVALID_POINTER_ID
+                }
+                return true
+            }
             MotionEvent.ACTION_CANCEL -> {
                 gestureMode = GestureMode.NONE
                 activePointerId = MotionEvent.INVALID_POINTER_ID

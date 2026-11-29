@@ -8,7 +8,7 @@ Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Cor
 
 ## Android High-DPI Live Port (`android/`)
 
-- **60–120 FPS VSync OLED vector rendering & natural live hydrodynamics**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, smooth continuous 3D horizontal fish turning (`facingScale` + spine C-curve) with look-ahead glass-wall avoidance and zero abrupt flip-snapping, multi-harmonic live water waves, and zero per-frame allocations in `onDraw()`.
+- **60–120 FPS VSync OLED vector rendering & living harmonic fish flow**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, Reel-adapted continuous harmonic figure-8 swimming with velocity-coupled `tanh()` 3D turning, spine C-curve `turnBend`, frame-rate independent exponential smoothing, multi-harmonic live water waves, and zero per-frame allocations in `onDraw()`.
 - **Floating Message in a Bottle**: A glowing corked glass bottle periodically bobs along the water surface — tap it to unfold one of **34 soul-safe short stories, awakening words, inspirations, motivations, comforting letters, or 8 minimalist vector Doodle Artworks** with a soft Rhodes bloom.
 - **Living occasional guests**: **Janitor Fish** (grazes seabed slopes & climbs both glass walls flush), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, plus Minnows, Manta Ray, Crab, and Shrimp.
 - **Minimal auto-dimming `⚙` Gear Menu (top-right)**:
@@ -73,16 +73,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.2.0-rc.12-e32r40t-merged.bin
+  0x0 digital-aquarium-v0.2.0-rc.13-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.2.0-rc.12-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.2.0-rc.12-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.2.0-rc.12-e32r40t-firmware.bin
+  0x1000 digital-aquarium-v0.2.0-rc.13-e32r40t-bootloader.bin \
+  0x8000 digital-aquarium-v0.2.0-rc.13-e32r40t-partitions.bin \
+  0x10000 digital-aquarium-v0.2.0-rc.13-e32r40t-firmware.bin
 ```
 
 ---

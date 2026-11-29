@@ -18,7 +18,7 @@ import android.widget.TextView
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// UI — Minimal matte dark-slate Settings sheet retained from rc.3 (Environment, Fish 1/2, Keep Screen On, Live Wallpaper)
+// UI — Minimal matte dark-slate Settings sheet (Quick Rotate/Random, horizontal Environment & Fish strips, Audio & Display)
 class GearMenuSheet(
     context: Context,
     private val callbacks: Callbacks,
@@ -125,7 +125,11 @@ class GearMenuSheet(
         return min(maxW, availW)
     }
 
+    private var showing: Boolean = false
+
     fun showMenu(settings: AquariumSettings, isLandscape: Boolean) {
+        showing = true
+        isClickable = true
         refreshState(settings, isLandscape, scrollToSelected = true)
         visibility = View.VISIBLE
         animate().cancel()
@@ -133,13 +137,15 @@ class GearMenuSheet(
     }
 
     fun hideMenu() {
+        showing = false
+        isClickable = false
         animate().cancel()
         animate().alpha(0f).setDuration(130L).withEndAction {
-            visibility = View.GONE
+            if (!showing) visibility = View.GONE
         }.start()
     }
 
-    fun isShowing(): Boolean = visibility == View.VISIBLE
+    fun isShowing(): Boolean = showing
 
     fun refreshState(settings: AquariumSettings, isLandscape: Boolean, scrollToSelected: Boolean = false) {
         val activeTheme = AquariumCatalog.getTank(settings.biome)

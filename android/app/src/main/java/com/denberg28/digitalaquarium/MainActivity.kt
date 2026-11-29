@@ -37,7 +37,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks, BottleLetterSheet.Call
 
     private val handler = Handler(Looper.getMainLooper())
     private val autoDimRunnable = Runnable {
-        if (!gearMenu.isShowing()) {
+        if (!gearMenu.isShowing() && !bottleSheet.isShowing()) {
             gearButton.animate().alpha(0.20f).setDuration(600L).start()
         }
     }
@@ -368,7 +368,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks, BottleLetterSheet.Call
     }
 }
 
-// UI — Minimal matte dark-slate vector gear button retained from rc.3
+// UI — Minimal matte dark-slate vector gear button
 private class GearIconButton(context: Context) : View(context) {
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

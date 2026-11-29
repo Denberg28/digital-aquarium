@@ -3,6 +3,24 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.13] — 2026-11-29 (Test Candidate / Prerelease — Reel-Style Flowing Fish Animation & Full Feature Sanitization)
+
+### Improved (Reel-Adapted Smooth, Flowing & Alive Fish Motion)
+- **Living harmonic figure-8 flow ribbon (`AquariumEngine.kt`)**:
+  - Replaced straight-line waypoint hopping during `CRUISE` with the Reel's continuous, infinitely differentiable braided figure-8 harmonic flow (`sin(φ)` horizontal sweep + `sin(2φ)·0.48 + cos(h·φ)·0.52` vertical ribbon) tracking both curve position and exact analytical tangent velocity `(rvx, rvy)` so fish glide effortlessly across the tank like live water.
+  - Added slowly drifting orbit centers & amplitudes (`flowDriftTimer` every `10–18 s`, visiting biome landmarks) and seamless flow re-anchoring (`reanchorFlowToCurrentPosition()`) after feeding, startling, surface kisses, carouseling, pauses, breed switches, and portrait ↔ landscape rotation.
+- **Velocity-coupled continuous 3D turning (`tanh(vx / turnSoftness)`)**:
+  - Replaced threshold-delayed linear ramps with smooth, frame-rate independent exponential (`1 - exp(-dt * rate)`) velocity-coupled `tanh()` foreshortening and matching spine C-curve `turnBend`, delivering identical liquid fluidity across 30 / 60 / 90 / 120 Hz displays with zero sideways sliding or snap-flipping.
+  - Upgraded `BabyFishEntity` with the exact same smooth `tanh()` turning, `turnBend` C-curve rendering (`AquariumCanvasRenderer.kt`), and juvenile figure-8 exploration.
+
+### Sanitized (Full Feature & Edge-Case Audit)
+- **Wall-climbing Janitor Fish viewport clearance (`AquariumEngine.kt`)**: Adjusted glass-wall climbing offset from `4.5 u` to `7.5 u` so the entire wagging tail silhouette stays unclipped inside both left and right screen edges.
+- **Live Wallpaper bottle tap handling (`AquariumWallpaperService.kt`)**: Tapping a floating glass bottle on the Live Wallpaper now cleanly dissolves it into golden ripples and bubbles instead of dropping pellets on top of it.
+- **Modal sheet visibility & multi-touch guards (`GearMenuSheet.kt`, `BottleLetterSheet.kt`, `MainActivity.kt`, `AquariumView.kt`)**: Added explicit `showing` flags and touch-interception disable during fade-out transitions, guarded gear button auto-dim while `BottleLetterSheet` is open, handled `ACTION_POINTER_UP` for multi-finger pointer safety, and sanitized stale comments.
+- **Automated testing (`AquariumEngineTest.kt`)**: Added `reelStyleHarmonicFlowMovesSmoothlyWithoutJerksOrWallClipping` (12/12 Android JUnit tests passing).
+
+---
+
 ## [0.2.0-rc.12] — 2026-11-29 (Test Candidate / Prerelease — Natural Live Fish Turning & Floating Message in a Bottle)
 
 ### Improved (Natural Live Fish & Water Animation)
