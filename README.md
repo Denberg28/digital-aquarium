@@ -8,7 +8,8 @@ Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Cor
 
 ## Android High-DPI Live Port (`android/`)
 
-- **60–120 FPS VSync OLED vector rendering**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, `256`-entry sin LUT, cached seabed/pebble/seaweed geometry, and zero per-frame allocations in `onDraw()`.
+- **60–120 FPS VSync OLED vector rendering & natural live hydrodynamics**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, smooth continuous 3D horizontal fish turning (`facingScale` + spine C-curve) with look-ahead glass-wall avoidance and zero abrupt flip-snapping, multi-harmonic live water waves, and zero per-frame allocations in `onDraw()`.
+- **Floating Message in a Bottle**: A glowing corked glass bottle periodically bobs along the water surface — tap it to unfold one of **34 soul-safe short stories, awakening words, inspirations, motivations, comforting letters, or 8 minimalist vector Doodle Artworks** with a soft Rhodes bloom.
 - **Living occasional guests**: **Janitor Fish** (grazes seabed slopes & climbs both glass walls flush), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, plus Minnows, Manta Ray, Crab, and Shrimp.
 - **Minimal auto-dimming `⚙` Gear Menu (top-right)**:
   - **Quick Controls**: **↻ Landscape / Portrait** orientation toggle (persisted across launches) and **✦ Random** mix button (instantly rolls a new biome + two distinct fish breeds and syncs to Live Wallpaper).
@@ -17,7 +18,7 @@ Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Cor
   - **Display, Sound & Live Wallpaper**: Independent **Deep Sleep Rhodes** (seamless 4-bar harmonious ~58–64 BPM biome progressions + damped room reverb + subtle in-key tap notes) and **Deep Sea Waves** (calming rolling stereo deep-ocean swells) toggles in app (silent in Live Wallpaper), **Keep Screen On** toggle, and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`).
 - **Lockscreen-safe Live Wallpaper**: Runs on a dedicated display-priority `HandlerThread` at steady **30 FPS** (**20 FPS** Battery Saver, **0 FPS** when hidden) with deeper `#000000` OLED backdrop, SystemUI `wakingup` / `onSurfaceRedrawNeeded` self-healing, and synchronized preferences.
 - **Direct Touch Gestures**:
-  - Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right (single-finger) in the app to switch biomes.
+  - Tap floating bottle to open note/art • Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right (single-finger) in the app to switch biomes.
 
 ### Build & Test Android Locally
 
@@ -72,16 +73,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.2.0-rc.11-e32r40t-merged.bin
+  0x0 digital-aquarium-v0.2.0-rc.12-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.2.0-rc.11-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.2.0-rc.11-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.2.0-rc.11-e32r40t-firmware.bin
+  0x1000 digital-aquarium-v0.2.0-rc.12-e32r40t-bootloader.bin \
+  0x8000 digital-aquarium-v0.2.0-rc.12-e32r40t-partitions.bin \
+  0x10000 digital-aquarium-v0.2.0-rc.12-e32r40t-firmware.bin
 ```
 
 ---

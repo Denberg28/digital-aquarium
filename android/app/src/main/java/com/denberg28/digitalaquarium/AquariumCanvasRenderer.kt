@@ -81,6 +81,7 @@ class AquariumCanvasRenderer {
 
         val theme = AquariumCatalog.getTank(engine.activeTank)
         drawWaterSurface(canvas, engine, theme)
+        drawFloatingBottle(canvas, engine, theme)
         drawBackgroundHardscape(canvas, engine, theme)
         drawSeabed(canvas, theme)
         drawMotes(canvas, engine, theme)
@@ -167,14 +168,14 @@ class AquariumCanvasRenderer {
         val sy = engine.waterSurfaceY
         val t = engine.elapsedSec
         val w = engine.worldW
-        val step = 14f
+        val step = 12f
 
         surfacePath.reset()
         var x = 0f
         var first = true
         while (x <= w + step) {
             val clampedX = min(x, w)
-            val y = sy + fastSin(clampedX * 0.025f + t * 1.4f) * 1.6f
+            val y = sy + fastSin(clampedX * 0.022f + t * 1.15f) * 1.45f + fastSin(clampedX * 0.048f - t * 0.82f) * 0.55f
             if (first) {
                 surfacePath.moveTo(clampedX, y)
                 first = false
@@ -199,13 +200,74 @@ class AquariumCanvasRenderer {
         strokePaint.strokeWidth = 1.25f
         var gx = 16f
         while (gx < w - 16f) {
-            val s = fastSin(gx * 0.025f + t * 1.4f)
-            if (s > 0.80f) {
-                val gy = sy + s * 1.6f
+            val s = fastSin(gx * 0.022f + t * 1.15f)
+            if (s > 0.78f) {
+                val gy = sy + s * 1.45f + fastSin(gx * 0.048f - t * 0.82f) * 0.55f
                 canvas.drawLine(gx - 4f, gy, gx + 4f, gy, strokePaint)
             }
             gx += 16f
         }
+    }
+
+    // UI — Floating luminous glass bottle carrying a rolled parchment letter along the live water surface
+    private fun drawFloatingBottle(canvas: Canvas, engine: AquariumEngine, theme: TankThemeDef) {
+        val b = engine.bottle
+        if (!b.active) return
+
+        val pulse = 0.5f + 0.5f * fastSin(b.glowPhase)
+        val glassCol = AquariumCatalog.blendColor(0xFF9EEAF8.toInt(), 0xFFFFFFFF.toInt(), 0.25f + pulse * 0.20f)
+        val scrollCol = AquariumCatalog.blendColor(0xFFE8C884.toInt(), 0xFFFFF3D4.toInt(), 0.35f + pulse * 0.35f)
+        val corkCol = 0xFFC8925A.toInt()
+        val deg = b.tiltRad * (180f / Math.PI.toFloat())
+
+        canvas.save()
+        canvas.translate(b.x, b.y)
+        canvas.rotate(deg)
+        if (b.dir < 0) canvas.scale(-1f, 1f)
+
+        // Subtle warm parchment scroll glowing inside the bottle body
+        fillPaint.color = AquariumCatalog.withAlpha(scrollCol, 0.28f + pulse * 0.14f)
+        tempRect.set(-10.5f, -4.6f, 4.5f, 4.6f)
+        canvas.drawRoundRect(tempRect, 3.2f, 3.2f, fillPaint)
+
+        strokePaint.color = scrollCol
+        strokePaint.strokeWidth = 1.65f
+        canvas.drawLine(-8.5f, -1.6f, 2.5f, -1.6f, strokePaint)
+        canvas.drawLine(-7.5f, 1.4f, 1.5f, 1.4f, strokePaint)
+
+        // Translucent glass bottle silhouette (rounded body + tapered neck)
+        tempPath.reset()
+        tempPath.moveTo(-11.5f, -4.8f)
+        tempPath.lineTo(3.5f, -4.8f)
+        tempPath.lineTo(7.2f, -2.5f)
+        tempPath.lineTo(12.2f, -2.5f)
+        tempPath.lineTo(12.2f, 2.5f)
+        tempPath.lineTo(7.2f, 2.5f)
+        tempPath.lineTo(3.5f, 4.8f)
+        tempPath.lineTo(-11.5f, 4.8f)
+        tempPath.quadTo(-14.2f, 0f, -11.5f, -4.8f)
+        tempPath.close()
+
+        strokePaint.color = glassCol
+        strokePaint.strokeWidth = 1.55f
+        canvas.drawPath(tempPath, strokePaint)
+
+        // Warm cork stopper protruding from neck
+        fillPaint.color = corkCol
+        tempRect.set(11.8f, -2.1f, 15.2f, 2.1f)
+        canvas.drawRoundRect(tempRect, 0.8f, 0.8f, fillPaint)
+
+        // Crisp specular highlight along top glass edge
+        strokePaint.color = 0xCCFFFFFF.toInt()
+        strokePaint.strokeWidth = 0.9f
+        canvas.drawLine(-9.5f, -3.2f, 2.0f, -3.2f, strokePaint)
+
+        canvas.restore()
+
+        // Delicate water meniscus glint right beneath the floating bottle
+        strokePaint.color = AquariumCatalog.withAlpha(theme.surfaceLineColor, 0.65f)
+        strokePaint.strokeWidth = 1.15f
+        canvas.drawLine(b.x - 13f, b.y + 3.2f, b.x + 12f, b.y + 3.2f, strokePaint)
     }
 
     // UI — Exact v0.2.0-rc.2 vivid background hardscape across all 6 biomes
@@ -678,7 +740,7 @@ class AquariumCanvasRenderer {
             when (v.kind) {
                 VisitorKind.MINNOW -> {
                     drawStandardBoneFish(
-                        canvas, v.x, v.y, v.facing, 0f, v.phase,
+                        canvas, v.x, v.y, v.facing.toFloat(), 0f, v.phase, 0f,
                         21f, 8.5f, 2, AquariumCatalog.STROKE_FINE_U,
                         FishBreedStyle.SLEEK_TETRA,
                         AquariumCatalog.COLOR_VISITOR_MINNOW,
@@ -909,7 +971,7 @@ class AquariumCanvasRenderer {
                 continue
             }
             drawStandardBoneFish(
-                canvas, f.x, f.y, f.facing, f.pitch, f.swimPhase,
+                canvas, f.x, f.y, f.facingScale, f.pitch, f.swimPhase, f.turnBend,
                 def.bodyLengthU, def.bodyHeightU, def.ribCount, def.strokeRadiusU,
                 def.breedStyle, def.coreColor, def.secondaryColor, def.accentColor, f.glowBoost
             )
@@ -926,7 +988,7 @@ class AquariumCanvasRenderer {
         val ribs = if (baby.scale < 0.50f) 2 else 3
         val strokeR = max(AquariumCatalog.STROKE_FINE_U, min(AquariumCatalog.STROKE_MEDIUM_U, baby.scale * AquariumCatalog.STROKE_HERO_U))
         drawStandardBoneFish(
-            canvas, baby.x, baby.y, baby.facing, baby.pitch, baby.swimPhase,
+            canvas, baby.x, baby.y, baby.facingScale, baby.pitch, baby.swimPhase, 0f,
             bodyLen, bodyH, ribs, strokeR, parentDef.breedStyle,
             pal.coreColor, pal.accentColor, pal.accentColor, baby.glowBoost
         )
@@ -934,12 +996,13 @@ class AquariumCanvasRenderer {
 
     private fun drawStandardBoneFish(
         canvas: Canvas,
-        worldX: Float, worldY: Float, facing: Int, pitch: Float, swimPhase: Float,
+        worldX: Float, worldY: Float, facingScale: Float, pitch: Float, swimPhase: Float, turnBend: Float,
         bodyLengthU: Float, bodyHeightU: Float, ribCount: Int, strokeR: Float,
         breed: FishBreedStyle, coreArgb: Int, secondaryArgb: Int, accentArgb: Int,
         glowBoost: Float,
     ) {
-        val dir = facing.toFloat()
+        // Continuous horizontal perspective foreshortening (-1..+1) with subtle non-zero silhouette floor mid-turn
+        val dir = if (abs(facingScale) < 0.14f) (if (facingScale >= 0f) 0.14f else -0.14f) else facingScale
         val cp = cos(pitch)
         val sp = sin(pitch)
         val coreCol = if (glowBoost > 0.05f) AquariumCatalog.blendColor(coreArgb, 0xFFFFFFFF.toInt(), glowBoost * 0.62f) else coreArgb
@@ -958,7 +1021,12 @@ class AquariumCanvasRenderer {
         val halfLen = bodyLengthU * 0.5f
         val halfH = bodyHeightU * 0.5f
         val scale = bodyLengthU / 58f
-        fun spineWave(u: Float) = fastSin(swimPhase - u * 3.1f) * (1.0f + u * 4.8f) * scale
+        // Combine natural travelling tail undulation with smooth C-bend curvature while turning
+        fun spineWave(u: Float): Float {
+            val swim = fastSin(swimPhase - u * 3.1f) * (1.0f + u * 4.8f) * scale
+            val cArc = (u * u) * turnBend * scale
+            return swim + cArc
+        }
 
         val noseY = spineWave(0f)
         val noseX = halfLen

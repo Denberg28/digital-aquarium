@@ -3,6 +3,24 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.12] — 2026-11-29 (Test Candidate / Prerelease — Natural Live Fish Turning & Floating Message in a Bottle)
+
+### Improved (Natural Live Fish & Water Animation)
+- **Eliminated unnatural instant fish flipping (`AquariumEngine.kt`, `AquariumCanvasRenderer.kt`)**:
+  - Replaced binary 1-frame `-1 ↔ +1` mirroring with smooth continuous 3D horizontal turn foreshortening (`facingScale` gliding smoothly over `~0.42 s`) paired with natural spine C-curve bending (`turnBend`) and a subtle speed dip while arcing through turns.
+  - Added look-ahead glass-wall avoidance (`56 u` soft curving before touching the edges), forward-biased sweeping cruise waypoints, hysteresis facing commitment (`11.5 u/s` threshold + `0.90 s` turn dwell cooldown), vertical-biased personal-space gliding, and biological burst-and-glide tail propulsion (`glidePhase`) for both adult and baby fish.
+  - Upgraded the water surface to a shared multi-harmonic live wave (`surfaceWaveY()`) used by both the renderer and surface buoyancy.
+
+### Added (Floating "Message in a Bottle" — Soul-Safe Letters & Minimalist Doodle Art)
+- **Floating Glass Bottle (`BottleEntity` in `AquariumEngine.kt` & `AquariumCanvasRenderer.kt`)**:
+  - Periodically drifts in along the living water surface (`~8.5 s` first arrival, then every `28–54 s`), bobbing and tilting realistically with the local wave slope, with a warm parchment glow inside its corked glass silhouette.
+  - Tapping the bottle (`AquariumView.kt`) dissolves it into golden ripples + rising bubbles, plays a soft 3-note Rhodes harp bloom (`AquariumSoundEngine.playBottleChime()`), and opens a calm matte dark-slate letter sheet (`BottleLetterSheet.kt`) without dropping food.
+- **34 Soul-Safe Notes & 8 Minimalist Doodle Artworks (`BottleMessageCatalog.kt` & `BottleLetterSheet.kt`)**:
+  - Non-repeating shuffled deck (`BottleMessageCatalog.Deck`) of short poetic stories, awakening words, gentle inspirations, grounded motivations, comforting soul messages, and **8 custom high-DPI vector doodle artworks** (`Crescent Moon Sea`, `Origami Boat`, `Lotus Bloom`, `Mountain Sunrise`, `Drifting Wish Lantern`, `Whale Starlight`, `Zen Cairn`, `Compass Rose`), with **`✦ Another Note`** and **`Release to Water`** actions.
+- **Automated testing (`AquariumEngineTest.kt`)**: Added `fishSwimmingNeverRapidlyFlipsAndTurnsSmoothly` and `messageInABottleFloatsOnSurfaceOpensAndCatalogIsRichAndSafe`.
+
+---
+
 ## [0.2.0-rc.11] — 2026-11-29 (Test Candidate / Prerelease — Seamless Harmonious Rhodes & Calming Deep Sea Ocean Waves)
 
 ### Upgraded & Added (Android Soundscape & Settings)

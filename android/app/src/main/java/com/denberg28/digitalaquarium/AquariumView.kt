@@ -23,6 +23,7 @@ class AquariumView @JvmOverloads constructor(
     var onUserInteraction: (() -> Unit)? = null
     var onFeedDropped: (() -> Unit)? = null
     var onRippleTriggered: (() -> Unit)? = null
+    var onBottleTapped: (() -> Unit)? = null
 
     private var running: Boolean = false
     private var lastFrameNanos: Long = 0L
@@ -127,6 +128,10 @@ class AquariumView @JvmOverloads constructor(
     }
 
     private fun handleTap(worldX: Float, worldY: Float) {
+        if (engine.tryOpenBottleAt(worldX, worldY)) {
+            onBottleTapped?.invoke()
+            return
+        }
         val now = android.os.SystemClock.uptimeMillis()
         if (worldY <= engine.feedZoneMaxY()) {
             if (now - lastFeedMs >= 240L) {

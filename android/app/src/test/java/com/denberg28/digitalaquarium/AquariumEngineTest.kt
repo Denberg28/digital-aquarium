@@ -294,4 +294,63 @@ class AquariumEngineTest {
         for (s in pcm) tailMax = maxOf(tailMax, kotlin.math.abs(s.toInt()))
         assertEquals(0, tailMax)
     }
+
+    @Test
+    fun fishSwimmingNeverRapidlyFlipsAndTurnsSmoothly() {
+        val engine = AquariumEngine(seed = 314159)
+        var prevScale0 = engine.fishes[0].facingScale
+        var prevScale1 = engine.fishes[1].facingScale
+        var maxStepDelta = 0f
+
+        // Simulate 30 seconds at 60 FPS across cruising, carouseling, and surface kiss
+        repeat(1800) { step ->
+            if (step == 300) engine.triggerReunionCarousel()
+            if (step == 900) engine.triggerSurfaceKiss()
+            engine.update(1f / 60f)
+
+            val d0 = kotlin.math.abs(engine.fishes[0].facingScale - prevScale0)
+            val d1 = kotlin.math.abs(engine.fishes[1].facingScale - prevScale1)
+            maxStepDelta = maxOf(maxStepDelta, d0, d1)
+            prevScale0 = engine.fishes[0].facingScale
+            prevScale1 = engine.fishes[1].facingScale
+        }
+
+        // Continuous perspective turning must NEVER jump 2.0 in a single frame (old binary flip was 2.0)
+        assertTrue("Fish turning must be smooth and continuous, max single-frame delta was $maxStepDelta", maxStepDelta < 0.20f)
+        assertTrue(engine.fishes[0].facingScale in -1f..1f)
+        assertTrue(engine.fishes[1].facingScale in -1f..1f)
+    }
+
+    @Test
+    fun messageInABottleFloatsOnSurfaceOpensAndCatalogIsRichAndSafe() {
+        val engine = AquariumEngine(seed = 271828)
+        engine.triggerBottleNow()
+        assertTrue(engine.bottle.active)
+
+        // Advance so bottle floats onto the visible tank surface
+        repeat(300) { engine.update(1f / 60f) }
+        assertTrue(engine.bottle.active)
+        assertTrue(engine.bottle.x.isFinite() && engine.bottle.y.isFinite())
+        assertTrue(kotlin.math.abs(engine.bottle.y - engine.waterSurfaceY) < 12f)
+
+        // Tap right on the bottle to open it
+        val opened = engine.tryOpenBottleAt(engine.bottle.x, engine.bottle.y)
+        assertTrue("Tapping near the floating bottle must open it", opened)
+        assertFalse("Bottle should dissolve into ripples after opening", engine.bottle.active)
+
+        // Verify catalog richness across all 6 categories & all 8 doodle art pieces
+        assertTrue(BottleMessageCatalog.entries.size >= 30)
+        for (cat in BottleCategory.entries) {
+            assertTrue("Category $cat must have entries", BottleMessageCatalog.entries.any { it.category == cat })
+        }
+        for (art in BottleArtKind.entries) {
+            if (art == BottleArtKind.NONE) continue
+            assertTrue("Art kind $art must be represented", BottleMessageCatalog.entries.any { it.artKind == art })
+        }
+        val deck = BottleMessageCatalog.Deck(seed = 42)
+        val first = deck.nextNote()
+        val second = deck.nextNote()
+        assertTrue("Deck should not repeat consecutively", first.id != second.id)
+        assertTrue(first.title.isNotBlank() && first.body.isNotBlank())
+    }
 }

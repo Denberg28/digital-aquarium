@@ -239,6 +239,15 @@ class RhodesSynthCore(
     }
 
     @Synchronized
+    fun triggerBottleChime() {
+        if (rhodesTarget <= 0.01f) return
+        val chimes = currentMusic().chimeHz
+        triggerVoice(chimes[0] * 0.5f, vel = 0.13f, durSec = 3.6f, pan = -0.18f)
+        scheduleDelayedNote(0.14f, chimes[0], vel = 0.11f, durSec = 3.4f, pan = 0.04f)
+        scheduleDelayedNote(0.28f, chimes[min(2, chimes.lastIndex)], vel = 0.095f, durSec = 3.8f, pan = 0.22f)
+    }
+
+    @Synchronized
     fun triggerRippleNote() {
         if (rhodesTarget <= 0.01f) return
         val music = currentMusic()
@@ -645,6 +654,10 @@ class AquariumSoundEngine(context: Context) {
 
     fun playFeedChime() {
         if (rhodesEnabled && running) synth.triggerFeedChime()
+    }
+
+    fun playBottleChime() {
+        if (rhodesEnabled && running) synth.triggerBottleChime()
     }
 
     fun playRippleNote() {

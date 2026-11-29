@@ -25,12 +25,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // UI — Immersive fullscreen OLED Activity hosting AquariumView, subtle matte Gear button & minimal Settings
-class MainActivity : Activity(), GearMenuSheet.Callbacks {
+class MainActivity : Activity(), GearMenuSheet.Callbacks, BottleLetterSheet.Callbacks {
 
     private lateinit var aquariumView: AquariumView
     private lateinit var gearButton: GearIconButton
     private lateinit var gearMenu: GearMenuSheet
+    private lateinit var bottleSheet: BottleLetterSheet
     private lateinit var soundEngine: AquariumSoundEngine
+    private val bottleDeck = BottleMessageCatalog.Deck((System.nanoTime() xor 0xB0771EL).toInt())
     private var settings: AquariumSettings = AquariumSettings()
 
     private val handler = Handler(Looper.getMainLooper())
@@ -79,6 +81,11 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
             onRippleTriggered = {
                 soundEngine.playRippleNote()
             }
+            onBottleTapped = {
+                soundEngine.playBottleChime()
+                if (gearMenu.isShowing()) gearMenu.hideMenu()
+                bottleSheet.showNote(bottleDeck.nextNote())
+            }
             onUserInteraction = {
                 wakeGearButton()
             }
@@ -99,6 +106,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
             contentDescription = "Settings"
             setOnClickListener {
                 wakeGearButton()
+                if (bottleSheet.isShowing()) bottleSheet.hideLetter()
                 if (gearMenu.isShowing()) {
                     gearMenu.hideMenu()
                     scheduleGearAutoDim()
@@ -112,6 +120,12 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         gearMenu = GearMenuSheet(this, this)
         root.addView(
             gearMenu,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        )
+
+        bottleSheet = BottleLetterSheet(this, this)
+        root.addView(
+            bottleSheet,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         )
 
@@ -183,13 +197,27 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (gearMenu.isShowing()) {
+        if (bottleSheet.isShowing()) {
+            bottleSheet.hideLetter()
+            scheduleGearAutoDim()
+        } else if (gearMenu.isShowing()) {
             gearMenu.hideMenu()
             scheduleGearAutoDim()
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
         }
+    }
+
+    // BottleLetterSheet.Callbacks
+    override fun onAnotherBottleRequested() {
+        soundEngine.playBottleChime()
+        bottleSheet.showNote(bottleDeck.nextNote())
+    }
+
+    override fun onLetterClosed() {
+        bottleSheet.hideLetter()
+        scheduleGearAutoDim()
     }
 
     private fun isCurrentlyLandscape(): Boolean =

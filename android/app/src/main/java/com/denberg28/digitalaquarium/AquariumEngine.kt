@@ -66,6 +66,10 @@ class FishEntity {
     var targetX: Float = 320f
     var targetY: Float = 160f
     var facing: Int = 1
+    var facingScale: Float = 1f     // Continuous -1..+1 horizontal turn foreshortening (zero snap-flipping!)
+    var turnBend: Float = 0f        // Natural spine C-curve during graceful turns
+    var turnCooldown: Float = 0f    // Hysteresis dwell preventing rapid flip jitter
+    var glidePhase: Float = 0f      // Biological tail-beat burst-and-glide propulsion phase
     var pitch: Float = 0f
     var hunger: Float = 0.55f
     var swimPhase: Float = 0f
@@ -91,12 +95,26 @@ class BabyFishEntity {
     var targetX: Float = 260f
     var targetY: Float = 160f
     var facing: Int = 1
+    var facingScale: Float = 1f
+    var turnCooldown: Float = 0f
     var departDir: Int = 1
     var pitch: Float = 0f
     var ageSec: Float = 0f
     var scale: Float = 0.36f
     var swimPhase: Float = 0f
     var glowBoost: Float = 0f
+}
+
+// Simulation — Floating glass bottle carrying a random soul-safe letter or doodle art on the water surface
+class BottleEntity {
+    var active: Boolean = false
+    var x: Float = -30f
+    var y: Float = 24f
+    var vx: Float = 9f
+    var dir: Int = 1
+    var tiltRad: Float = 0f
+    var bobPhase: Float = 0f
+    var glowPhase: Float = 0f
 }
 
 class ShellEntity {
@@ -256,6 +274,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     val ripples: Array<RippleEntity> = Array(MAX_RIPPLES) { RippleEntity() }
     val seaweeds: Array<SeaweedEntity> = Array(MAX_SEAWEED) { SeaweedEntity() }
     val motes: Array<MoteEntity> = Array(MAX_MOTES) { MoteEntity() }
+    val bottle: BottleEntity = BottleEntity()
 
     private var rngState: Int = if (seed == 0) 0x51A92026 else seed
     private var ambientBubbleTimer: Float = 1.1f
@@ -267,6 +286,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     // Lively natural cadence for occasional guests (jellyfish, seahorse, turtle, minnows, manta) & cleaners (janitor fish, crab, shrimp)
     private var visitorCooldownTimer: Float = 12f
     private var crawlerCooldownTimer: Float = 18f
+    private var bottleCooldownTimer: Float = 8.5f
     private var lastVisitorKindIdx: Int = -1
     private var lastCrawlerKindIdx: Int = -1
     private var shellRespawnTimer: Float = 14f
@@ -300,6 +320,12 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     }
 
     fun floorY(xU: Float): Float = AquariumCatalog.floorSurfaceY(xU, worldW, worldH, activeTank)
+
+    // Live multi-harmonic water surface wave shared by renderer and floating bottle buoyancy
+    fun surfaceWaveY(xU: Float, t: Float = elapsedSec): Float =
+        waterSurfaceY +
+            sin(xU * 0.022f + t * 1.15f) * 1.45f +
+            sin(xU * 0.048f - t * 0.82f) * 0.55f
 
     fun minSwimY(): Float = waterSurfaceY + 30f
     fun maxSwimY(): Float = (worldH - 58f).coerceAtLeast(minSwimY() + 40f)
@@ -358,6 +384,10 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 crawler.wallPeakY = (crawler.wallPeakY * ry).coerceIn(minY + 6f, maxWallY)
             }
         }
+        if (bottle.active) {
+            bottle.x = (bottle.x * sx).coerceIn(-24f, worldW + 24f)
+            bottle.y = surfaceWaveY(bottle.x) + 1.5f
+        }
         rebuildSeaweedAnchors()
     }
 
@@ -374,6 +404,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         for (r in ripples) r.active = false
         for (v in visitors) v.active = false
         crawler.active = false
+        bottle.active = false
         baby.active = false
         baby.stage = BabyStage.NONE
 
@@ -385,6 +416,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         initShells()
         visitorCooldownTimer = randFloat(10f, 18f)
         crawlerCooldownTimer = randFloat(15f, 24f)
+        bottleCooldownTimer = randFloat(7.5f, 12.5f)
         tankBannerTimer = TANK_BANNER_HOLD_SEC + TANK_BANNER_FADE_SEC
     }
 
@@ -398,6 +430,10 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         f.x = x
         f.y = y
         f.facing = facing
+        f.facingScale = facing.toFloat()
+        f.turnBend = 0f
+        f.turnCooldown = 0.6f
+        f.glidePhase = slot * 2.1f
         f.vx = def.cruiseSpeed * 0.7f * facing
         f.vy = 0f
         f.pitch = 0f
@@ -628,6 +664,21 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         f.stateTimer = 4.5f
     }
 
+    fun tryOpenBottleAt(xU: Float, yU: Float): Boolean {
+        if (!bottle.active || !xU.isFinite() || !yU.isFinite()) return false
+        val d = hypot(xU - bottle.x, yU - bottle.y)
+        if (d > 38f) return false
+        spawnRipple(bottle.x, waterSurfaceY + 1f, 36f, true)
+        spawnBubble(bottle.x - 4f, waterSurfaceY + 8f, 2.5f)
+        spawnBubble(bottle.x + 3f, waterSurfaceY + 11f, 1.9f)
+        spawnBubble(bottle.x, waterSurfaceY + 14f, 2.2f)
+        bottle.active = false
+        bottleCooldownTimer = randFloat(26f, 48f)
+        return true
+    }
+
+    fun triggerBottleNow() = spawnBottle()
+
     fun triggerBabyNow() = spawnBabyFish()
 
     fun triggerVisitor(kind: VisitorKind) = spawnVisitor(kind)
@@ -646,12 +697,50 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         updateAmbientBubbles(dt)
         updateBubbles(dt)
         updateRipples(dt)
+        updateBottle(dt)
         updateCoupleDynamics(dt)
         updateFishes(dt)
         updateBabyFish(dt)
         updateShells(dt)
         updateVisitors(dt)
         updateCrawler(dt)
+    }
+
+    private fun spawnBottle() {
+        val fromLeft = randInt(0, 1) == 0
+        bottle.active = true
+        bottle.dir = if (fromLeft) 1 else -1
+        bottle.x = if (fromLeft) -22f else worldW + 22f
+        bottle.vx = randFloat(7.5f, 11.2f) * bottle.dir
+        bottle.bobPhase = randFloat(0f, 6.283f)
+        bottle.glowPhase = randFloat(0f, 6.283f)
+        bottle.y = surfaceWaveY(bottle.x) + 1.5f
+        bottle.tiltRad = -0.18f * bottle.dir
+    }
+
+    private fun updateBottle(dt: Float) {
+        if (!bottle.active) {
+            bottleCooldownTimer -= dt
+            if (bottleCooldownTimer <= 0f) {
+                spawnBottle()
+            }
+            return
+        }
+        bottle.bobPhase += dt * 1.85f
+        bottle.glowPhase += dt * 1.4f
+        val breezeDrift = floorCurrent * 2.2f
+        bottle.x += (bottle.vx + breezeDrift) * dt
+        val waveY = surfaceWaveY(bottle.x)
+        bottle.y = waveY + 1.8f + sin(bottle.bobPhase) * 1.15f
+        val slope = (surfaceWaveY(bottle.x + 7f) - surfaceWaveY(bottle.x - 7f)) / 14f
+        val targetTilt = (atan2(slope, 1f) + sin(bottle.bobPhase * 0.85f) * 0.14f - 0.12f * bottle.dir)
+            .coerceIn(-0.48f, 0.48f)
+        bottle.tiltRad += (targetTilt - bottle.tiltRad) * min(1f, dt * 4.5f)
+
+        if ((bottle.dir > 0 && bottle.x > worldW + 36f) || (bottle.dir < 0 && bottle.x < -36f)) {
+            bottle.active = false
+            bottleCooldownTimer = randFloat(28f, 54f)
+        }
     }
 
     private fun updateFloorCurrent(dt: Float) {
@@ -818,39 +907,52 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             val f = fishes[idx]
             if (f.state == FishState.CRUISE || f.state == FishState.PAUSE) {
                 f.state = FishState.SURFACE_KISS
-                f.targetX = f.x.coerceIn(64f, worldW - 64f)
+                f.targetX = (f.x + f.facing * randFloat(24f, 48f)).coerceIn(64f, worldW - 64f)
                 f.targetY = waterSurfaceY + 7f
                 f.stateTimer = 4.5f
             }
         }
     }
 
+    // Simulation — Forward-biased graceful arc waypoint picking (matches real live aquarium fish)
     private fun pickNewCruiseTarget(f: FishEntity, slot: Int) {
         val theme = AquariumCatalog.getTank(activeTank)
         val def = AquariumCatalog.getSpecies(f.species)
         val minY = lerp(minSwimY(), maxSwimY(), def.minDepthFrac)
         val maxY = lerp(minSwimY(), maxSwimY(), def.maxDepthFrac)
-        val marginX = min(56f, worldW * 0.14f)
+        val marginX = min(58f, worldW * 0.14f)
+
+        val roomAhead = if (f.facing > 0) (worldW - marginX - f.x) else (f.x - marginX)
+        if (roomAhead > 82f && randInt(0, 99) < 70) {
+            val stride = randFloat(68f, min(roomAhead, worldW * 0.52f).coerceAtLeast(72f))
+            f.targetX = (f.x + f.facing * stride).coerceIn(marginX, worldW - marginX)
+            val dySpan = (maxY - minY) * 0.42f
+            f.targetY = (f.y + randFloat(-dySpan, dySpan)).coerceIn(minY, maxY)
+            return
+        }
 
         if (randInt(0, 99) < 35) {
             val lmIdx = randInt(0, theme.landmarkXFrac.lastIndex)
-            f.targetX = (theme.landmarkXFrac[lmIdx] * worldW + randFloat(-32f, 32f))
+            f.targetX = (theme.landmarkXFrac[lmIdx] * worldW + randFloat(-28f, 28f))
                 .coerceIn(marginX, worldW - marginX)
-            f.targetY = (waterSurfaceY + theme.landmarkYFrac[lmIdx] * (worldH - waterSurfaceY - 36f) + randFloat(-18f, 18f))
+            f.targetY = (waterSurfaceY + theme.landmarkYFrac[lmIdx] * (worldH - waterSurfaceY - 36f) + randFloat(-16f, 16f))
                 .coerceIn(minY, maxY)
         } else {
-            val biasLeft = if (slot == 0) 0.15f else 0.35f
-            val biasRight = if (slot == 0) 0.65f else 0.85f
-            val xFrac = if (randInt(0, 99) < 55) randFloat(biasLeft, biasRight) else randFloat(0.14f, 0.86f)
-            f.targetX = (xFrac * worldW).coerceIn(marginX, worldW - marginX)
+            val goRight = (f.x < worldW * 0.5f)
+            val xMin = if (goRight) max(marginX, worldW * 0.48f) else marginX
+            val xMax = if (goRight) (worldW - marginX) else min(worldW - marginX, worldW * 0.52f)
+            val biasOffset = if (slot == 0) -0.06f else 0.06f
+            f.targetX = (randFloat(xMin, xMax) + biasOffset * worldW).coerceIn(marginX, worldW - marginX)
             f.targetY = randFloat(minY, maxY)
         }
     }
 
+    // Simulation — Smooth hydrodynamic fish steering with look-ahead wall curving & zero instant flip-snapping
     private fun updateFishes(dt: Float) {
         val minY = minSwimY()
         val maxY = maxSwimY()
-        val marginX = min(46f, worldW * 0.12f)
+        val marginX = min(48f, worldW * 0.12f)
+        val wallLookAhead = 56f
 
         for (i in 0 until MAX_FISH) {
             val f = fishes[i]
@@ -859,32 +961,37 @@ class AquariumEngine(seed: Int = 0x51A92026) {
 
             f.hunger = min(1f, f.hunger + 0.008f * dt)
             f.glowBoost = max(0f, f.glowBoost - dt * 0.55f)
+            if (f.turnCooldown > 0f) f.turnCooldown = max(0f, f.turnCooldown - dt)
 
             f.paceTimer -= dt
             if (f.paceTimer <= 0f) {
                 val r = randInt(0, 99)
                 f.pace = when {
-                    r < 34 -> SwimPace.SLOW
-                    r < 80 -> SwimPace.AVERAGE
+                    r < 38 -> SwimPace.SLOW
+                    r < 84 -> SwimPace.AVERAGE
                     else -> SwimPace.FAST
                 }
                 f.paceTimer = when (f.pace) {
-                    SwimPace.SLOW -> randFloat(5.0f, 10.5f)
-                    SwimPace.AVERAGE -> randFloat(4.5f, 8.5f)
-                    SwimPace.FAST -> randFloat(1.8f, 3.6f)
+                    SwimPace.SLOW -> randFloat(5.5f, 11.0f)
+                    SwimPace.AVERAGE -> randFloat(4.8f, 9.0f)
+                    SwimPace.FAST -> randFloat(1.8f, 3.4f)
                 }
             }
             val targetPace = when (f.pace) {
-                SwimPace.SLOW -> 0.56f
-                SwimPace.AVERAGE -> 1.00f
-                SwimPace.FAST -> 1.58f
+                SwimPace.SLOW -> 0.58f
+                SwimPace.AVERAGE -> 0.96f
+                SwimPace.FAST -> 1.45f
             }
-            f.paceMult += (targetPace - f.paceMult) * min(1f, dt * 2.2f)
+            f.paceMult += (targetPace - f.paceMult) * min(1f, dt * 1.8f)
+
+            // Biological burst-and-glide rhythm (subtle natural tail thrust pulse)
+            f.glidePhase += dt * (1.55f + f.paceMult * 0.55f)
+            val glideMod = 0.88f + 0.12f * sin(f.glidePhase)
 
             f.bubbleTimer -= dt
             if (f.bubbleTimer <= 0f) {
                 f.bubbleTimer = randFloat(4.2f, 10.5f)
-                spawnBubble(f.x + f.facing * def.bodyLengthU * 0.45f, f.y - 2f, randFloat(1.6f, 2.9f))
+                spawnBubble(f.x + f.facingScale * def.bodyLengthU * 0.45f, f.y - 2f, randFloat(1.6f, 2.9f))
             }
 
             if (f.hunger >= 0.10f && f.state != FishState.STARTLED) {
@@ -905,8 +1012,8 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 }
             }
 
-            var desiredSpeed = def.cruiseSpeed * f.speedFactor * f.paceMult
-            var steerStrength = 2.6f
+            var desiredSpeed = def.cruiseSpeed * f.speedFactor * f.paceMult * glideMod
+            var steerStrength = 1.95f
 
             when (f.state) {
                 FishState.SEEK_FOOD -> {
@@ -920,7 +1027,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                         f.targetX = p.x
                         f.targetY = p.y
                         desiredSpeed = def.chaseSpeed * f.speedFactor
-                        steerStrength = 5.4f
+                        steerStrength = 3.8f
                         if (hypot(p.x - f.x, p.y - f.y) <= FISH_EAT_RADIUS_U) {
                             p.active = false
                             pelletsEaten++
@@ -928,14 +1035,14 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                             f.glowBoost = 0.85f
                             f.targetPellet = -1
                             f.state = FishState.CRUISE
-                            spawnBubble(f.x + f.facing * def.bodyLengthU * 0.45f, f.y - 3f, 2.4f)
+                            spawnBubble(f.x + f.facingScale * def.bodyLengthU * 0.45f, f.y - 3f, 2.4f)
                             pickNewCruiseTarget(f, i)
                         }
                     }
                 }
                 FishState.SURFACE_KISS -> {
-                    desiredSpeed = def.cruiseSpeed * 1.15f
-                    steerStrength = 3.2f
+                    desiredSpeed = def.cruiseSpeed * 1.05f
+                    steerStrength = 2.4f
                     f.stateTimer -= dt
                     if (f.y <= waterSurfaceY + 11f || f.stateTimer <= 0f) {
                         spawnRipple(f.x + f.facing * 12f, waterSurfaceY + 1f, 26f, false)
@@ -955,13 +1062,13 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                         pickNewCruiseTarget(f, i)
                     } else {
                         val o = fishes[otherIdx]
-                        val cx = ((f.x + o.x) * 0.5f).coerceIn(marginX + 26f, worldW - marginX - 26f)
+                        val cx = ((f.x + o.x) * 0.5f).coerceIn(marginX + 34f, worldW - marginX - 34f)
                         val cy = ((f.y + o.y) * 0.5f).coerceIn(minY + 24f, maxY - 24f)
-                        f.carouselAngle += dt * 1.35f
-                        f.targetX = cx + cos(f.carouselAngle) * 32f
-                        f.targetY = cy + sin(f.carouselAngle) * 18f
-                        desiredSpeed = def.cruiseSpeed * 1.18f
-                        steerStrength = 4.0f
+                        f.carouselAngle += dt * 1.10f
+                        f.targetX = cx + cos(f.carouselAngle) * 38f
+                        f.targetY = cy + sin(f.carouselAngle) * 19f
+                        desiredSpeed = def.cruiseSpeed * 1.08f
+                        steerStrength = 2.8f
                     }
                 }
                 FishState.SOCIAL_FOLLOW -> {
@@ -973,51 +1080,66 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                         pickNewCruiseTarget(f, i)
                     } else {
                         val o = fishes[otherIdx]
-                        f.targetX = (o.x - o.facing * 36f).coerceIn(marginX, worldW - marginX)
+                        f.targetX = (o.x - o.facing * 40f).coerceIn(marginX, worldW - marginX)
                         f.targetY = (o.y + (if (i == 0) -14f else 14f)).coerceIn(minY, maxY)
-                        desiredSpeed = def.cruiseSpeed * 1.05f
-                        steerStrength = 3.1f
+                        desiredSpeed = def.cruiseSpeed * 0.98f
+                        steerStrength = 2.3f
                     }
                 }
                 FishState.STARTLED -> {
-                    desiredSpeed = def.chaseSpeed * 0.92f
-                    steerStrength = 4.6f
+                    desiredSpeed = def.chaseSpeed * 0.88f
+                    steerStrength = 3.4f
                     f.stateTimer -= dt
-                    if (f.stateTimer <= 0f || hypot(f.targetX - f.x, f.targetY - f.y) < 18f) {
+                    if (f.stateTimer <= 0f || hypot(f.targetX - f.x, f.targetY - f.y) < 20f) {
                         f.state = FishState.CRUISE
                         pickNewCruiseTarget(f, i)
                     }
                 }
                 FishState.PAUSE -> {
-                    desiredSpeed = def.cruiseSpeed * 0.20f
-                    steerStrength = 1.6f
+                    desiredSpeed = def.cruiseSpeed * 0.16f
+                    steerStrength = 1.2f
+                    f.targetX = (f.x + f.facing * 24f).coerceIn(marginX, worldW - marginX)
                     f.stateTimer -= dt
                     if (f.stateTimer <= 0f) {
                         f.state = FishState.CRUISE
                         pickNewCruiseTarget(f, i)
-                        f.stateTimer = randFloat(3.0f, 7.5f)
+                        f.stateTimer = randFloat(3.5f, 8.0f)
                     }
                 }
                 FishState.CRUISE -> {
                     f.stateTimer -= dt
-                    if (f.stateTimer <= 0f || hypot(f.targetX - f.x, f.targetY - f.y) < 22f) {
-                        if (randInt(0, 99) < 26) {
+                    if (f.stateTimer <= 0f || hypot(f.targetX - f.x, f.targetY - f.y) < 26f) {
+                        if (randInt(0, 99) < 24) {
                             f.state = FishState.PAUSE
-                            f.stateTimer = randFloat(1.8f, 4.2f)
+                            f.stateTimer = randFloat(1.8f, 3.8f)
                         } else {
                             pickNewCruiseTarget(f, i)
-                            f.stateTimer = randFloat(3.5f, 8.0f)
+                            f.stateTimer = randFloat(4.0f, 8.5f)
                         }
                     }
                 }
             }
 
+            // Natural speed dip while curving through a turn
+            val turnSlow = 0.65f + 0.35f * abs(f.facingScale)
             val dx = f.targetX - f.x
             val dy = f.targetY - f.y
             val dist = hypot(dx, dy).coerceAtLeast(1f)
-            var tvx = (dx / dist) * desiredSpeed
-            var tvy = (dy / dist) * desiredSpeed
+            var tvx = (dx / dist) * desiredSpeed * turnSlow
+            var tvy = (dy / dist) * desiredSpeed * turnSlow
 
+            // Gentle look-ahead glass-wall avoidance so fish curve away smoothly before touching the glass
+            val distLeft = f.x - marginX
+            val distRight = (worldW - marginX) - f.x
+            if (distLeft < wallLookAhead && tvx < 0f) {
+                val u = 1f - (distLeft / wallLookAhead).coerceIn(0f, 1f)
+                tvx += (u * u) * desiredSpeed * 1.45f
+            } else if (distRight < wallLookAhead && tvx > 0f) {
+                val u = 1f - (distRight / wallLookAhead).coerceIn(0f, 1f)
+                tvx -= (u * u) * desiredSpeed * 1.45f
+            }
+
+            // Gentle personal-space cushion (vertical bias preferred so fish glide past without flipping)
             val other = fishes[1 - i]
             if (other.active && f.state != FishState.SEEK_FOOD) {
                 val sx = f.x - other.x
@@ -1025,10 +1147,13 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 val sd = hypot(sx, sy)
                 if (sd in 0.5f..FISH_PERSONAL_SPACE_U) {
                     val push = (FISH_PERSONAL_SPACE_U - sd) / FISH_PERSONAL_SPACE_U
-                    tvx += (sx / sd) * push * 26f
-                    tvy += (sy / sd) * push * 20f
+                    tvx += (sx / sd) * push * 12f
+                    tvy += (sy / sd) * push * 22f
                 }
             }
+
+            // Subtle ambient water-current drift
+            tvx += floorCurrent * 4.5f
 
             f.vx += (tvx - f.vx) * min(1f, dt * steerStrength)
             f.vy += (tvy - f.vy) * min(1f, dt * steerStrength)
@@ -1037,21 +1162,47 @@ class AquariumEngine(seed: Int = 0x51A92026) {
 
             if (f.x < marginX) {
                 f.x = marginX
-                if (f.vx < 0f) f.vx = -f.vx * 0.4f
+                if (f.vx < 0f) f.vx = 4f
             } else if (f.x > worldW - marginX) {
                 f.x = worldW - marginX
-                if (f.vx > 0f) f.vx = -f.vx * 0.4f
+                if (f.vx > 0f) f.vx = -4f
             }
             val upperLimit = if (f.state == FishState.SURFACE_KISS) waterSurfaceY + 6f else minY
             f.y = f.y.coerceIn(upperLimit, maxY)
 
-            if (abs(f.vx) > 4.5f) {
-                f.facing = if (f.vx >= 0f) 1 else -1
+            // Hysteresis facing commitment: only change facing on decisive reverse motion & outside dwell cooldown
+            val flipThreshold = if (f.state == FishState.SEEK_FOOD) 8.5f else 11.5f
+            val canTurn = (f.turnCooldown <= 0f || f.state == FishState.SEEK_FOOD) &&
+                f.state != FishState.PAUSE && f.state != FishState.SURFACE_KISS
+            if (canTurn) {
+                if (f.facing > 0 && f.vx < -flipThreshold) {
+                    f.facing = -1
+                    f.turnCooldown = if (f.state == FishState.SEEK_FOOD) 0.35f else 0.90f
+                } else if (f.facing < 0 && f.vx > flipThreshold) {
+                    f.facing = 1
+                    f.turnCooldown = if (f.state == FishState.SEEK_FOOD) 0.35f else 0.90f
+                }
             }
+
+            // Smooth continuous 3D horizontal turn foreshortening (-1..+1 over ~0.42s — zero 1-frame snap-mirror!)
+            val turnRate = if (f.state == FishState.SEEK_FOOD) 6.2f else 4.4f
+            val targetFacingScale = f.facing.toFloat()
+            val deltaScale = targetFacingScale - f.facingScale
+            val maxStep = turnRate * dt
+            f.facingScale = if (abs(deltaScale) <= maxStep) {
+                targetFacingScale
+            } else {
+                f.facingScale + (if (deltaScale > 0f) maxStep else -maxStep)
+            }
+            val midTurnAmt = (1f - abs(f.facingScale)).coerceIn(0f, 1f)
+            val turnSign = if (deltaScale >= 0f) 1f else -1f
+            val targetBend = midTurnAmt * turnSign * 6.5f
+            f.turnBend += (targetBend - f.turnBend) * min(1f, dt * 8.0f)
+
             val speed = hypot(f.vx, f.vy)
-            val targetPitch = if (speed > 4f) (f.vy / speed).coerceIn(-0.42f, 0.42f) else 0f
-            f.pitch += (targetPitch - f.pitch) * min(1f, dt * 5.0f)
-            f.swimPhase += dt * (4.4f + speed * 0.085f)
+            val targetPitch = if (speed > 5f) (f.vy / speed).coerceIn(-0.38f, 0.38f) else 0f
+            f.pitch += (targetPitch - f.pitch) * min(1f, dt * 3.8f)
+            f.swimPhase += dt * (3.9f + speed * 0.075f)
         }
     }
 
@@ -1069,6 +1220,8 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         baby.vx = 18f
         baby.vy = 0f
         baby.facing = 1
+        baby.facingScale = 1f
+        baby.turnCooldown = 0.6f
         baby.departDir = if (randInt(0, 1) == 0) 1 else -1
         baby.ageSec = 0f
         baby.scale = 0.36f
@@ -1090,6 +1243,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
 
         baby.ageSec += dt
         baby.glowBoost = max(0f, baby.glowBoost - dt * 0.5f)
+        if (baby.turnCooldown > 0f) baby.turnCooldown = max(0f, baby.turnCooldown - dt)
         val growFrac = (baby.ageSec / 76f).coerceIn(0f, 1f)
         baby.scale = 0.36f + growFrac * 0.42f
 
@@ -1100,12 +1254,12 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         }
 
         val parent = fishes[0]
-        var speed = 34f
+        var speed = 32f
         when (baby.stage) {
             BabyStage.HATCHLING -> {
                 baby.targetX = (parent.x - parent.facing * 26f).coerceIn(36f, worldW - 36f)
                 baby.targetY = (parent.y + 12f).coerceIn(minSwimY(), maxSwimY())
-                speed = 32f
+                speed = 30f
             }
             BabyStage.JUVENILE -> {
                 var pelletIdx = -1
@@ -1123,7 +1277,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                     val p = pellets[pelletIdx]
                     baby.targetX = p.x
                     baby.targetY = p.y
-                    speed = 62f
+                    speed = 58f
                     if (bestD <= 15f) {
                         p.active = false
                         pelletsEaten++
@@ -1138,7 +1292,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             BabyStage.DEPARTING -> {
                 baby.targetX = if (baby.departDir > 0) worldW + 70f else -70f
                 baby.targetY = lerp(minSwimY(), maxSwimY(), 0.38f)
-                speed = 46f
+                speed = 44f
                 if (baby.x > worldW + 48f || baby.x < -48f) {
                     baby.active = false
                     baby.stage = BabyStage.NONE
@@ -1152,14 +1306,26 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         val dx = baby.targetX - baby.x
         val dy = baby.targetY - baby.y
         val d = hypot(dx, dy).coerceAtLeast(1f)
-        baby.vx += ((dx / d) * speed - baby.vx) * min(1f, dt * 3.4f)
-        baby.vy += ((dy / d) * speed - baby.vy) * min(1f, dt * 3.4f)
+        baby.vx += ((dx / d) * speed - baby.vx) * min(1f, dt * 2.6f)
+        baby.vy += ((dy / d) * speed - baby.vy) * min(1f, dt * 2.6f)
         baby.x += baby.vx * dt
         baby.y = (baby.y + baby.vy * dt).coerceIn(minSwimY(), maxSwimY())
-        if (abs(baby.vx) > 3.5f) baby.facing = if (baby.vx >= 0f) 1 else -1
+        if (baby.turnCooldown <= 0f) {
+            if (baby.facing > 0 && baby.vx < -8.5f) {
+                baby.facing = -1
+                baby.turnCooldown = 0.70f
+            } else if (baby.facing < 0 && baby.vx > 8.5f) {
+                baby.facing = 1
+                baby.turnCooldown = 0.70f
+            }
+        }
+        val bDelta = baby.facing.toFloat() - baby.facingScale
+        val bStep = 5.0f * dt
+        baby.facingScale = if (abs(bDelta) <= bStep) baby.facing.toFloat() else baby.facingScale + (if (bDelta > 0f) bStep else -bStep)
+
         val sp = hypot(baby.vx, baby.vy)
-        baby.pitch += ((if (sp > 3f) (baby.vy / sp).coerceIn(-0.4f, 0.4f) else 0f) - baby.pitch) * min(1f, dt * 5f)
-        baby.swimPhase += dt * (5.6f + sp * 0.10f)
+        baby.pitch += ((if (sp > 4f) (baby.vy / sp).coerceIn(-0.36f, 0.36f) else 0f) - baby.pitch) * min(1f, dt * 4f)
+        baby.swimPhase += dt * (5.0f + sp * 0.09f)
     }
 
     private fun updateShells(dt: Float) {
