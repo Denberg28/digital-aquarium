@@ -42,7 +42,7 @@ void SerialCli::printHelp() {
   Serial.println(F("  status            - print firmware, FPS, heap, fish, pellets, counters"));
   Serial.println(F("  feed [x]          - drop food cluster at optional X (default 240)"));
   Serial.println(F("  tap <x> <y>       - simulate water tap at (x, y)"));
-  Serial.println(F("  bright <20-255>   - set PWM backlight brightness"));
+  Serial.println(F("  bright <8-255>    - set PWM backlight brightness (also left-edge swipe)"));
   Serial.println(F("  cal               - run interactive 4-corner touch calibration"));
   Serial.println(F("  unlock <0-3>      - unlock species locally (marketplace hook test)"));
   Serial.println(F("  add <0-3>         - add unlocked species fish to tank"));

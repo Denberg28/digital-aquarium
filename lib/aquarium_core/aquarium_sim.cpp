@@ -78,7 +78,10 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
   const bool valid = isSaveDataValid(save);
   const AquariumSaveData effective = valid ? save : makeDefaultSaveData(default_backlight);
 
-  backlight_level_ = effective.backlight_level;
+  backlight_level_ = std::max(config::BACKLIGHT_MIN_LEVEL, effective.backlight_level);
+  backlight_norm_ = config::backlightPwmToNorm(backlight_level_);
+  brightness_hud_hold_ = 0.0f;
+  brightness_hud_alpha_ = 0.0f;
   total_feeds_ = effective.total_feeds;
   pellets_eaten_ = effective.pellets_eaten;
   unlocked_species_mask_ = effective.unlocked_species_mask | kStarterUnlockedMask;
@@ -564,12 +567,33 @@ bool AquariumSim::addFish(SpeciesId id) {
   return false;
 }
 
-void AquariumSim::setBacklightLevel(uint8_t level) {
-  const uint8_t clamped = std::max<uint8_t>(20, level);
+void AquariumSim::setBacklightLevel(uint8_t level, bool show_hud) {
+  const uint8_t clamped = std::max(config::BACKLIGHT_MIN_LEVEL, level);
+  backlight_norm_ = config::backlightPwmToNorm(clamped);
   if (backlight_level_ != clamped) {
     backlight_level_ = clamped;
     state_dirty_ = true;
   }
+  if (show_hud) {
+    brightness_hud_hold_ = config::BRIGHTNESS_HUD_HOLD_SEC;
+    brightness_hud_alpha_ = 1.0f;
+  }
+}
+
+uint8_t AquariumSim::adjustBacklightBySwipe(int16_t delta_y) {
+  // Positive delta_y = swipe up (brighter), negative = swipe down (dimmer).
+  // Perceptual gamma mapping gives ultra-fine dark-room control to eliminate IPS backlight bleed.
+  backlight_norm_ = clampFloat(
+      backlight_norm_ + static_cast<float>(delta_y) / config::BRIGHTNESS_SWIPE_SPAN_PX,
+      0.0f, 1.0f);
+  const uint8_t new_pwm = config::backlightNormToPwm(backlight_norm_);
+  if (backlight_level_ != new_pwm) {
+    backlight_level_ = new_pwm;
+    state_dirty_ = true;
+  }
+  brightness_hud_hold_ = config::BRIGHTNESS_HUD_HOLD_SEC;
+  brightness_hud_alpha_ = 1.0f;
+  return backlight_level_;
 }
 
 AquariumSaveData AquariumSim::exportSaveData() const {
@@ -603,6 +627,14 @@ void AquariumSim::step(uint32_t dt_ms) {
   const uint32_t clamped_ms = std::min(dt_ms, config::MAX_FRAME_DT_MS);
   const float dt = static_cast<float>(clamped_ms) * 0.001f;
   elapsed_sec_ += dt;
+
+  // Fade away the left-edge brightness indicator bar cleanly back to 0 alpha after release.
+  if (brightness_hud_hold_ > 0.0f) {
+    brightness_hud_hold_ = std::max(0.0f, brightness_hud_hold_ - dt);
+  } else if (brightness_hud_alpha_ > 0.0f) {
+    brightness_hud_alpha_ =
+        std::max(0.0f, brightness_hud_alpha_ - dt / config::BRIGHTNESS_HUD_FADE_SEC);
+  }
 
   updateRipples(dt);
   updatePellets(dt);
@@ -1716,6 +1748,12 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
     const int16_t cx = static_cast<int16_t>(crawler_.x);
     const int16_t cy = static_cast<int16_t>(crawler_.y);
     markTileRect(out_rows, cx - 26, cy - 20, cx + 26, cy + 14);
+  }
+
+  if (brightness_hud_alpha_ > 0.01f) {
+    // Narrow far-left strip enclosing sun icon + vertical brightness capsule (only tile col 0).
+    markTileRect(out_rows, config::BRIGHTNESS_BAR_X - 10, config::BRIGHTNESS_BAR_TOP_Y - 22,
+                 config::BRIGHTNESS_BAR_X + 10, config::BRIGHTNESS_BAR_BOTTOM_Y + 6);
   }
 }
 

@@ -34,12 +34,15 @@ class AquariumSim {
   bool isSpeciesUnlocked(SpeciesId id) const;
   bool addFish(SpeciesId id);
 
-  // Persistence helpers
+  // Persistence & brightness HUD helpers
   AquariumSaveData exportSaveData() const;
   bool isStateDirty() const { return state_dirty_; }
   void clearStateDirty() { state_dirty_ = false; }
-  void setBacklightLevel(uint8_t level);
+  void setBacklightLevel(uint8_t level, bool show_hud = false);
+  uint8_t adjustBacklightBySwipe(int16_t delta_y);
   uint8_t backlightLevel() const { return backlight_level_; }
+  float backlightNorm() const { return backlight_norm_; }
+  float brightnessHudAlpha() const { return brightness_hud_alpha_; }
 
   // Rendering helpers
   void computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool include_kelp = true,
@@ -113,7 +116,10 @@ class AquariumSim {
   float next_shell_sec_ = 14.0f;
   uint8_t last_baby_color_ = 0;
 
-  uint8_t backlight_level_ = 190;
+  uint8_t backlight_level_ = 150;
+  float backlight_norm_ = 0.72f;
+  float brightness_hud_hold_ = 0.0f;
+  float brightness_hud_alpha_ = 0.0f;
   uint32_t total_feeds_ = 0;
   uint32_t pellets_eaten_ = 0;
   uint32_t unlocked_species_mask_ = kStarterUnlockedMask;

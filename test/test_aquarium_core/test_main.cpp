@@ -511,6 +511,79 @@ void test_surface_kiss_mouth_bubbles_and_living_motes() {
   }
 }
 
+// Input & UI — Left-edge vertical swipe adjusts gamma-curved brightness, wakes fade-away HUD,
+// preserves normal left-side tap feeding when not swiping, and fades cleanly back to 0 alpha
+void test_left_edge_brightness_swipe_and_hud_fade() {
+  AquariumSim sim;
+  sim.init(11223u, 150);
+  TouchFilter filter;
+  filter.reset();
+
+  // HUD starts hidden at boot (zero glare/bleed).
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sim.brightnessHudAlpha());
+  const uint8_t start_bl = sim.backlightLevel();
+
+  // 1) Quick tap inside left edge (x=30, y=50) without vertical swipe -> feeds cleanly on lift!
+  filter.update(true, 30, 50, 100);  // Sample #0 discarded
+  filter.update(true, 30, 50, 115);
+  filter.update(true, 31, 51, 130);
+  TouchEvent ev = filter.update(true, 30, 50, 160);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
+  ev = filter.update(false, 0, 0, 180);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::FeedUpperZone),
+                          static_cast<uint8_t>(ev.action));
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sim.brightnessHudAlpha());
+
+  // 2) Vertical swipe DOWN along left edge (y=80 -> y=240) -> locks into BrightnessDrag & dims smoothly!
+  filter.update(true, 22, 80, 500);  // Sample #0 discarded
+  filter.update(true, 22, 80, 516);
+  filter.update(true, 22, 82, 532);
+  bool saw_drag = false;
+  for (int step_i = 1; step_i <= 16; ++step_i) {
+    const int16_t sy = static_cast<int16_t>(80 + step_i * 10);
+    ev = filter.update(true, 24, sy, static_cast<uint32_t>(540 + step_i * 16));
+    if (ev.action == TouchAction::BrightnessDrag) {
+      saw_drag = true;
+      sim.adjustBacklightBySwipe(ev.delta_y);
+    }
+    // Must NEVER accidentally emit FeedUpperZone or RippleLowerTank while dragging!
+    TEST_ASSERT_NOT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::FeedUpperZone),
+                                static_cast<uint8_t>(ev.action));
+    TEST_ASSERT_NOT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::RippleLowerTank),
+                                static_cast<uint8_t>(ev.action));
+  }
+  ev = filter.update(false, 0, 0, 900);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(TouchAction::None), static_cast<uint8_t>(ev.action));
+
+  TEST_ASSERT_TRUE(saw_drag);
+  TEST_ASSERT_TRUE(sim.backlightLevel() < start_bl);
+  TEST_ASSERT_TRUE(sim.backlightLevel() >= config::BACKLIGHT_MIN_LEVEL);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 1.0f, sim.brightnessHudAlpha());
+  TEST_ASSERT_TRUE(sim.isStateDirty());
+
+  // Verify HUD marks col 0 dirty tiles while visible.
+  uint16_t hud_tiles[config::TILE_ROWS]{};
+  sim.computeDirtyTiles(hud_tiles, false, false);
+  bool col0_marked = false;
+  for (uint8_t r = 4; r <= 14; ++r) {
+    if ((hud_tiles[r] & 1u) != 0u) {
+      col0_marked = true;
+    }
+  }
+  TEST_ASSERT_TRUE(col0_marked);
+
+  // 3) Vertical swipe UP increases brightness cleanly back up.
+  const uint8_t dimmed_bl = sim.backlightLevel();
+  sim.adjustBacklightBySwipe(90);
+  TEST_ASSERT_TRUE(sim.backlightLevel() > dimmed_bl);
+
+  // 4) After hold + fade time (~2.6 s), HUD fades cleanly to 0.0f leaving zero screen residue.
+  for (int f = 0; f < 90; ++f) {
+    sim.step(33);
+  }
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.0f, sim.brightnessHudAlpha());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_initializes_starter_fauna);
@@ -523,6 +596,7 @@ int main() {
   RUN_TEST(test_passing_visitors_and_crawlers_lifecycle_and_rarity);
   RUN_TEST(test_affectionate_couple_baby_lifecycle_shells_and_swim_paces);
   RUN_TEST(test_surface_kiss_mouth_bubbles_and_living_motes);
+  RUN_TEST(test_left_edge_brightness_swipe_and_hud_fade);
   RUN_TEST(test_endurance_and_large_dt_clamping);
   return UNITY_END();
 }

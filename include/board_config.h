@@ -4,7 +4,7 @@
 
 // Fallback version macro when building outside PlatformIO (e.g. Arduino IDE)
 #ifndef AQUARIUM_VERSION
-#define AQUARIUM_VERSION "0.1.0-rc.8"
+#define AQUARIUM_VERSION "0.1.0-rc.9"
 #endif
 
 namespace board {
@@ -42,12 +42,12 @@ constexpr uint32_t TOUCH_SPI_HZ = 2500000;
 constexpr uint32_t TOUCH_POLL_INTERVAL_MS = 16;  // ~60 Hz IRQ-gated polling avoids shared-SPI contention
 
 // Hardware — Backlight PWM settings
-// Edit BACKLIGHT_DEFAULT (20..255) to tune default room brightness; kept gentle for a relaxing desk tank.
+// Lower floor (8) and gentle default (150) eliminate IPS edge backlight bleed on pure-black water.
 constexpr uint32_t BACKLIGHT_PWM_FREQ_HZ = 5000;
 constexpr uint8_t BACKLIGHT_PWM_CHANNEL = 0;
-constexpr uint8_t BACKLIGHT_MIN = 20;
+constexpr uint8_t BACKLIGHT_MIN = 8;
 constexpr uint8_t BACKLIGHT_MAX = 255;
-constexpr uint8_t BACKLIGHT_DEFAULT = 195;
+constexpr uint8_t BACKLIGHT_DEFAULT = 150;
 
 // Hardware — Default resistive touch calibration bounds (raw 12-bit XPT2046 ADC values)
 // On E32R40T in landscape rotation 1, raw Y maps to screen X and is inverted (3850 -> 260)

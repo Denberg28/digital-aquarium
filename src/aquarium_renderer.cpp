@@ -165,6 +165,7 @@ void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   drawPellets(dst, origin_x, origin_y, width, sim);
   drawFishes(dst, origin_x, origin_y, width, sim);
   drawBabyFish(dst, origin_x, origin_y, width, sim);
+  drawBrightnessBar(dst, origin_x, origin_y, width, sim);
 }
 
 // UI — Pure ink-black water backdrop, shimmering surface wave, spider driftwood, and sloped substrate
@@ -843,6 +844,57 @@ void AquariumRenderer::drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, 
   dst.fillCircle(ex, ey, eye_rad, accent_col);
   if (eye_rad >= 3) {
     dst.fillCircle(ex, ey, eye_rad - 2, eye_hole);
+  }
+}
+
+// UI — Minimal anti-bleed fade-away left-edge brightness bar & sun icon
+// Renders strictly inside dirty tile col 0 while fading; vanishes to 0 pixels on pure black water.
+void AquariumRenderer::drawBrightnessBar(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                         int16_t width, const aquarium::AquariumSim& sim) {
+  const float alpha = sim.brightnessHudAlpha();
+  if (alpha <= 0.01f) {
+    return;
+  }
+
+  const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
+  const int16_t region_right = origin_x + width;
+  const int16_t cx_w = config::BRIGHTNESS_BAR_X;
+  const int16_t top_w = config::BRIGHTNESS_BAR_TOP_Y;
+  const int16_t bot_w = config::BRIGHTNESS_BAR_BOTTOM_Y;
+
+  if (region_right < cx_w - 10 || origin_x > cx_w + 10 ||
+      region_bottom < top_w - 22 || origin_y > bot_w + 6) {
+    return;
+  }
+
+  const uint16_t track_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_HUD_TRACK, alpha);
+  const uint16_t border_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_HUD_BORDER, alpha);
+  const uint16_t fill_col = blendRgb888To565(config::COLOR_BG_BOTTOM, config::COLOR_HUD_FILL, alpha);
+  const uint16_t cap_col = blendRgb888To565(config::COLOR_BG_BOTTOM, 0xE8FFFFu, alpha);
+
+  const int32_t cx = cx_w - origin_x;
+  const int32_t top = top_w - origin_y;
+  const int32_t bar_h = bot_w - top_w;
+
+  // 1) Minimalist sun ring icon cleanly above the capsule.
+  const int32_t sun_y = top - 12;
+  dst.drawCircle(cx, sun_y, 3, fill_col);
+  dst.drawFastVLine(cx, sun_y - 6, 2, border_col);
+  dst.drawFastVLine(cx, sun_y + 5, 2, border_col);
+  dst.drawFastHLine(cx - 6, sun_y, 2, border_col);
+  dst.drawFastHLine(cx + 5, sun_y, 2, border_col);
+
+  // 2) Recessed dark capsule & thin outline (zero bright glare/bleed).
+  dst.fillRoundRect(cx - 4, top, 9, bar_h, 4, track_col);
+  dst.drawRoundRect(cx - 4, top, 9, bar_h, 4, border_col);
+
+  // 3) Crisp neon cyan level fill rising proportionally to perceptual backlightNorm().
+  const int32_t inner_h = bar_h - 4;
+  const int32_t fill_h = static_cast<int32_t>(std::lround(sim.backlightNorm() * static_cast<float>(inner_h)));
+  if (fill_h > 0) {
+    const int32_t fill_y = (bot_w - 2 - fill_h) - origin_y;
+    dst.fillRoundRect(cx - 2, fill_y, 5, fill_h, 2, fill_col);
+    dst.drawFastHLine(cx - 1, fill_y, 3, cap_col);
   }
 }
 

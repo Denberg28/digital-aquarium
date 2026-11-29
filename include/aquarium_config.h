@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 namespace config {
@@ -48,6 +49,9 @@ constexpr uint32_t COLOR_VISITOR_MANTA = 0x38D6FF;   // Crisp electric-aqua pass
 constexpr uint32_t COLOR_CRAWLER_CRAB = 0xFF6E7E;    // Vivid coral-pink floor crab
 constexpr uint32_t COLOR_CRAWLER_SHRIMP = 0xFFD466;  // Crisp golden glass shrimp
 constexpr uint32_t COLOR_MOTE = 0x286E8C;            // Subtle crisp floating water dust motes
+constexpr uint32_t COLOR_HUD_TRACK = 0x06131D;       // Subtle dark recessed brightness track
+constexpr uint32_t COLOR_HUD_BORDER = 0x1F5673;      // Crisp thin anti-bleed track outline
+constexpr uint32_t COLOR_HUD_FILL = 0x26D8FF;        // Crisp neon cyan brightness level bar
 
 // UI — Natural Iwagumi sloped substrate contour (gentle mounds under stone clusters, open center valley)
 inline int16_t floorSurfaceY(int16_t x) {
@@ -68,13 +72,48 @@ constexpr float STROKE_HERO_PX = 1.65f;            // Hero adult bold kinetic-bo
 constexpr float STROKE_MEDIUM_PX = 1.30f;          // Companion fish, kelp, jelly, manta, crawlers (~2.6 px)
 constexpr float STROKE_FINE_PX = 0.95f;            // Newborn baby fish, minnows, bottom seashells (~1.9 px)
 
-// Input — Touch feeding zone and debounce timing
+// Input — Touch feeding zone, debounce timing, and left-edge vertical brightness swipe
 // Tapping anywhere from y=0 down to FEED_ZONE_MAX_Y drops food aligned under your finger.
 // Tapping below FEED_ZONE_MAX_Y creates a gentle water ripple without spawning food.
-constexpr int16_t FEED_ZONE_MAX_Y = 128;          // Top ~40% of 320 px screen
-constexpr uint32_t TOUCH_DEBOUNCE_MS = 40;        // Minimum hold/filter window (ms)
-constexpr uint32_t FEED_TAP_COOLDOWN_MS = 260;    // Prevents pellet flood on sustained press (ms)
-constexpr uint32_t RIPPLE_TAP_COOLDOWN_MS = 220;  // Cooldown for lower-tank curiosity ripple (ms)
+// Swiping vertically along the left edge (x <= BRIGHTNESS_ZONE_MAX_X) adjusts PWM backlight
+// smoothly with a fade-away indicator bar to eliminate IPS backlight bleed in dim rooms.
+constexpr int16_t FEED_ZONE_MAX_Y = 128;              // Top ~40% of 320 px screen
+constexpr uint32_t TOUCH_DEBOUNCE_MS = 40;            // Minimum hold/filter window (ms)
+constexpr uint32_t FEED_TAP_COOLDOWN_MS = 260;        // Prevents pellet flood on sustained press (ms)
+constexpr uint32_t RIPPLE_TAP_COOLDOWN_MS = 220;      // Cooldown for lower-tank curiosity ripple (ms)
+
+constexpr int16_t BRIGHTNESS_ZONE_MAX_X = 64;         // Left-edge swipe activation strip (px)
+constexpr int16_t BRIGHTNESS_SWIPE_THRESHOLD_PX = 10; // Vertical drag distance to lock brightness mode
+constexpr float BRIGHTNESS_SWIPE_SPAN_PX = 190.0f;    // Vertical swipe distance for 0% -> 100% range
+constexpr int16_t BRIGHTNESS_BAR_X = 14;              // Center X of minimal fade-away left bar (px)
+constexpr int16_t BRIGHTNESS_BAR_TOP_Y = 64;          // Top of bar (clear of water surface)
+constexpr int16_t BRIGHTNESS_BAR_BOTTOM_Y = 244;      // Bottom of bar (clear of glass CO2 diffuser)
+constexpr float BRIGHTNESS_HUD_HOLD_SEC = 1.5f;       // Hold time after swipe release before fade (sec)
+constexpr float BRIGHTNESS_HUD_FADE_SEC = 0.85f;      // Smooth fade-out duration to 0 px (sec)
+
+// UI — Perceptual gamma-curved backlight PWM mapping (eliminates dark-room IPS backlight bleed)
+constexpr uint8_t BACKLIGHT_MIN_LEVEL = 8;            // Ultra-dim safe floor (visible, zero edge bleed)
+constexpr uint8_t BACKLIGHT_MAX_LEVEL = 255;          // Full daytime brightness
+constexpr float BACKLIGHT_GAMMA = 1.8f;               // Fine perceptual resolution in low-brightness range
+
+inline uint8_t backlightNormToPwm(float norm) {
+  const float u = (norm < 0.0f) ? 0.0f : (norm > 1.0f ? 1.0f : norm);
+  const float curved = std::pow(u, BACKLIGHT_GAMMA);
+  const float pwm = static_cast<float>(BACKLIGHT_MIN_LEVEL) +
+                    curved * static_cast<float>(BACKLIGHT_MAX_LEVEL - BACKLIGHT_MIN_LEVEL);
+  const int32_t rounded = static_cast<int32_t>(pwm + 0.5f);
+  if (rounded < BACKLIGHT_MIN_LEVEL) return BACKLIGHT_MIN_LEVEL;
+  if (rounded > BACKLIGHT_MAX_LEVEL) return BACKLIGHT_MAX_LEVEL;
+  return static_cast<uint8_t>(rounded);
+}
+
+inline float backlightPwmToNorm(uint8_t pwm) {
+  if (pwm <= BACKLIGHT_MIN_LEVEL) return 0.0f;
+  if (pwm >= BACKLIGHT_MAX_LEVEL) return 1.0f;
+  const float lin = static_cast<float>(pwm - BACKLIGHT_MIN_LEVEL) /
+                    static_cast<float>(BACKLIGHT_MAX_LEVEL - BACKLIGHT_MIN_LEVEL);
+  return std::pow(lin, 1.0f / BACKLIGHT_GAMMA);
+}
 
 // Simulation — Frame pacing and bounded entity pools
 // Fixed pool sizes guarantee zero runtime heap allocations and bounded CPU/SPI load.

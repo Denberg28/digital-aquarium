@@ -50,6 +50,8 @@ class AquariumRenderer {
                   const aquarium::AquariumSim& sim);
   void drawBabyFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                     const aquarium::AquariumSim& sim);
+  void drawBrightnessBar(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                         const aquarium::AquariumSim& sim);
   void drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                             float world_x, float world_y, int8_t facing, float pitch,
                             float swim_phase, float body_length_px, float body_height_px,

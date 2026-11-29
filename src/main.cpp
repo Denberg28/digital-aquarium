@@ -157,6 +157,9 @@ void pollTouchInput(uint32_t now_ms) {
     g_sim.feedAt(ev.x, ev.y);
   } else if (ev.action == aquarium::TouchAction::RippleLowerTank) {
     g_sim.tapWaterAt(ev.x, ev.y);
+  } else if (ev.action == aquarium::TouchAction::BrightnessDrag) {
+    const uint8_t level = g_sim.adjustBacklightBySwipe(ev.delta_y);
+    g_display.setBrightness(level);
   }
 }
 
@@ -223,7 +226,7 @@ void loop() {
   hw::CliActions cli_actions{};
   g_cli.poll(g_sim, g_touch_filter, g_fps_x10, ESP.getFreeHeap(), cli_actions);
   if (cli_actions.backlight_changed) {
-    g_sim.setBacklightLevel(cli_actions.new_backlight);
+    g_sim.setBacklightLevel(cli_actions.new_backlight, true);
     g_display.setBrightness(g_sim.backlightLevel());
   }
   if (cli_actions.request_reset_save) {

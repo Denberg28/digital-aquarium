@@ -3,6 +3,15 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.9] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Added (Left-Edge Vertical Brightness Swipe & Anti-Bleed Fade-Away Bar)
+- **Left-edge vertical brightness swipe (`TouchAction::BrightnessDrag`)**: Swiping vertically along the left edge (`x <= 64 px`, `>= 10 px` vertical movement) smoothly adjusts hardware PWM backlight brightness relative to its current level (swipe UP = brighter, swipe DOWN = dimmer) with median-of-3 lift-glitch filtering and automatic NVS persistence (debounced to protect flash). Quick taps along the left edge without vertical movement still feed fish or spawn water ripples cleanly on lift (zero dead zone).
+- **Anti-bleed perceptual gamma dimming**: Lowered safe backlight floor to `BACKLIGHT_MIN = 8` (default `150`) with a perceptual **gamma 1.8 curve** (`config::backlightNormToPwm()` / `backlightPwmToNorm()`), giving ultra-fine dark-room dimming control that eliminates IPS/TFT edge backlight bleed against pure ink-black water.
+- **Minimal fade-away background brightness bar (`AquariumRenderer::drawBrightnessBar()`)**: Displays a slim recessed obsidian-and-cyan pill (`x = 14`, `y = 64..244`, clear of both the water surface and corner glass CO₂ diffuser) topped with a tiny sun ring icon; holds for `1.5 s` after release and smoothly fades to `0.0` alpha over `0.85 s`. Scoped strictly to dirty tile column 0 so `prev | curr` erases every pixel back to pure `0x000000` black with zero ghosting or glare bleed.
+
+---
+
 ## [0.1.0-rc.8] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Added & Refined (Natural Couple Independence & Iwagumi Nature Aquascape)

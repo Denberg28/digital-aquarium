@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.1.0-rc.9` (2026-11-28)
+- **Changes**: Added left-edge vertical brightness swipe (`TouchAction::BrightnessDrag` in `x <= 64 px`, `>= 10 px` vertical drag, median-filtered relative deltas, release-tap fallback so tapping the left edge still feeds/ripples), anti-bleed perceptual gamma `1.8` PWM mapping (`BACKLIGHT_MIN = 8`, `BACKLIGHT_DEFAULT = 150`), debounced NVS persistence, and a minimal fade-away left brightness bar (`AquariumRenderer::drawBrightnessBar()`, `1.5 s` hold + `0.85 s` fade to pure `0x000000` black, dirty-tile col 0 only).
+- **Native test run (`pio test -e native`)**: **PASS** — 12/12 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), including new `test_left_edge_brightness_swipe_and_hud_fade`.
+- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `8.9%` = `29,116 B`, Flash `34.1%` = `447,333 B`).
+- **HIL Status (`v0.1.0-rc.9`)**: **NOT TESTED** on physical hardware yet (pending user flash & dark-room anti-bleed check — Test Candidate / Prerelease).
+
 ### `v0.1.0-rc.8` (2026-11-28)
 - **Changes**: Upgraded couple behavior to authentic bonded-pair independence (~78% independent landmark & open-water exploration, `30 px` personal-space cushion, `18–36 s` social interval) punctuated by French-Angelfish-style **Reunion Carouseling** (`FishState::Carouseling`, `4.2–6.5 s` oval orbit before parting) and relaxed parallel glides; added Serial CLI `dance` trigger. Upgraded the tank into a zero-fog **Takashi Amano Iwagumi Nature Aquascape** (`floorSurfaceY()` sloped substrate contour, 3-stone Seiryu rock formation Oyaishi/Fukuishi/Soeishi, spider-driftwood branch, Vallisneria clustered behind stones with open central negative space, foreground Dwarf Hairgrass tufts, and a far-left glass CO₂ diffuser cup releasing micro-bubbles) at 0 bytes extra dynamic RAM.
 - **Native test run (`pio test -e native`)**: **PASS** — 11/11 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), verifying both healthy couple independence (`independent_frames > 1000`) and reunion carouseling (`triggerCarousel()` + `bond_frames > 150`).
