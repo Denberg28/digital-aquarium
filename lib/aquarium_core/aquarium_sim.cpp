@@ -619,10 +619,10 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
       continue;
     }
     const SpeciesDef& def = getSpeciesDef(fish.species);
-    // Generous envelope covering bold neon strokes, wave amplitude, tail swing, and pitch tilt.
-    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.72f + 14.0f);
-    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.75f +
-                                               def.body_length_px * 0.30f + 12.0f);
+    // Generous envelope covering Option D open head, ribs, floating dorsal fin, crescent tail, and pitch tilt.
+    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.62f + 14.0f);
+    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.85f +
+                                               def.body_length_px * 0.36f + 12.0f);
     const int16_t fx = static_cast<int16_t>(fish.x);
     const int16_t fy = static_cast<int16_t>(fish.y);
     markTileRect(out_rows, fx - pad_x, fy - pad_y, fx + pad_x, fy + pad_y);

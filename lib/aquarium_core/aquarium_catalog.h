@@ -45,14 +45,14 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         0x3CF6FF,  // Electric cyan core
         0x0A4B66,  // Soft aqua bloom
         0xD8FEFF,  // Crisp bright eye ring
-        48.0f,
-        19.0f,
-        4,
-        1.85f,
+        68.0f,
+        24.0f,
+        3,
+        1.45f,
         30.0f,
-        80.0f,
-        74.0f,
-        215.0f,
+        82.0f,
+        78.0f,
+        212.0f,
     },
     {
         SpeciesId::EmberTetra,
@@ -62,14 +62,14 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         0xFF9342,  // Warm coral-amber core
         0x66270B,  // Soft ember bloom
         0xFFE8A8,  // Golden eye ring
-        34.0f,
-        14.0f,
+        46.0f,
+        16.0f,
         3,
-        1.55f,
+        1.15f,
         36.0f,
-        88.0f,
+        90.0f,
         112.0f,
-        244.0f,
+        242.0f,
     },
     {
         SpeciesId::MoonJelly,
@@ -79,13 +79,13 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         0xC882FF,  // Soft violet core
         0x421C6E,  // Twilight bloom
         0xF3E0FF,  // Translucent bell rim
+        34.0f,
         26.0f,
-        22.0f,
         3,
-        1.60f,
+        1.35f,
         18.0f,
         46.0f,
-        58.0f,
+        66.0f,
         195.0f,
     },
     {
@@ -96,14 +96,14 @@ constexpr SpeciesDef kSpeciesCatalog[] = {
         0x48F5A8,  // Luminous mint-jade core
         0x0D5436,  // Deep emerald bloom
         0xD6FFEE,  // Bright eye ring
-        52.0f,
-        14.0f,
-        5,
-        1.65f,
+        72.0f,
+        18.0f,
+        4,
+        1.35f,
         34.0f,
-        84.0f,
+        86.0f,
         185.0f,
-        258.0f,
+        254.0f,
     },
 };
 

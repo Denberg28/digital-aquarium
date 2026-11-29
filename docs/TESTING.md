@@ -54,12 +54,14 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
-### `v0.1.0-rc.2` (2026-11-28)
-- **Native test run (`pio test -e native`)**: **PASS** — 8/8 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), including drop-first median-of-3 touch spike rejection, `±10 px` feed alignment, `15×20` dirty tile grid bounds, and bounded fish pitch.
-- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings.
-  - Static RAM: **8.6%** (`28,244 / 327,680 bytes`; +30,720 bytes ping-pong DMA strips = ~59 KB total, >268 KB free SRAM).
-  - Flash: **32.1%** (`420,253 / 1,310,720 bytes` app partition).
-- **HIL Status (`v0.1.0-rc.2`)**: **NOT TESTED** on physical hardware yet (fixes user-reported `v0.1.0-rc.1` defects: mirrored X touch, horizontal DMA stripes, ghost trails, choppy FPS).
+### `v0.1.0-rc.3` (2026-11-28)
+- **Changes**: Option D Hybrid fish design (open curved head, wide-spaced curved ribs, detached dorsal fin, crescent tail) with two-pass layered glow for both fish and kelp.
+- **HIL Status (`v0.1.0-rc.3`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual check).
+
+### `v0.1.0-rc.2` (2026-11-28 — User Hardware Photo Verification)
+- **Native test run (`pio test -e native`)**: **PASS** — 8/8 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `8.6%`, Flash `32.1%`).
+- **Observed on LAFVIN 4.0" E32R40T photo**: Horizontal stripes and ghost trails **RESOLVED** (PASS); bubbles, water surface, and color accuracy **PASS**; fish bones bunched/fused and kelp joints slightly beaded -> addressed in `v0.1.0-rc.3`.
 
 ### `v0.1.0-rc.1` (2026-11-28 — User Hardware Observations)
 - **User-reported HIL findings on LAFVIN 4.0" E32R40T**:

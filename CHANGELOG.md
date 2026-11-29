@@ -3,6 +3,15 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.3] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Changed
+- **Option D Hybrid Fish Design (Rib + Floating Fins)**: Upgraded `AquariumRenderer::drawBoneFish()` and `kSpeciesCatalog[]` to larger, breathing proportions (`68×24 px` Neon Drift, `46×16 px` Ember Tetra) using smooth 4-segment quadratic Bezier curves: open curved snout arc, 3 generously spaced curved kinetic ribs (`11*S px` spacing — zero rib fusion), detached floating dorsal fin arc, sweeping crescent tail, and crisp hollow ring eye.
+- **Two-pass layered glow for fish and kelp**: All outer bloom strokes now draw in Pass 1 and all bright neon core strokes draw on top in Pass 2, eliminating dark bloom notches between fish bones and beaded joint seams along the glowing emerald kelp fronds.
+- **Anti-ghost dirty-tile margin**: Expanded `computeDirtyTiles()` vertical envelope and tank glass margins (`FISH_MARGIN_X = 56`, `FISH_MIN_Y = 54`) to enclose Option D's floating dorsal fin and crescent tail cleanly.
+
+---
+
 ## [0.1.0-rc.2] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Fixed (from LAFVIN E32R40T Hardware Feedback)

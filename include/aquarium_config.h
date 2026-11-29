@@ -67,9 +67,9 @@ constexpr float PELLET_FLOOR_TTL_SEC = 5.5f;      // Uneaten pellets dissolve cl
 
 // Simulation — Fish movement, steering, and hunger cadence
 // Lower speeds and softer acceleration keep the tank tranquil; feeding triggers lively pursuit.
-constexpr float FISH_MARGIN_X = 46.0f;            // Horizontal turn-around margin from glass (px)
-constexpr float FISH_MIN_Y = 46.0f;               // Highest swim depth below surface (px)
-constexpr float FISH_MAX_Y = 262.0f;              // Lowest swim depth above floor (px)
+constexpr float FISH_MARGIN_X = 56.0f;            // Horizontal turn-around margin from glass (px)
+constexpr float FISH_MIN_Y = 54.0f;               // Highest swim depth below surface (px)
+constexpr float FISH_MAX_Y = 260.0f;              // Lowest swim depth above floor (px)
 constexpr float FISH_FEED_DETECT_RADIUS = 250.0f; // Distance at which fish notice falling food (px)
 constexpr float FISH_EAT_RADIUS = 18.0f;          // Mouth contact distance to consume pellet (px)
 constexpr float FISH_HUNGER_GROW_PER_SEC = 0.008f;// Slow organic hunger rise (0.0 full -> 1.0 hungry)

@@ -209,7 +209,7 @@ void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int
   }
 }
 
-// UI — Bold rounded glowing emerald kelp fronds along tank floor
+// UI — Two-pass continuous glowing emerald kelp fronds (zero beaded joint seams)
 void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                     int16_t width, const aquarium::AquariumSim& sim) {
   const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
@@ -226,27 +226,26 @@ void AquariumRenderer::drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t 
       continue;
     }
 
-    float prev_x = sw.base_x;
-    float prev_y = static_cast<float>(config::SUBSTRATE_TOP_Y + 2);
-    const uint8_t segs = sw.segments;
+    const uint8_t segs = std::min<uint8_t>(sw.segments, 8);
+    int32_t px[9];
+    int32_t py[9];
+    px[0] = static_cast<int32_t>(sw.base_x) - origin_x;
+    py[0] = static_cast<int32_t>(config::SUBSTRATE_TOP_Y + 2) - origin_y;
 
     for (uint8_t s = 1; s <= segs; ++s) {
       const float frac = static_cast<float>(s) / static_cast<float>(segs);
       const float sway = fastSin(t * sw.sway_speed + sw.phase_offset + frac * 2.4f) *
                          sw.sway_amp * frac;
-      const float nx = sw.base_x + sway;
-      const float ny = static_cast<float>(config::SUBSTRATE_TOP_Y + 2) - sw.height * frac;
+      px[s] = static_cast<int32_t>(sw.base_x + sway) - origin_x;
+      py[s] = static_cast<int32_t>(config::SUBSTRATE_TOP_Y + 2 - sw.height * frac) - origin_y;
+    }
 
-      const int32_t x0 = static_cast<int32_t>(prev_x) - origin_x;
-      const int32_t y0 = static_cast<int32_t>(prev_y) - origin_y;
-      const int32_t x1 = static_cast<int32_t>(nx) - origin_x;
-      const int32_t y1 = static_cast<int32_t>(ny) - origin_y;
-
-      dst.drawWideLine(x0, y0, x1, y1, 3.0f, glow_col);
-      dst.drawWideLine(x0, y0, x1, y1, 1.5f, core_col);
-
-      prev_x = nx;
-      prev_y = ny;
+    // Pass 1: continuous outer bloom; Pass 2: continuous bright emerald core on top.
+    for (uint8_t s = 0; s < segs; ++s) {
+      dst.drawWideLine(px[s], py[s], px[s + 1], py[s + 1], 2.8f, glow_col);
+    }
+    for (uint8_t s = 0; s < segs; ++s) {
+      dst.drawWideLine(px[s], py[s], px[s + 1], py[s + 1], 1.4f, core_col);
     }
   }
 }
@@ -342,12 +341,12 @@ void AquariumRenderer::drawPellets(LGFX_Sprite& dst, int16_t origin_x, int16_t o
     dst.fillSmoothCircle(lx, ly, r + 2, glow_col);
     dst.fillSmoothCircle(lx, ly, r, core_col);
     if (r >= 3) {
-      dst.fillCircle(lx, ly, r - 2, center_col);  // Crisp glowing amber ring look
+      dst.fillCircle(lx, ly, r - 2, center_col);
     }
   }
 }
 
-// UI — Modern bold kinetic-bone fish (no outer body outline; pure flowing bones)
+// UI — Option D Hybrid Fish: spaced curved kinetic ribs + detached floating dorsal fin + crescent tail
 void AquariumRenderer::drawFishes(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                   int16_t width, const aquarium::AquariumSim& sim) {
   const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
@@ -359,9 +358,9 @@ void AquariumRenderer::drawFishes(LGFX_Sprite& dst, int16_t origin_x, int16_t or
       continue;
     }
     const aquarium::SpeciesDef& def = aquarium::getSpeciesDef(fish.species);
-    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.72f + 14.0f);
+    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.62f + 14.0f);
     const int16_t pad_y =
-        static_cast<int16_t>(def.body_height_px * 0.75f + def.body_length_px * 0.30f + 12.0f);
+        static_cast<int16_t>(def.body_height_px * 0.85f + def.body_length_px * 0.36f + 12.0f);
     const int16_t fx = static_cast<int16_t>(fish.x);
     const int16_t fy = static_cast<int16_t>(fish.y);
 
@@ -388,7 +387,7 @@ void AquariumRenderer::drawBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   const uint16_t eye_hole = rgb888To565(config::COLOR_BG_BOTTOM);
 
   const float core_r = def.stroke_radius_px;
-  const float glow_r = core_r + 1.45f;
+  const float glow_r = core_r + 1.35f;
 
   auto toX = [&](float lx, float ly) -> int32_t {
     return static_cast<int32_t>(std::lround(fish.x + dir * (lx * cp - ly * sp))) - origin_x;
@@ -396,86 +395,91 @@ void AquariumRenderer::drawBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   auto toY = [&](float lx, float ly) -> int32_t {
     return static_cast<int32_t>(std::lround(fish.y + (lx * sp + ly * cp))) - origin_y;
   };
-  auto drawGlowStroke = [&](float x0, float y0, float x1, float y1, float r_core) {
-    const int32_t sx0 = toX(x0, y0);
-    const int32_t sy0 = toY(x0, y0);
-    const int32_t sx1 = toX(x1, y1);
-    const int32_t sy1 = toY(x1, y1);
-    dst.drawWideLine(sx0, sy0, sx1, sy1, r_core + 1.45f, glow_col);
-    dst.drawWideLine(sx0, sy0, sx1, sy1, r_core, core_col);
+
+  // Smooth 4-segment quadratic Bezier curve helper in fish-local coordinates.
+  auto drawQuadCurve = [&](float x0, float y0, float cx, float cy, float x1, float y1,
+                           float radius, uint16_t color) {
+    int32_t px = toX(x0, y0);
+    int32_t py = toY(x0, y0);
+    for (int step = 1; step <= 4; ++step) {
+      const float t = static_cast<float>(step) * 0.25f;
+      const float inv = 1.0f - t;
+      const float qx = inv * inv * x0 + 2.0f * inv * t * cx + t * t * x1;
+      const float qy = inv * inv * y0 + 2.0f * inv * t * cy + t * t * y1;
+      const int32_t nx = toX(qx, qy);
+      const int32_t ny = toY(qx, qy);
+      dst.drawWideLine(px, py, nx, ny, radius, color);
+      px = nx;
+      py = ny;
+    }
   };
 
   if (fish.species == aquarium::SpeciesId::MoonJelly) {
     const float pulse = fastSin(elapsed_sec * 3.0f + fish.swim_phase) * 2.5f;
     const int32_t cx = static_cast<int32_t>(fish.x) - origin_x;
     const int32_t cy = static_cast<int32_t>(fish.y) - origin_y;
-    dst.drawWideLine(cx - 10 - static_cast<int32_t>(pulse), cy, cx, cy - 10, glow_r, glow_col);
-    dst.drawWideLine(cx, cy - 10, cx + 10 + static_cast<int32_t>(pulse), cy, glow_r, glow_col);
-    dst.drawWideLine(cx - 10 - static_cast<int32_t>(pulse), cy, cx, cy - 10, core_r, core_col);
-    dst.drawWideLine(cx, cy - 10, cx + 10 + static_cast<int32_t>(pulse), cy, core_r, core_col);
-    for (int16_t tx = -6; tx <= 6; tx += 6) {
-      const int32_t sway = static_cast<int32_t>(fastSin(fish.swim_phase + tx * 0.5f) * 4.0f);
-      dst.drawWideLine(cx + tx, cy + 2, cx + tx + sway, cy + 15, core_r * 0.75f, core_col);
+    for (int pass = 0; pass < 2; ++pass) {
+      const uint16_t col = (pass == 0) ? glow_col : core_col;
+      const float r = (pass == 0) ? glow_r : core_r;
+      dst.drawWideLine(cx - 12 - static_cast<int32_t>(pulse), cy, cx, cy - 12, r, col);
+      dst.drawWideLine(cx, cy - 12, cx + 12 + static_cast<int32_t>(pulse), cy, r, col);
+      for (int16_t tx = -7; tx <= 7; tx += 7) {
+        const int32_t sway = static_cast<int32_t>(fastSin(fish.swim_phase + tx * 0.5f) * 4.5f);
+        dst.drawWideLine(cx + tx, cy + 2, cx + tx + sway, cy + 17, r * 0.78f, col);
+      }
     }
     return;
   }
 
-  // Traveling wave along the articulated spine (u = 0 at snout -> 1 at tail tip).
-  const float half_len = def.body_length_px * 0.5f;
-  const float half_h = def.body_height_px * 0.5f;
+  // Normalized scale S = 1.0 for 68 px hero Neon Drift, ~0.68 for 46 px Ember Tetra.
+  const float S = def.body_length_px / 68.0f;
   auto spineWave = [&](float u) -> float {
-    return fastSin(fish.swim_phase - u * 3.2f) * (1.1f + u * 5.0f);
+    return fastSin(fish.swim_phase - u * 3.1f) * (1.2f + u * 5.8f) * S;
   };
 
-  // 1) Bold open nose chevron `>` at front (no connecting outer shell lines).
-  const float nose_y = spineWave(0.0f);
-  const float nose_x = half_len;
-  const float brow_x = half_len * 0.62f;
-  const float brow_h = half_h * 0.46f;
-  drawGlowStroke(nose_x, nose_y, brow_x, nose_y - brow_h, core_r);
-  drawGlowStroke(nose_x, nose_y, brow_x, nose_y + brow_h, core_r);
-
-  // 2) Bold glowing hollow ring eye `o` riding the front spine node.
-  const float eye_lx = half_len * 0.40f;
-  const float eye_ly = spineWave(0.18f);
-  const int32_t ex = toX(eye_lx, eye_ly);
-  const int32_t ey = toY(eye_lx, eye_ly);
-  const int32_t eye_rad = (def.body_height_px >= 16.0f) ? 4 : 3;
-  dst.fillSmoothCircle(ex, ey, eye_rad + 2, glow_col);
-  dst.fillSmoothCircle(ex, ey, eye_rad, accent_col);
-  dst.fillCircle(ex, ey, std::max<int32_t>(1, eye_rad - 2), eye_hole);
-
-  // 3) Floating bold curved rib-bone arcs `(((` undulating sequentially along the spine.
+  const float ny = spineWave(0.0f);
+  const float dorsal_y = spineWave(0.42f);
+  const float py = spineWave(0.78f);
+  const float ty = spineWave(1.02f);
   const uint8_t ribs = def.rib_count;
-  const float rib_front_x = half_len * 0.14f;
-  const float rib_back_x = -half_len * 0.46f;
-  for (uint8_t r = 0; r < ribs; ++r) {
-    const float t_rib = (ribs > 1) ? (static_cast<float>(r) / static_cast<float>(ribs - 1)) : 0.5f;
-    const float rx = rib_front_x + (rib_back_x - rib_front_x) * t_rib;
-    const float u = 0.28f + t_rib * 0.44f;
-    const float wy = spineWave(u);
 
-    // Taper rib height smoothly toward the tail; curve each bone backward like a modern `(`.
-    const float height_scale = 0.96f - t_rib * 0.36f;
-    const float rh = half_h * height_scale;
-    const float curve_dx = 3.6f * height_scale;
-    const float tilt_dx = fastSin(fish.swim_phase - u * 3.2f + 1.2f) * 1.3f;
+  // Two-pass rendering: Pass 0 paints ALL soft outer blooms; Pass 1 paints ALL crisp cores on top.
+  // Eliminates dark bloom notches where curves approach each other.
+  for (int pass = 0; pass < 2; ++pass) {
+    const uint16_t col = (pass == 0) ? glow_col : core_col;
+    const float r_main = (pass == 0) ? glow_r : core_r;
+    const float r_fin = (pass == 0) ? (core_r * 0.85f + 1.2f) : (core_r * 0.85f);
 
-    // Upper bone arc + lower bone arc meeting cleanly at the curved mid-spine crest.
-    drawGlowStroke(rx - curve_dx + tilt_dx, wy - rh, rx, wy, core_r);
-    drawGlowStroke(rx, wy, rx - curve_dx - tilt_dx, wy + rh, core_r);
+    // 1) Smooth curved open head arc (snout curve, no closed box).
+    drawQuadCurve(22.0f * S, ny - 7.5f * S, 36.0f * S, ny, 22.0f * S, ny + 7.5f * S, r_main, col);
+
+    // 2) Generously spaced curved kinetic rib-bone arcs `(((` (11*S px spacing -> zero fusion).
+    for (uint8_t i = 0; i < ribs; ++i) {
+      const float t_rib = (ribs > 1) ? (static_cast<float>(i) / static_cast<float>(ribs - 1)) : 0.5f;
+      const float rx = (8.0f - 22.0f * t_rib) * S;
+      const float u = 0.30f + t_rib * 0.36f;
+      const float wy = spineWave(u);
+      const float rh = (9.8f - t_rib * 3.4f) * S;
+      const float curve_back = 4.6f * S;
+      drawQuadCurve(rx, wy - rh, rx - curve_back, wy, rx, wy + rh, r_main, col);
+    }
+
+    // 3) Detached floating dorsal fin arc softly accentuating fish silhouette without closing outline.
+    drawQuadCurve(10.0f * S, dorsal_y - 13.5f * S, -2.0f * S, dorsal_y - 18.0f * S,
+                  -14.0f * S, dorsal_y - 11.2f * S, r_fin, col);
+
+    // 4) Graceful sweeping crescent tail flowing with peak spine wave.
+    drawQuadCurve(-36.0f * S, ty - 10.5f * S, -21.0f * S, py, -36.0f * S, ty + 10.5f * S,
+                  r_main, col);
   }
 
-  // 4) Articulated bold open tail collar `<` and sweeping forked tail `>`.
-  const float collar_x = -half_len * 0.66f;
-  const float collar_y = spineWave(0.76f);
-  const float fork_tip_x = -half_len * 1.08f;
-  const float fork_tip_y = spineWave(1.0f);
-  const float fork_h = half_h * 0.88f;
-
-  // Tail chevron `>` sweeping with peak wave amplitude for lively propulsion.
-  drawGlowStroke(collar_x, collar_y, fork_tip_x, fork_tip_y - fork_h, core_r);
-  drawGlowStroke(collar_x, collar_y, fork_tip_x, fork_tip_y + fork_h, core_r);
+  // 5) Crisp glowing hollow ring eye `o` drawn cleanly on top.
+  const int32_t ex = toX(19.0f * S, spineWave(0.12f) - 1.0f * S);
+  const int32_t ey = toY(19.0f * S, spineWave(0.12f) - 1.0f * S);
+  const int32_t eye_rad = (S >= 0.85f) ? 4 : 3;
+  dst.fillSmoothCircle(ex, ey, eye_rad + 1, glow_col);
+  dst.fillSmoothCircle(ex, ey, eye_rad, accent_col);
+  dst.fillCircle(ex, ey, std::max<int32_t>(1, eye_rad - 2), eye_hole);
 }
 
 void AquariumRenderer::drawCalibrationPrompt(hw::AquariumDisplay& display) {
