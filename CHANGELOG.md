@@ -3,6 +3,19 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.3] — 2026-11-29 (Test Candidate / Prerelease — Simplified Settings & Naturalistic Palette)
+
+### Refined (Android High-DPI Port — Calm Gallery Aesthetics & Minimal Settings)
+- **Simplified Settings sheet (`GearMenuSheet.kt`)**:
+  - Removed all debug/demo action buttons (`Feed`, `Reunion`, `Surface Kiss`, `Hatch Child`, `Tide Surge`, `Visitor`, `Crawler`), removed verbose subtitles, removed redundant breed sublabels & gesture hint copy, and removed the neon-aura switch.
+  - Centered clean dark-slate sheet (`#111317` charcoal surface, `#282D36` hairline border, soft off-white `#ECEFF4` text, brushed-silver slider & neutral switches) with only the essentials: **Environment** (6 biomes), **Fish 1** & **Fish 2** (14 breeds + subtle `Reset` when customized), **Brightness**, **Keep Screen On**, and **Set as Live Wallpaper**.
+  - Restyled the top-right auto-dimming gear button (`GearIconButton`) to matte charcoal & brushed silver (`#C5CDD8`) with zero neon ring.
+- **Naturalistic, professional dark-glass color palette (`AquariumCatalog.kt` & `AquariumCanvasRenderer.kt`)**:
+  - Replaced hyper-saturated laser-neon hues across all **6 biomes**, **14 fish breeds**, flora, bubbles, food pellets, seashells, visitors, crawlers, and HUD bars with calm, balanced, museum-aquascape tones (~45–68% saturation) while preserving razor-sharp high-DPI vector clarity against pure `#000000` OLED depth.
+  - Improved portrait-mode bamboo culm node spacing (`62 u` vertical interval in tall portrait viewports) for cleaner visual breathing room.
+
+---
+
 ## [0.2.0-rc.2] — 2026-11-29 (Test Candidate / Prerelease — Android High-DPI Live Port)
 
 ### Added (Android High-DPI Live Port — Fullscreen OLED App + Live Wallpaper + Gear Menu)

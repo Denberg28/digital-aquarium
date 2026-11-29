@@ -2,7 +2,7 @@ package com.denberg28.digitalaquarium
 
 import kotlin.math.sin
 
-// Environment — Six complete themed aquariums matching ESP32-32E v0.2.0 firmware
+// Environment — Six complete themed aquariums with refined, naturalistic dark-glass palettes
 enum class TankBiomeId(val id: Int) {
     IWAGUMI_NATURE(0),
     ZEN_KOI_POND(1),
@@ -17,16 +17,16 @@ enum class TankBiomeId(val id: Int) {
 }
 
 // Fauna — Six distinct Bold Kinetic-Bone breed morphologies
-enum class FishBreedStyle(val label: String) {
-    SLEEK_TETRA("Kinetic Tetra"),
-    ROYAL_KOI("Royal Koi"),
-    REEF_CLOWN("Reef Runner"),
-    VEIL_BETTA("Veil Betta"),
-    DEEP_ANGLER("Deep Angler"),
-    AMAZON_DISCUS("Amazon Discus"),
+enum class FishBreedStyle {
+    SLEEK_TETRA,
+    ROYAL_KOI,
+    REEF_CLOWN,
+    VEIL_BETTA,
+    DEEP_ANGLER,
+    AMAZON_DISCUS,
 }
 
-// Fauna — All 14 Bold Kinetic-Bone fish species (mix-and-matchable in Gear Menu)
+// Fauna — All 14 Bold Kinetic-Bone fish species (mix-and-matchable in Settings)
 enum class SpeciesId(val id: Int) {
     NEON_DRIFT(0),
     EMBER_TETRA(1),
@@ -53,16 +53,16 @@ data class SpeciesDef(
     val slug: String,
     val displayName: String,
     val breedStyle: FishBreedStyle,
-    val coreColor: Int,       // ARGB 0xFFRRGGBB
-    val secondaryColor: Int,  // ARGB secondary / stripe / whisker / veil accent
-    val accentColor: Int,     // ARGB eye ring / lure highlight
-    val bodyLengthU: Float,   // World units (reference 480x320)
+    val coreColor: Int,       // Refined naturalistic primary stroke (ARGB)
+    val secondaryColor: Int,  // Harmonized accent / stripe / whisker / veil stroke
+    val accentColor: Int,     // Soft pearl eye ring / lure highlight
+    val bodyLengthU: Float,
     val bodyHeightU: Float,
     val ribCount: Int,
     val strokeRadiusU: Float,
     val cruiseSpeed: Float,
     val chaseSpeed: Float,
-    val minDepthFrac: Float,  // Preferred vertical swim band (0..1 of swim depth)
+    val minDepthFrac: Float,
     val maxDepthFrac: Float,
 )
 
@@ -70,7 +70,6 @@ data class TankThemeDef(
     val id: TankBiomeId,
     val slug: String,
     val displayName: String,
-    val subtitle: String,
     val speciesA: SpeciesId,
     val speciesB: SpeciesId,
     val bgTopColor: Int,
@@ -99,100 +98,102 @@ data class BabyPalette(
 object AquariumCatalog {
 
     const val COLOR_BG_BOTTOM: Int = 0xFF000000.toInt()
-    const val COLOR_PELLET_CORE: Int = 0xFFFFC832.toInt()
-    const val COLOR_VISITOR_MINNOW: Int = 0xFF6EFFD8.toInt()
-    const val COLOR_VISITOR_JELLY: Int = 0xFFD28EFF.toInt()
-    const val COLOR_VISITOR_MANTA: Int = 0xFF38D6FF.toInt()
-    const val COLOR_CRAWLER_CRAB: Int = 0xFFFF6E7E.toInt()
-    const val COLOR_CRAWLER_SHRIMP: Int = 0xFFFFD466.toInt()
-    const val COLOR_HUD_TRACK: Int = 0xFF06131D.toInt()
-    const val COLOR_HUD_BORDER: Int = 0xFF1F5673.toInt()
-    const val COLOR_HUD_FILL: Int = 0xFF26D8FF.toInt()
+    const val COLOR_PELLET_CORE: Int = 0xFFCFA862.toInt()       // Warm natural golden-ochre pellet
+    const val COLOR_VISITOR_MINNOW: Int = 0xFF7BB3A3.toInt()    // Calm seafoam silver minnow
+    const val COLOR_VISITOR_JELLY: Int = 0xFFA38EC0.toInt()     // Soft wisteria moon jelly
+    const val COLOR_VISITOR_MANTA: Int = 0xFF6DA2B8.toInt()     // Muted ocean-slate manta ray
+    const val COLOR_CRAWLER_CRAB: Int = 0xFFC27A7E.toInt()      // Natural terracotta reef crab
+    const val COLOR_CRAWLER_SHRIMP: Int = 0xFFC9AE78.toInt()    // Warm sand glass shrimp
+    const val COLOR_HUD_TRACK: Int = 0xFF12151A.toInt()         // Refined matte charcoal HUD track
+    const val COLOR_HUD_BORDER: Int = 0xFF343B46.toInt()        // Subtle pewter outline
+    const val COLOR_HUD_FILL: Int = 0xFFB8C4D0.toInt()          // Calm brushed-silver level bar
 
     const val STROKE_HERO_U: Float = 1.65f
     const val STROKE_MEDIUM_U: Float = 1.30f
     const val STROKE_FINE_U: Float = 0.95f
 
+    // Fauna — Curated naturalistic museum-aquascape tones (crisp against pure black, never harsh neon)
     val speciesList: List<SpeciesDef> = listOf(
         SpeciesDef(
-            SpeciesId.NEON_DRIFT, "neon_drift", "Neon Drift", FishBreedStyle.SLEEK_TETRA,
-            0xFF00F6FF.toInt(), 0xFF0A6A8C.toInt(), 0xFFE8FFFF.toInt(),
+            SpeciesId.NEON_DRIFT, "neon_drift", "Aqua Drift", FishBreedStyle.SLEEK_TETRA,
+            0xFF6BC2D2.toInt(), 0xFF3E6F7D.toInt(), 0xFFDCEAEF.toInt(),
             58f, 22f, 3, 1.65f, 30f, 82f, 0.14f, 0.72f
         ),
         SpeciesDef(
             SpeciesId.EMBER_TETRA, "ember_tetra", "Ember Tetra", FishBreedStyle.SLEEK_TETRA,
-            0xFFFF822E.toInt(), 0xFF994010.toInt(), 0xFFFFF0C2.toInt(),
+            0xFFCE8556.toInt(), 0xFF805034.toInt(), 0xFFF0E2D4.toInt(),
             44f, 17f, 3, 1.35f, 36f, 90f, 0.28f, 0.86f
         ),
         SpeciesDef(
             SpeciesId.MOON_JELLY, "moon_jelly", "Moon Jelly", FishBreedStyle.SLEEK_TETRA,
-            0xFFD28EFF.toInt(), 0xFF7442B8.toInt(), 0xFFF5E6FF.toInt(),
+            0xFFA68DC2.toInt(), 0xFF6C5982.toInt(), 0xFFE5DFF0.toInt(),
             34f, 24f, 3, 1.30f, 19f, 48f, 0.10f, 0.65f
         ),
         SpeciesDef(
             SpeciesId.JADE_LOACH, "jade_loach", "Jade Loach", FishBreedStyle.SLEEK_TETRA,
-            0xFF3BFF9E.toInt(), 0xFF127A4C.toInt(), 0xFFDCFFEE.toInt(),
+            0xFF66AB8A.toInt(), 0xFF3D6B55.toInt(), 0xFFD9ECE2.toInt(),
             62f, 17f, 4, 1.45f, 34f, 86f, 0.56f, 0.92f
         ),
         SpeciesDef(
             SpeciesId.KOHAKU_KOI, "kohaku_koi", "Kohaku Koi", FishBreedStyle.ROYAL_KOI,
-            0xFFFF4757.toInt(), 0xFFFFF5F5.toInt(), 0xFFFFFFFF.toInt(),
+            0xFFC95E64.toInt(), 0xFFEDE7E1.toInt(), 0xFFF5F2EE.toInt(),
             64f, 23f, 4, 1.65f, 24f, 68f, 0.14f, 0.74f
         ),
         SpeciesDef(
             SpeciesId.YAMABUKI_KOI, "yamabuki_koi", "Yamabuki Ogon", FishBreedStyle.ROYAL_KOI,
-            0xFFFFD338.toInt(), 0xFFFFF7D1.toInt(), 0xFFFFFDF0.toInt(),
+            0xFFD1B064.toInt(), 0xFFF0E8D5.toInt(), 0xFFF6F1E4.toInt(),
             58f, 21f, 4, 1.50f, 26f, 72f, 0.22f, 0.82f
         ),
         SpeciesDef(
             SpeciesId.REEF_CLOWN, "reef_clown", "Ocellaris Clown", FishBreedStyle.REEF_CLOWN,
-            0xFFFF7B24.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFF4E6.toInt(),
+            0xFFCE7E4C.toInt(), 0xFFEAE5DE.toInt(), 0xFFF3EFEA.toInt(),
             46f, 24f, 3, 1.55f, 32f, 86f, 0.30f, 0.86f
         ),
         SpeciesDef(
             SpeciesId.REGAL_TANG, "regal_tang", "Regal Blue Tang", FishBreedStyle.REEF_CLOWN,
-            0xFF2E8CFF.toInt(), 0xFFFFE638.toInt(), 0xFFD6EEFF.toInt(),
+            0xFF6290C2.toInt(), 0xFFD4BC6E.toInt(), 0xFFDCE7F2.toInt(),
             52f, 23f, 3, 1.55f, 35f, 92f, 0.12f, 0.72f
         ),
         SpeciesDef(
             SpeciesId.SAPPHIRE_BETTA, "sapphire_betta", "Sapphire Betta", FishBreedStyle.VEIL_BETTA,
-            0xFF22D3FF.toInt(), 0xFF6A8CFF.toInt(), 0xFFE6FAFF.toInt(),
+            0xFF619EC2.toInt(), 0xFF8192BC.toInt(), 0xFFDDEBF2.toInt(),
             52f, 21f, 3, 1.50f, 23f, 74f, 0.16f, 0.74f
         ),
         SpeciesDef(
             SpeciesId.ROSE_BETTA, "rose_betta", "Rose Petal Betta", FishBreedStyle.VEIL_BETTA,
-            0xFFFF5CA8.toInt(), 0xFFFF9ED2.toInt(), 0xFFFFEAF5.toInt(),
+            0xFFC47D98.toInt(), 0xFFD4A4B6.toInt(), 0xFFF0E2E8.toInt(),
             48f, 20f, 3, 1.45f, 25f, 78f, 0.28f, 0.84f
         ),
         SpeciesDef(
             SpeciesId.LANTERN_ANGLER, "lantern_angler", "Lantern Angler", FishBreedStyle.DEEP_ANGLER,
-            0xFF1CE8C8.toInt(), 0xFF64FFE8.toInt(), 0xFFB8FFF8.toInt(),
+            0xFF5FAEA5.toInt(), 0xFF8EC4BE.toInt(), 0xFFD7EAE8.toInt(),
             56f, 22f, 3, 1.60f, 22f, 72f, 0.28f, 0.86f
         ),
         SpeciesDef(
             SpeciesId.GHOST_DRAGONET, "ghost_dragonet", "Ghost Dragonet", FishBreedStyle.DEEP_ANGLER,
-            0xFFB87AFF.toInt(), 0xFF5CE6FF.toInt(), 0xFFF0E6FF.toInt(),
+            0xFF9884BA.toInt(), 0xFF7CAEC2.toInt(), 0xFFE6E0F0.toInt(),
             50f, 20f, 3, 1.45f, 26f, 76f, 0.14f, 0.76f
         ),
         SpeciesDef(
             SpeciesId.TURQUOISE_DISCUS, "turquoise_discus", "Turquoise Discus", FishBreedStyle.AMAZON_DISCUS,
-            0xFF1FF0D8.toInt(), 0xFF74B9FF.toInt(), 0xFFE6FFFC.toInt(),
+            0xFF5FAFA8.toInt(), 0xFF7EA2C2.toInt(), 0xFFDBEBE9.toInt(),
             48f, 30f, 4, 1.55f, 21f, 66f, 0.18f, 0.74f
         ),
         SpeciesDef(
             SpeciesId.PIGEON_DISCUS, "pigeon_discus", "Pigeon Discus", FishBreedStyle.AMAZON_DISCUS,
-            0xFFFF8C3B.toInt(), 0xFFFFD166.toInt(), 0xFFFFF3D6.toInt(),
+            0xFFCB895A.toInt(), 0xFFD6BC82.toInt(), 0xFFF2E9DA.toInt(),
             45f, 28f, 4, 1.45f, 22f, 68f, 0.28f, 0.84f
         ),
     )
 
+    // Environment — Calm, gallery-grade architectural dark-water biome palettes
     val tankList: List<TankThemeDef> = listOf(
         TankThemeDef(
-            TankBiomeId.IWAGUMI_NATURE, "iwagumi", "Iwagumi Nature", "Seiryu stones & driftwood",
+            TankBiomeId.IWAGUMI_NATURE, "iwagumi", "Iwagumi Nature",
             SpeciesId.NEON_DRIFT, SpeciesId.EMBER_TETRA,
-            0xFF020812.toInt(), 0xFF26B8F0.toInt(), 0xFF0B3852.toInt(),
-            0xFF03070C.toInt(), 0xFF10283B.toInt(), 0xFF1BFF80.toInt(),
-            0xFF286E8C.toInt(), 0xFF4CE4FF.toInt(), 0xFF1B465E.toInt(), 0xFF4A3525.toInt(),
+            0xFF04090F.toInt(), 0xFF6A9EB2.toInt(), 0xFF1D3845.toInt(),
+            0xFF05080C.toInt(), 0xFF233745.toInt(), 0xFF4D8F6B.toInt(),
+            0xFF486D7C.toInt(), 0xFF7EA6B5.toInt(), 0xFF395263.toInt(), 0xFF5A4535.toInt(),
             floatArrayOf(0.11f, 0.18f, 0.26f, 0.83f, 0.90f),
             floatArrayOf(82f, 66f, 56f, 62f, 78f),
             floatArrayOf(0.32f, 0.56f, 0.76f),
@@ -200,11 +201,11 @@ object AquariumCatalog {
             floatArrayOf(0.68f, 0.61f, 0.67f, 0.36f)
         ),
         TankThemeDef(
-            TankBiomeId.ZEN_KOI_POND, "zen_koi", "Zen Koi Pond", "Lily pads, lotus & boulders",
+            TankBiomeId.ZEN_KOI_POND, "zen_koi", "Zen Koi Pond",
             SpeciesId.KOHAKU_KOI, SpeciesId.YAMABUKI_KOI,
-            0xFF020A0D.toInt(), 0xFF44D6B8.toInt(), 0xFF0B403A.toInt(),
-            0xFF04080A.toInt(), 0xFF18383A.toInt(), 0xFF2BE87A.toInt(),
-            0xFF3D8A7A.toInt(), 0xFF7CF5E8.toInt(), 0xFFFF6B9E.toInt(), 0xFF2E595C.toInt(),
+            0xFF040A0B.toInt(), 0xFF6BA397.toInt(), 0xFF1D3B36.toInt(),
+            0xFF050809.toInt(), 0xFF273F40.toInt(), 0xFF528C6C.toInt(),
+            0xFF4C756D.toInt(), 0xFF82ABA3.toInt(), 0xFFC27A92.toInt(), 0xFF3E5B5D.toInt(),
             floatArrayOf(0.10f, 0.16f, 0.85f, 0.90f, 0.94f),
             floatArrayOf(78f, 62f, 58f, 74f, 64f),
             floatArrayOf(0.18f, 0.50f, 0.82f),
@@ -212,11 +213,11 @@ object AquariumCatalog {
             floatArrayOf(0.30f, 0.32f, 0.58f, 0.67f)
         ),
         TankThemeDef(
-            TankBiomeId.CORAL_REEF_LAGOON, "coral_reef", "Coral Reef Lagoon", "Staghorn coral & anemones",
+            TankBiomeId.CORAL_REEF_LAGOON, "coral_reef", "Coral Reef",
             SpeciesId.REEF_CLOWN, SpeciesId.REGAL_TANG,
-            0xFF020A18.toInt(), 0xFF38D6FF.toInt(), 0xFF0B446B.toInt(),
-            0xFF050912.toInt(), 0xFF1A3E5C.toInt(), 0xFFFF6E9C.toInt(),
-            0xFF3BA6C9.toInt(), 0xFF7AEBFF.toInt(), 0xFFFF6E7E.toInt(), 0xFFB87AFF.toInt(),
+            0xFF040912.toInt(), 0xFF6A9DB8.toInt(), 0xFF1D394C.toInt(),
+            0xFF060910.toInt(), 0xFF284257.toInt(), 0xFFB87688.toInt(),
+            0xFF4F7B91.toInt(), 0xFF84AABF.toInt(), 0xFFC27A82.toInt(), 0xFF9381B0.toInt(),
             floatArrayOf(0.18f, 0.23f, 0.28f, 0.76f, 0.82f),
             floatArrayOf(46f, 54f, 44f, 50f, 44f),
             floatArrayOf(0.25f, 0.51f, 0.79f),
@@ -224,11 +225,11 @@ object AquariumCatalog {
             floatArrayOf(0.66f, 0.66f, 0.42f, 0.53f)
         ),
         TankThemeDef(
-            TankBiomeId.BAMBOO_SANCTUARY, "bamboo_sanctuary", "Bamboo Sanctuary", "Bamboo culms & temple slate",
+            TankBiomeId.BAMBOO_SANCTUARY, "bamboo_sanctuary", "Bamboo Sanctuary",
             SpeciesId.SAPPHIRE_BETTA, SpeciesId.ROSE_BETTA,
-            0xFF010A08.toInt(), 0xFF2CE8A8.toInt(), 0xFF0A4232.toInt(),
-            0xFF030807.toInt(), 0xFF153B30.toInt(), 0xFF2EFF92.toInt(),
-            0xFF2F8F6E.toInt(), 0xFF6EFFD8.toInt(), 0xFF18C872.toInt(), 0xFF2A4F48.toInt(),
+            0xFF030A08.toInt(), 0xFF67A18B.toInt(), 0xFF1C3B30.toInt(),
+            0xFF040807.toInt(), 0xFF233E35.toInt(), 0xFF538E70.toInt(),
+            0xFF467060.toInt(), 0xFF80ABA0.toInt(), 0xFF437D61.toInt(), 0xFF37524A.toInt(),
             floatArrayOf(0.15f, 0.22f, 0.79f, 0.86f, 0.92f),
             floatArrayOf(64f, 52f, 56f, 68f, 54f),
             floatArrayOf(0.20f, 0.50f, 0.81f),
@@ -236,11 +237,11 @@ object AquariumCatalog {
             floatArrayOf(0.50f, 0.49f, 0.40f, 0.64f)
         ),
         TankThemeDef(
-            TankBiomeId.ABYSSAL_TRENCH, "abyssal_trench", "Abyssal Trench", "Basalt canyon & biolume vents",
+            TankBiomeId.ABYSSAL_TRENCH, "abyssal_trench", "Abyssal Trench",
             SpeciesId.LANTERN_ANGLER, SpeciesId.GHOST_DRAGONET,
-            0xFF040212.toInt(), 0xFF7C66FF.toInt(), 0xFF1E1652.toInt(),
-            0xFF04030A.toInt(), 0xFF26214D.toInt(), 0xFF48F5FF.toInt(),
-            0xFF625CE6.toInt(), 0xFF8CF5FF.toInt(), 0xFF36D8FF.toInt(), 0xFFA85CFF.toInt(),
+            0xFF05040E.toInt(), 0xFF7D7EA8.toInt(), 0xFF262647.toInt(),
+            0xFF05050A.toInt(), 0xFF2E2C4A.toInt(), 0xFF659FA8.toInt(),
+            0xFF5A5B8C.toInt(), 0xFF85A5B5.toInt(), 0xFF5E9EB0.toInt(), 0xFF8B74AB.toInt(),
             floatArrayOf(0.14f, 0.20f, 0.81f, 0.86f, 0.91f),
             floatArrayOf(54f, 46f, 48f, 58f, 44f),
             floatArrayOf(0.22f, 0.50f, 0.78f),
@@ -248,11 +249,11 @@ object AquariumCatalog {
             floatArrayOf(0.67f, 0.65f, 0.55f, 0.39f)
         ),
         TankThemeDef(
-            TankBiomeId.AMAZON_BLACKWATER, "amazon_blackwater", "Amazon Blackwater", "Cypress roots & Amazon swords",
+            TankBiomeId.AMAZON_BLACKWATER, "amazon_blackwater", "Amazon Blackwater",
             SpeciesId.TURQUOISE_DISCUS, SpeciesId.PIGEON_DISCUS,
-            0xFF0C0702.toInt(), 0xFFE6A23C.toInt(), 0xFF452A0B.toInt(),
-            0xFF060402.toInt(), 0xFF382412.toInt(), 0xFF2AD668.toInt(),
-            0xFF996B33.toInt(), 0xFFFFD98C.toInt(), 0xFF6E4826.toInt(), 0xFFA8723E.toInt(),
+            0xFF0B0704.toInt(), 0xFFB08C5C.toInt(), 0xFF3E2D18.toInt(),
+            0xFF070503.toInt(), 0xFF3D2E1E.toInt(), 0xFF528762.toInt(),
+            0xFF7D6344.toInt(), 0xFFBFA984.toInt(), 0xFF6E5138.toInt(), 0xFF967252.toInt(),
             floatArrayOf(0.14f, 0.24f, 0.33f, 0.77f, 0.87f),
             floatArrayOf(78f, 64f, 52f, 68f, 76f),
             floatArrayOf(0.28f, 0.54f, 0.79f),
@@ -262,18 +263,18 @@ object AquariumCatalog {
     )
 
     val babyPalettes: List<BabyPalette> = listOf(
-        BabyPalette("Pearl Mint", 0xFF5CFFC4.toInt(), 0xFFE6FFF6.toInt()),
-        BabyPalette("Soft Lavender", 0xFFD694FF.toInt(), 0xFFF7EBFF.toInt()),
-        BabyPalette("Rose Blush", 0xFFFF78C4.toInt(), 0xFFFFE6F4.toInt()),
-        BabyPalette("Lemon Gold", 0xFFFFE85C.toInt(), 0xFFFFFAD9.toInt()),
-        BabyPalette("Periwinkle Sky", 0xFF7EB4FF.toInt(), 0xFFEBF3FF.toInt()),
+        BabyPalette("Seafoam", 0xFF7EBAA5.toInt(), 0xFFDCECE6.toInt()),
+        BabyPalette("Wisteria", 0xFFA895C4.toInt(), 0xFFE6E0F0.toInt()),
+        BabyPalette("Dusty Rose", 0xFFC78DA4.toInt(), 0xFFF0E2E7.toInt()),
+        BabyPalette("Champagne", 0xFFCCB874.toInt(), 0xFFF2ECD9.toInt()),
+        BabyPalette("Mist Blue", 0xFF84A6CC.toInt(), 0xFFE0EAF5.toInt()),
     )
 
     val shellColors: IntArray = intArrayOf(
-        0xFF7EC8E3.toInt(),
-        0xFF8CE0C4.toInt(),
-        0xFFC4A4F0.toInt(),
-        0xFFE6C28B.toInt(),
+        0xFF8AA8B5.toInt(),
+        0xFF90B0A4.toInt(),
+        0xFFA39BB5.toInt(),
+        0xFFBEA98C.toInt(),
     )
 
     fun getSpecies(id: SpeciesId): SpeciesDef = speciesList[id.id.coerceIn(0, speciesList.lastIndex)]
@@ -322,7 +323,6 @@ object AquariumCatalog {
         }
     }
 
-    // Color utility — Linear ARGB interpolation without allocating Color objects
     fun blendColor(from: Int, to: Int, t: Float): Int {
         val u = t.coerceIn(0f, 1f)
         val a0 = (from ushr 24) and 0xFF

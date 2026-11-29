@@ -54,6 +54,13 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.3` (2026-11-29 — Simplified Settings & Professional Naturalistic Palette)
+- **Changes**: Simplified Android `GearMenuSheet.kt` (removed all 7 action buttons, subtitles, breed sublabels, neon-aura toggle, and gesture footer; centered matte charcoal `#111317` / brushed-silver `#B8C2CE` UI) and shifted all 6 biomes, 14 fish species, flora, bubbles, shells, and hardscape from hyper-saturated neon tones to calm, balanced dark-glass aquascape colors while retaining razor-sharp high-DPI vector strokes; refined portrait bamboo node spacing (`62 u`).
+- **User Device Visual Feedback (`v0.2.0-rc.2` observed on real Android handset)**: User confirmed razor-sharp high-DPI graphics clarity on device and requested simplified settings + calmer non-neon color scheme (addressed in `v0.2.0-rc.3`).
+- **ESP32-32E Native Unity (`pio test -e native`) & Firmware (`pio run -e esp32_e32r40t`)**: Unchanged / verified PASS (14/14 Unity, `9.2%` RAM, `35.2%` Flash).
+- **Android JUnit & APK build (`cd android && ./gradlew testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 5/5 JUnit tests passed (`0.182 s`, zero Kotlin warnings), R8-shrunk `app-release.apk` (`71 KB`, `versionCode 3`, `apksigner verify` **PASS**).
+- **Physical Device Re-validation (`v0.2.0-rc.3`)**: **NOT TESTED** yet on handset / E32R40T — Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.2` (2026-11-29 — Android High-DPI Live Port + ESP32-32E)
 - **Changes**: Added native Android High-DPI OLED port (`android/`, `com.denberg28.digitalaquarium`, API 24–35) featuring a zero-allocation 60–120 FPS VSync hardware-accelerated Canvas renderer (`AquariumCanvasRenderer.kt`), adaptive portrait & landscape world scaling (`AquariumEngine.kt`), unobtrusive auto-dimming top-right `⚙` Gear Menu (`MainActivity.kt` + `GearMenuSheet.kt`) with 6 Aquarium Environments, Fish 1 & Fish 2 Mix-and-Match across all 14 Bold Kinetic-Bone breeds, live aquarium actions, anti-bleed left-edge brightness control, optional subtle neon aura, persistent `SharedPreferences` (`AquariumPrefs.kt`), and a hardware-accelerated Android Live Wallpaper (`AquariumWallpaperService.kt`).
 - **ESP32-32E Native test run (`pio test -e native`)**: **PASS** — 14/14 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).

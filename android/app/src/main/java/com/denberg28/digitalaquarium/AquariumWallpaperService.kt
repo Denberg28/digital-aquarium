@@ -42,7 +42,7 @@ class AquariumWallpaperService : WallpaperService() {
 
         private fun applyPreferences() {
             val prefs = AquariumPrefs.load(applicationContext)
-            renderer.crispGlowEnabled = prefs.crispGlow
+            renderer.crispGlowEnabled = false
             engine.selectTank(prefs.biome, preserveCustomFish = prefs.customPair)
             if (prefs.customPair) {
                 engine.setFishSpecies(0, prefs.fish1)

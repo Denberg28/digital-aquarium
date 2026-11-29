@@ -197,8 +197,8 @@ class AquariumCanvasRenderer {
 
         when (engine.activeTank) {
             TankBiomeId.IWAGUMI_NATURE -> {
-                val woodCol = 0xFF4A3525.toInt()
-                val hiCol = 0xFF73543A.toInt()
+                val woodCol = 0xFF5A4535.toInt()
+                val hiCol = 0xFF7D634E.toInt()
                 val bx = w * 0.11f
                 val by = engine.floorY(bx)
                 drawWoodBranch(canvas, bx, by, bx + 22f, by - 38f, 2.5f, woodCol, hiCol)
@@ -209,10 +209,10 @@ class AquariumCanvasRenderer {
                 drawWoodBranch(canvas, bx + 66f, by - 60f, bx + 92f, by - 70f, 1.4f, woodCol, hiCol)
             }
             TankBiomeId.ZEN_KOI_POND -> {
-                val padFill = 0xFF062418.toInt()
-                val padEdge = 0xFF2BE87A.toInt()
+                val padFill = 0xFF0A1F18.toInt()
+                val padEdge = 0xFF4F8769.toInt()
                 val lotusCol = theme.accentAColor
-                val lotusHi = 0xFFFFD6E6.toInt()
+                val lotusHi = 0xFFEAD4DC.toInt()
                 drawLilyPad(canvas, w * 0.25f, sy + 2f, 26f, true, padFill, padEdge, lotusCol, lotusHi)
                 drawLilyPad(canvas, w * 0.35f, sy + 2f, 16f, false, padFill, padEdge, lotusCol, lotusHi)
                 drawLilyPad(canvas, w * 0.72f, sy + 2f, 24f, false, padFill, padEdge, lotusCol, lotusHi)
@@ -247,31 +247,32 @@ class AquariumCanvasRenderer {
                 drawCrispLine(canvas, rx2 - 4f, ry2 - 52f, rx2 + 10f, ry2 - 74f, 1.8f, lavCol)
             }
             TankBiomeId.BAMBOO_SANCTUARY -> {
-                val stalkCol = 0xFF0D5E38.toInt()
+                val stalkCol = 0xFF204535.toInt()
                 val nodeCol = theme.accentAColor
                 val leafCol = theme.floraCoreColor
-                val fracs = floatArrayOf(0.095f, 0.175f, 0.825f, 0.905f)
-                val tops = floatArrayOf(sy + 28f, sy + 52f, sy + 44f, sy + 24f)
+                val fracs = floatArrayOf(0.085f, 0.165f, 0.835f, 0.915f)
+                val tops = floatArrayOf(sy + 34f, sy + 58f, sy + 50f, sy + 30f)
+                val nodeGap = if (h > 440f) 62f else 46f
                 for (i in fracs.indices) {
                     val sx = w * fracs[i]
                     val topY = tops[i]
                     val botY = engine.floorY(sx)
-                    drawCrispLine(canvas, sx, topY, sx, botY, 3.8f, stalkCol)
-                    var ny = topY + 28f
+                    drawCrispLine(canvas, sx, topY, sx, botY, 3.6f, stalkCol)
+                    var ny = topY + 32f
                     var stepIdx = 0
-                    while (ny < botY - 14f) {
-                        drawCrispLine(canvas, sx - 3.5f, ny, sx + 3.5f, ny, 1.6f, nodeCol)
+                    while (ny < botY - 18f) {
+                        drawCrispLine(canvas, sx - 3.5f, ny, sx + 3.5f, ny, 1.5f, nodeCol)
                         val dir = if ((i + stepIdx) % 2 == 0) 1f else -1f
-                        drawCrispLine(canvas, sx, ny, sx + dir * 16f, ny - 9f, 1.3f, leafCol)
-                        drawCrispLine(canvas, sx, ny, sx + dir * 12f, ny - 14f, 1.1f, nodeCol)
-                        ny += 44f
+                        drawCrispLine(canvas, sx, ny, sx + dir * 14f, ny - 8f, 1.25f, leafCol)
+                        drawCrispLine(canvas, sx, ny, sx + dir * 10f, ny - 13f, 1.05f, nodeCol)
+                        ny += nodeGap
                         stepIdx++
                     }
                 }
             }
             TankBiomeId.ABYSSAL_TRENCH -> {
-                val fillCol = 0xFF060512.toInt()
-                val edgeCol = 0xFF2F2966.toInt()
+                val fillCol = 0xFF070712.toInt()
+                val edgeCol = 0xFF343357.toInt()
                 drawSpire(canvas, 0f, h - 22f, w * 0.08f, h - 134f, w * 0.15f, h - 24f, fillCol, edgeCol)
                 drawSpire(canvas, w * 0.85f, h - 24f, w * 0.93f, h - 140f, w, h - 22f, fillCol, edgeCol)
             }
@@ -396,9 +397,9 @@ class AquariumCanvasRenderer {
         val w = engine.worldW
         when (engine.activeTank) {
             TankBiomeId.IWAGUMI_NATURE -> {
-                val fillCol = 0xFF050E16.toInt()
-                val edgeCol = 0xFF1B465E.toInt()
-                val ridgeCol = 0xFF2E6E8E.toInt()
+                val fillCol = 0xFF0A1117.toInt()
+                val edgeCol = 0xFF334B59.toInt()
+                val ridgeCol = 0xFF4B697A.toInt()
                 val s1x = w * 0.21f
                 val s1y = engine.floorY(s1x) + 4f
                 drawStone5(canvas, s1x - 24f, s1y, s1x - 14f, s1y - 20f, s1x + 8f, s1y - 29f,
@@ -418,7 +419,7 @@ class AquariumCanvasRenderer {
                     fillCol, edgeCol, ridgeCol)
 
                 // Dwarf hairgrass tufts
-                val grassCol = 0xFF14B864.toInt()
+                val grassCol = 0xFF458262.toInt()
                 val tuftFracs = floatArrayOf(0.16f, 0.26f, 0.39f, 0.72f, 0.85f)
                 for (tf in tuftFracs) {
                     val bx = tf * w
@@ -432,8 +433,8 @@ class AquariumCanvasRenderer {
                 // Far-left corner glass CO2 diffuser cup
                 val cx = w * 0.05f
                 val fy = engine.floorY(cx)
-                val glassCol = 0xFF2D7596.toInt()
-                val discCol = 0xFF9EEBFF.toInt()
+                val glassCol = 0xFF4C7282.toInt()
+                val discCol = 0xFFAAC6D1.toInt()
                 drawCrispLine(canvas, cx - 8f, fy - 24f, cx - 8f, fy - 3f, 1.1f, glassCol)
                 drawCrispLine(canvas, cx - 8f, fy - 3f, cx, fy - 3f, 1.1f, glassCol)
                 drawCrispLine(canvas, cx, fy - 3f, cx, fy - 8f, 1.1f, glassCol)
@@ -443,7 +444,7 @@ class AquariumCanvasRenderer {
                 drawCrispLine(canvas, cx - 4f, fy - 12f, cx + 4f, fy - 12f, 1.4f, discCol)
             }
             TankBiomeId.ZEN_KOI_POND -> {
-                val rockFill = 0xFF061214.toInt()
+                val rockFill = 0xFF0A1416.toInt()
                 val rockEdge = theme.accentBColor
                 val mossCol = theme.floraCoreColor
                 val rocks = arrayOf(
@@ -467,9 +468,9 @@ class AquariumCanvasRenderer {
                 }
             }
             TankBiomeId.CORAL_REEF_LAGOON -> {
-                val fillCol = 0xFF07101C.toInt()
-                val edgeCol = 0xFF285A82.toInt()
-                val ridgeCol = 0xFF3B82B8.toInt()
+                val fillCol = 0xFF0B121C.toInt()
+                val edgeCol = 0xFF3A5B73.toInt()
+                val ridgeCol = 0xFF527994.toInt()
                 val lx = w * 0.22f
                 val ly = engine.floorY(lx) + 4f
                 drawStone5(canvas, lx - 52f, ly, lx - 32f, ly - 24f, lx, ly - 32f,
@@ -482,7 +483,7 @@ class AquariumCanvasRenderer {
                     rx + 34f, ry - 24f, rx + 52f, ry, rx + 2f, ry - 17f, rx + 10f, ry - 4f,
                     fillCol, edgeCol, ridgeCol)
 
-                val tipCol = 0xFF5CFFC4.toInt()
+                val tipCol = 0xFF88B8A8.toInt()
                 val stemCol = theme.accentAColor
                 val anemFracs = floatArrayOf(0.22f, 0.31f, 0.72f, 0.80f)
                 for (af in anemFracs) {

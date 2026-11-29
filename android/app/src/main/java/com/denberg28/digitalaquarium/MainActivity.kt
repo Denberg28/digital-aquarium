@@ -23,7 +23,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// UI — Immersive fullscreen OLED Activity hosting AquariumView, auto-dimming Gear button & GearMenuSheet
+// UI — Immersive fullscreen OLED Activity hosting AquariumView, subtle auto-dimming Gear button & Settings sheet
 class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
     private lateinit var aquariumView: AquariumView
@@ -34,7 +34,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
     private val handler = Handler(Looper.getMainLooper())
     private val autoDimRunnable = Runnable {
         if (!gearMenu.isShowing()) {
-            gearButton.animate().alpha(0.24f).setDuration(600L).start()
+            gearButton.animate().alpha(0.20f).setDuration(600L).start()
         }
     }
 
@@ -48,7 +48,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         }
 
         aquariumView = AquariumView(this).apply {
-            renderer.crispGlowEnabled = settings.crispGlow
+            renderer.crispGlowEnabled = false
             engine.reset(
                 biome = settings.biome,
                 fish1 = if (settings.customPair) settings.fish1 else null,
@@ -69,25 +69,26 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
                     settings.copy(biome = biome, fish1 = theme.speciesA, fish2 = theme.speciesB)
                 }
                 AquariumPrefs.save(this@MainActivity, settings)
-                gearButton.accentColor = theme.surfaceLineColor
                 if (gearMenu.isShowing()) gearMenu.refreshState(settings)
             }
             onUserInteraction = {
                 wakeGearButton()
             }
         }
-        root.addView(aquariumView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root.addView(
+            aquariumView,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        )
 
         val density = resources.displayMetrics.density
-        val gearSize = (44f * density).roundToInt()
+        val gearSize = (42f * density).roundToInt()
         val gearLp = FrameLayout.LayoutParams(gearSize, gearSize).apply {
             gravity = Gravity.TOP or Gravity.END
             topMargin = (18f * density).roundToInt()
             marginEnd = (16f * density).roundToInt()
         }
         gearButton = GearIconButton(this).apply {
-            accentColor = AquariumCatalog.getTank(settings.biome).surfaceLineColor
-            contentDescription = "Aquarium Settings"
+            contentDescription = "Settings"
             setOnClickListener {
                 wakeGearButton()
                 if (gearMenu.isShowing()) {
@@ -101,9 +102,11 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         root.addView(gearButton, gearLp)
 
         gearMenu = GearMenuSheet(this, this)
-        root.addView(gearMenu, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root.addView(
+            gearMenu,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        )
 
-        // Respect display cutout / status bar insets cleanly in both portrait & landscape
         root.setOnApplyWindowInsetsListener { _, insets ->
             val topInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val cutout = insets.displayCutout?.safeInsetTop ?: 0
@@ -164,7 +167,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
     private fun wakeGearButton() {
         handler.removeCallbacks(autoDimRunnable)
         gearButton.animate().cancel()
-        gearButton.animate().alpha(0.92f).setDuration(150L).start()
+        gearButton.animate().alpha(0.88f).setDuration(150L).start()
         scheduleGearAutoDim()
     }
 
@@ -175,6 +178,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
     private fun enterImmersiveMode() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            @Suppress("DEPRECATION")
             window.setDecorFitsSystemWindows(false)
             window.insetsController?.let { controller ->
                 controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
@@ -193,7 +197,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         }
     }
 
-    // UI — Perceptual gamma 1.8 brightness curve matching ESP32 anti-bleed calibration
+    // UI — Perceptual gamma 1.8 brightness curve for comfortable dark-room viewing
     private fun applyWindowBrightness(norm: Float) {
         val u = norm.coerceIn(0f, 1f)
         val curved = 0.02f + u.toDouble().pow(1.8).toFloat() * 0.98f
@@ -219,7 +223,6 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         } else {
             settings.copy(biome = biome, fish1 = theme.speciesA, fish2 = theme.speciesB)
         }
-        gearButton.accentColor = theme.surfaceLineColor
         AquariumPrefs.save(this, settings)
         gearMenu.refreshState(settings)
     }
@@ -243,34 +246,6 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         gearMenu.refreshState(settings)
     }
 
-    override fun onActionFeed() {
-        aquariumView.engine.dropFoodAt(aquariumView.engine.worldW * 0.5f)
-    }
-
-    override fun onActionReunion() {
-        aquariumView.engine.triggerReunionCarousel()
-    }
-
-    override fun onActionSurfaceKiss() {
-        aquariumView.engine.triggerSurfaceKiss()
-    }
-
-    override fun onActionHatchChild() {
-        aquariumView.engine.triggerBabyNow()
-    }
-
-    override fun onActionTideSurge() {
-        aquariumView.engine.triggerTideSurge()
-    }
-
-    override fun onActionVisitor() {
-        aquariumView.engine.triggerVisitorNow()
-    }
-
-    override fun onActionCrawler() {
-        aquariumView.engine.triggerCrawlerNow()
-    }
-
     override fun onBrightnessSlider(norm: Float) {
         aquariumView.engine.setBrightnessNorm(norm, showHud = true)
         applyWindowBrightness(norm)
@@ -281,12 +256,6 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
     override fun onKeepScreenOnToggle(enabled: Boolean) {
         settings = settings.copy(keepScreenOn = enabled)
         applyKeepScreenOn(enabled)
-        AquariumPrefs.save(this, settings)
-    }
-
-    override fun onCrispGlowToggle(enabled: Boolean) {
-        settings = settings.copy(crispGlow = enabled)
-        aquariumView.renderer.crispGlowEnabled = enabled
         AquariumPrefs.save(this, settings)
     }
 
@@ -314,26 +283,22 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
     }
 }
 
-// UI — Crisp resolution-independent vector gear button matching Bold Kinetic-Bone OLED aesthetic
+// UI — Minimal matte dark-slate vector gear button (neutral silver strokes, zero neon glare)
 private class GearIconButton(context: Context) : View(context) {
-
-    var accentColor: Int = 0xFF26B8F0.toInt()
-        set(value) {
-            field = value
-            invalidate()
-        }
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0xB806111B.toInt()
+        color = 0xB8111317.toInt()
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
+        color = 0xFF343A45.toInt()
     }
     private val gearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
+        color = 0xFFC5CDD8.toInt()
     }
 
     init {
@@ -348,17 +313,13 @@ private class GearIconButton(context: Context) : View(context) {
         val density = resources.displayMetrics.density
 
         canvas.drawCircle(cx, cy, r, bgPaint)
-
-        borderPaint.color = AquariumCatalog.withAlpha(accentColor, 0.72f)
-        borderPaint.strokeWidth = 1.25f * density
+        borderPaint.strokeWidth = 1.1f * density
         canvas.drawCircle(cx, cy, r, borderPaint)
 
-        // Crisp 8-tooth geometric gear vector icon
-        gearPaint.color = 0xFFE6F8FF.toInt()
-        gearPaint.strokeWidth = 1.85f * density
-        val innerR = r * 0.25f
-        val midR = r * 0.48f
-        val outerR = r * 0.64f
+        gearPaint.strokeWidth = 1.7f * density
+        val innerR = r * 0.24f
+        val midR = r * 0.47f
+        val outerR = r * 0.63f
         canvas.drawCircle(cx, cy, innerR, gearPaint)
         canvas.drawCircle(cx, cy, midR, gearPaint)
 
