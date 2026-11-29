@@ -1,0 +1,147 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "aquarium_catalog.h"
+#include "aquarium_config.h"
+
+namespace aquarium {
+
+// Simulation — Fish AI state
+enum class FishState : uint8_t {
+  Cruise = 0,     // Relaxed wandering across preferred depth band
+  Pause = 1,      // Calm hover / gentle bobbing rest
+  SeekFood = 2,   // Pursuing an active falling pellet
+  Startled = 3    // Brief gentle glide away from a close lower-tank tap
+};
+
+struct Fish {
+  bool active = false;
+  SpeciesId species = SpeciesId::NeonDrift;
+  FishState state = FishState::Cruise;
+
+  float x = 240.0f;
+  float y = 160.0f;
+  float vx = 20.0f;
+  float vy = 0.0f;
+  float target_x = 320.0f;
+  float target_y = 160.0f;
+
+  int8_t facing = 1;           // +1 right, -1 left
+  float hunger = 0.55f;        // 0.0 = full, 1.0 = very hungry
+  float swim_phase = 0.0f;     // Tail/body oscillation phase (radians)
+  float state_timer = 2.0f;    // Remaining time in current cruise/pause/startle phase (sec)
+  float glow_boost = 0.0f;     // Brief satisfaction shimmer after eating (0.0..1.0)
+  float speed_factor = 1.0f;   // Per-fish personality speed variance (0.85..1.15)
+  int8_t target_pellet = -1;   // Index into pellet pool, or -1 if none
+};
+
+struct Pellet {
+  bool active = false;
+  bool on_floor = false;
+  float x = 0.0f;
+  float y = 0.0f;
+  float vx = 0.0f;
+  float vy = 0.0f;
+  float drift_phase = 0.0f;
+  float floor_age = 0.0f;      // Seconds spent resting on floor before dissolving
+  uint8_t radius = 3;          // Visual radius in px (2..4)
+};
+
+struct Bubble {
+  bool active = false;
+  float x = 0.0f;
+  float y = 0.0f;
+  float vy = -28.0f;
+  float wobble_phase = 0.0f;
+  uint8_t radius = 3;          // Visual radius in px (2..5)
+};
+
+struct Ripple {
+  bool active = false;
+  bool is_feed_splash = false;
+  float x = 0.0f;
+  float y = 0.0f;
+  float radius = 4.0f;
+  float max_radius = 28.0f;
+  float age = 0.0f;
+  float duration = 0.65f;
+};
+
+struct Seaweed {
+  float base_x = 80.0f;
+  float height = 64.0f;
+  float phase_offset = 0.0f;
+  float sway_speed = 1.1f;
+  float sway_amp = 7.0f;
+  uint8_t segments = 6;
+};
+
+// Storage — Versioned local save record (CRC32 validated)
+// Stored in ESP32 NVS. Corrupt or incompatible records fall back cleanly to defaults.
+struct AquariumSaveData {
+  uint16_t schema_version = config::SAVE_SCHEMA_VERSION;
+  uint8_t backlight_level = 190;
+  uint8_t active_fish_count = config::STARTER_FISH_COUNT;
+  uint32_t total_feeds = 0;
+  uint32_t pellets_eaten = 0;
+  uint32_t unlocked_species_mask = kStarterUnlockedMask;
+  uint8_t active_species[config::MAX_FISH] = {
+      static_cast<uint8_t>(SpeciesId::NeonDrift),
+      static_cast<uint8_t>(SpeciesId::EmberTetra),
+      0, 0, 0, 0, 0, 0};
+  uint32_t crc32 = 0;
+};
+
+// Storage — Standard IEEE 802.3 CRC32 over save payload (excluding crc32 field)
+inline uint32_t computeSaveCrc32(const AquariumSaveData& data) {
+  const auto* bytes = reinterpret_cast<const uint8_t*>(&data);
+  const size_t len = offsetof(AquariumSaveData, crc32);
+  uint32_t crc = 0xFFFFFFFFu;
+  for (size_t i = 0; i < len; ++i) {
+    crc ^= bytes[i];
+    for (int bit = 0; bit < 8; ++bit) {
+      const uint32_t mask = -(crc & 1u);
+      crc = (crc >> 1u) ^ (0xEDB88320u & mask);
+    }
+  }
+  return ~crc;
+}
+
+inline AquariumSaveData makeDefaultSaveData(uint8_t default_backlight = 190) {
+  AquariumSaveData data{};
+  data.schema_version = config::SAVE_SCHEMA_VERSION;
+  data.backlight_level = default_backlight;
+  data.active_fish_count = config::STARTER_FISH_COUNT;
+  data.total_feeds = 0;
+  data.pellets_eaten = 0;
+  data.unlocked_species_mask = kStarterUnlockedMask;
+  data.active_species[0] = static_cast<uint8_t>(SpeciesId::NeonDrift);
+  data.active_species[1] = static_cast<uint8_t>(SpeciesId::EmberTetra);
+  data.crc32 = computeSaveCrc32(data);
+  return data;
+}
+
+inline bool isSaveDataValid(const AquariumSaveData& data) {
+  if (data.schema_version != config::SAVE_SCHEMA_VERSION) {
+    return false;
+  }
+  if (data.active_fish_count == 0 || data.active_fish_count > config::MAX_FISH) {
+    return false;
+  }
+  if ((data.unlocked_species_mask & kStarterUnlockedMask) != kStarterUnlockedMask) {
+    return false;
+  }
+  for (uint8_t i = 0; i < data.active_fish_count; ++i) {
+    if (!isValidSpeciesId(data.active_species[i])) {
+      return false;
+    }
+    if ((data.unlocked_species_mask & (1u << data.active_species[i])) == 0u) {
+      return false;
+    }
+  }
+  return computeSaveCrc32(data) == data.crc32;
+}
+
+}  // namespace aquarium

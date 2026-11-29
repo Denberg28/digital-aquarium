@@ -1,0 +1,78 @@
+name: CI — Build and Verify Digital Aquarium
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "release/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    name: Native Simulation & Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Run native Unity test suite
+        run: pio test -e native -v
+
+  esp32-firmware:
+    name: Build ESP32-32E (E32R40T) Firmware
+    runs-on: ubuntu-latest
+    needs: native-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache PlatformIO toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Compile ESP32-32E firmware
+        run: pio run -e esp32_e32r40t
+
+      - name: Package candidate binaries and SHA-256 checksums
+        run: |
+          mkdir -p dist
+          cp .pio/build/esp32_e32r40t/bootloader.bin dist/digital-aquarium-v0.1.0-rc.1-e32r40t-bootloader.bin
+          cp .pio/build/esp32_e32r40t/partitions.bin dist/digital-aquarium-v0.1.0-rc.1-e32r40t-partitions.bin
+          cp .pio/build/esp32_e32r40t/firmware.bin dist/digital-aquarium-v0.1.0-rc.1-e32r40t-firmware.bin
+          python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin \
+            -o dist/digital-aquarium-v0.1.0-rc.1-e32r40t-merged.bin \
+            --flash_mode dio --flash_freq 80m --flash_size 4MB \
+            0x1000 dist/digital-aquarium-v0.1.0-rc.1-e32r40t-bootloader.bin \
+            0x8000 dist/digital-aquarium-v0.1.0-rc.1-e32r40t-partitions.bin \
+            0x10000 dist/digital-aquarium-v0.1.0-rc.1-e32r40t-firmware.bin
+          (cd dist && sha256sum *.bin > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload firmware build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: digital-aquarium-esp32-e32r40t
+          path: dist/
+          retention-days: 30

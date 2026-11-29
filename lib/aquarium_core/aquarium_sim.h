@@ -1,0 +1,87 @@
+#pragma once
+
+#include <cstdint>
+
+#include "aquarium_config.h"
+#include "aquarium_rng.h"
+#include "aquarium_types.h"
+
+namespace aquarium {
+
+// Simulation — Core aquarium state machine and physics engine
+// Pure portable C++17 (no Arduino/ESP dependencies). Owns all bounded entity pools,
+// fish steering/hunger AI, feeding pellets, ambient bubbles, ripples, seaweed sway,
+// dirty-band tracking, and local marketplace-ready fauna inventory state.
+class AquariumSim {
+ public:
+  void init(uint32_t rng_seed, uint8_t default_backlight = 190);
+  bool initFromSave(const AquariumSaveData& save, uint32_t rng_seed, uint8_t default_backlight = 190);
+
+  void step(uint32_t dt_ms);
+
+  // User interactions
+  uint8_t feedAt(int16_t tap_x, int16_t tap_y);
+  void tapWaterAt(int16_t tap_x, int16_t tap_y);
+
+  // Local inventory / future Wi-Fi marketplace hooks
+  bool unlockSpecies(SpeciesId id);
+  bool isSpeciesUnlocked(SpeciesId id) const;
+  bool addFish(SpeciesId id);
+
+  // Persistence helpers
+  AquariumSaveData exportSaveData() const;
+  bool isStateDirty() const { return state_dirty_; }
+  void clearStateDirty() { state_dirty_ = false; }
+  void setBacklightLevel(uint8_t level);
+  uint8_t backlightLevel() const { return backlight_level_; }
+
+  // Rendering helpers
+  uint16_t computeDirtyBandMask() const;
+  float elapsedSec() const { return elapsed_sec_; }
+
+  // Read-only pool accessors for renderer and tests
+  const Fish* fishes() const { return fishes_; }
+  uint8_t activeFishCount() const;
+  const Pellet* pellets() const { return pellets_; }
+  uint8_t activePelletCount() const;
+  const Bubble* bubbles() const { return bubbles_; }
+  uint8_t activeBubbleCount() const;
+  const Ripple* ripples() const { return ripples_; }
+  const Seaweed* seaweeds() const { return seaweeds_; }
+
+  // Lifetime counters
+  uint32_t totalFeeds() const { return total_feeds_; }
+  uint32_t pelletsEaten() const { return pellets_eaten_; }
+  uint32_t unlockedSpeciesMask() const { return unlocked_species_mask_; }
+
+ private:
+  void initSeaweed();
+  void spawnFishAtSlot(uint8_t slot, SpeciesId species);
+  void pickCruiseTarget(Fish& fish);
+  int8_t findBestPelletFor(const Fish& fish) const;
+  void updateFish(Fish& fish, float dt);
+  void updatePellets(float dt);
+  void updateBubbles(float dt);
+  void updateRipples(float dt);
+  void spawnBubble(float x, float y, uint8_t radius);
+  void spawnRipple(float x, float y, float max_radius, float duration, bool is_feed_splash);
+  static uint16_t markBandRange(int16_t y_min, int16_t y_max);
+
+  Rng rng_;
+  float elapsed_sec_ = 0.0f;
+  float next_ambient_bubble_sec_ = 1.2f;
+
+  uint8_t backlight_level_ = 190;
+  uint32_t total_feeds_ = 0;
+  uint32_t pellets_eaten_ = 0;
+  uint32_t unlocked_species_mask_ = kStarterUnlockedMask;
+  bool state_dirty_ = false;
+
+  Fish fishes_[config::MAX_FISH]{};
+  Pellet pellets_[config::MAX_PELLETS]{};
+  Bubble bubbles_[config::MAX_BUBBLES]{};
+  Ripple ripples_[config::MAX_RIPPLES]{};
+  Seaweed seaweeds_[config::MAX_SEAWEED]{};
+};
+
+}  // namespace aquarium
