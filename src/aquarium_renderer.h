@@ -29,6 +29,8 @@ class AquariumRenderer {
                     const aquarium::AquariumSim& sim);
   void drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                          float elapsed_sec);
+  void drawShells(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                  const aquarium::AquariumSim& sim);
   void drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                     const aquarium::AquariumSim& sim);
   void drawVisitors(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
@@ -43,6 +45,8 @@ class AquariumRenderer {
                    const aquarium::AquariumSim& sim);
   void drawFishes(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                   const aquarium::AquariumSim& sim);
+  void drawBabyFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                    const aquarium::AquariumSim& sim);
   void drawBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                     const aquarium::Fish& fish, float elapsed_sec);
 

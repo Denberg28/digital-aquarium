@@ -24,6 +24,8 @@ class AquariumSim {
   void tapWaterAt(int16_t tap_x, int16_t tap_y);
   bool triggerVisitor(int8_t forced_kind = -1);
   bool triggerCrawler(int8_t forced_kind = -1);
+  bool triggerBaby();
+  void triggerFloorCurrent(float strength = 0.85f);
 
   // Local inventory / future Wi-Fi marketplace hooks
   bool unlockSpecies(SpeciesId id);
@@ -42,6 +44,7 @@ class AquariumSim {
                          bool include_surface = true) const;
   uint16_t computeDirtyBandMask() const;
   float elapsedSec() const { return elapsed_sec_; }
+  float floorCurrent() const { return floor_current_; }
 
   // Read-only pool accessors for renderer and tests
   const Fish* fishes() const { return fishes_; }
@@ -55,6 +58,9 @@ class AquariumSim {
   const Visitor* visitors() const { return visitors_; }
   uint8_t activeVisitorCount() const;
   const Crawler& crawler() const { return crawler_; }
+  const BabyFish& baby() const { return baby_; }
+  const Shell* shells() const { return shells_; }
+  uint8_t activeShellCount() const;
 
   // Lifetime counters
   uint32_t totalFeeds() const { return total_feeds_; }
@@ -63,10 +69,16 @@ class AquariumSim {
 
  private:
   void initSeaweed();
+  void initShells();
+  void spawnShell(bool from_edge);
   void spawnFishAtSlot(uint8_t slot, SpeciesId species);
-  void pickCruiseTarget(Fish& fish);
-  int8_t findBestPelletFor(const Fish& fish) const;
+  void pickCruiseTarget(uint8_t idx);
+  void pickNextSwimPace(SwimPace& pace, float& pace_timer);
+  static float paceTargetMultiplier(SwimPace pace);
+  int8_t findBestPelletFor(float x, float y, float hunger) const;
   void updateFish(uint8_t idx, float dt);
+  void updateBaby(float dt);
+  void updateShells(float dt);
   void updateSocialInteractions(float dt);
   void updateVisitors(float dt);
   void updateCrawler(float dt);
@@ -84,8 +96,14 @@ class AquariumSim {
   float next_ambient_bubble_sec_ = 1.2f;
   float next_visitor_sec_ = 22.0f;
   float next_crawler_sec_ = 30.0f;
-  float next_social_sec_ = 14.0f;
+  float next_social_sec_ = 5.0f;
+  float next_baby_sec_ = 36.0f;
   float greet_cooldown_sec_ = 0.0f;
+  float floor_current_ = 0.0f;
+  float target_current_ = 0.0f;
+  float next_current_sec_ = 18.0f;
+  float next_shell_sec_ = 14.0f;
+  uint8_t last_baby_color_ = 0;
 
   uint8_t backlight_level_ = 190;
   uint32_t total_feeds_ = 0;
@@ -100,6 +118,8 @@ class AquariumSim {
   Seaweed seaweeds_[config::MAX_SEAWEED]{};
   Visitor visitors_[config::MAX_VISITORS]{};
   Crawler crawler_{};
+  BabyFish baby_{};
+  Shell shells_[config::MAX_SHELLS]{};
 };
 
 }  // namespace aquarium

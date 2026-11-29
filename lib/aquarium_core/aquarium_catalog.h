@@ -128,4 +128,35 @@ inline bool isValidSpeciesId(uint8_t raw_id) {
   return raw_id < kSpeciesCount;
 }
 
+// Fauna — Distinct child fish neon palettes (intentionally different from cyan & coral parents)
+struct BabyPalette {
+  uint32_t core_color;
+  uint32_t glow_color;
+  uint32_t accent_color;
+};
+
+constexpr BabyPalette kBabyPalettes[] = {
+    {0x6EFFC8, 0x10573E, 0xE2FFF4},  // Pearl Mint
+    {0xD59BFF, 0x4A216E, 0xF5E6FF},  // Soft Lavender
+    {0xFF85C8, 0x661C47, 0xFFE3F3},  // Rose Blush
+    {0xFFE66D, 0x635412, 0xFFF9D6},  // Warm Lemon Gold
+    {0x8AB8FF, 0x1E3A6E, 0xE6F0FF},  // Periwinkle Sky
+};
+
+constexpr size_t kBabyPaletteCount = sizeof(kBabyPalettes) / sizeof(kBabyPalettes[0]);
+
+inline const BabyPalette& getBabyPalette(uint8_t idx) {
+  return kBabyPalettes[idx % kBabyPaletteCount];
+}
+
+// Environment — Muted pearlescent bottom seashell hues (subtle contrast against obsidian floor)
+constexpr uint32_t kShellColors[] = {
+    0x5A96AD,  // Sea-glass teal
+    0x78A89D,  // Pale sage pearl
+    0x9886B0,  // Soft dusk violet
+    0xB09778,  // Warm sand shell
+};
+
+constexpr size_t kShellColorCount = sizeof(kShellColors) / sizeof(kShellColors[0]);
+
 }  // namespace aquarium

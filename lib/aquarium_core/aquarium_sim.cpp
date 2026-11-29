@@ -35,10 +35,17 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
   elapsed_sec_ = 0.0f;
   next_ambient_bubble_sec_ = rng_.rangeFloat(config::AMBIENT_BUBBLE_MIN_SEC,
                                              config::AMBIENT_BUBBLE_MAX_SEC);
-  next_visitor_sec_ = rng_.rangeFloat(16.0f, 32.0f);
-  next_crawler_sec_ = rng_.rangeFloat(22.0f, 44.0f);
-  next_social_sec_ = rng_.rangeFloat(10.0f, 20.0f);
+  next_visitor_sec_ = rng_.rangeFloat(22.0f, 44.0f);
+  next_crawler_sec_ = rng_.rangeFloat(28.0f, 52.0f);
+  next_social_sec_ = rng_.rangeFloat(2.5f, 6.0f);
+  next_baby_sec_ = rng_.rangeFloat(28.0f, 52.0f);
   greet_cooldown_sec_ = 0.0f;
+  floor_current_ = 0.0f;
+  target_current_ = rng_.rangeFloat(-0.35f, 0.35f);
+  next_current_sec_ = rng_.rangeFloat(10.0f, 20.0f);
+  next_shell_sec_ = rng_.rangeFloat(10.0f, 20.0f);
+  last_baby_color_ = static_cast<uint8_t>(
+      rng_.rangeInt(0, static_cast<int32_t>(kBabyPaletteCount) - 1));
 
   for (auto& f : fishes_) {
     f = Fish{};
@@ -56,8 +63,13 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
     v = Visitor{};
   }
   crawler_ = Crawler{};
+  baby_ = BabyFish{};
+  for (auto& s : shells_) {
+    s = Shell{};
+  }
 
   initSeaweed();
+  initShells();
 
   const bool valid = isSaveDataValid(save);
   const AquariumSaveData effective = valid ? save : makeDefaultSaveData(default_backlight);
@@ -94,6 +106,55 @@ void AquariumSim::initSeaweed() {
   }
 }
 
+void AquariumSim::initShells() {
+  // Seed 3 subtle seashells scattered across the dark pebble bed at boot.
+  constexpr float kStartX[3] = {92.0f, 248.0f, 386.0f};
+  for (uint8_t i = 0; i < 3 && i < config::MAX_SHELLS; ++i) {
+    Shell& s = shells_[i];
+    s = Shell{};
+    s.active = true;
+    s.kind = static_cast<ShellKind>(i % 3);
+    s.color_index = static_cast<uint8_t>(
+        rng_.rangeInt(0, static_cast<int32_t>(kShellColorCount) - 1));
+    s.x = kStartX[i] + rng_.rangeFloat(-24.0f, 24.0f);
+    s.y = static_cast<float>(config::SUBSTRATE_TOP_Y) + rng_.rangeFloat(2.0f, 8.0f);
+    s.vx = 0.0f;
+    s.tilt = rng_.rangeFloat(-0.18f, 0.18f);
+    s.life = 1.0f;
+    s.max_age = rng_.rangeFloat(45.0f, 85.0f);
+    s.age = rng_.rangeFloat(4.0f, 18.0f);
+    s.size = static_cast<uint8_t>(rng_.rangeInt(6, 9));
+  }
+}
+
+void AquariumSim::spawnShell(bool from_edge) {
+  for (auto& s : shells_) {
+    if (!s.active) {
+      s = Shell{};
+      s.active = true;
+      s.kind = static_cast<ShellKind>(rng_.rangeInt(0, 2));
+      s.color_index = static_cast<uint8_t>(
+          rng_.rangeInt(0, static_cast<int32_t>(kShellColorCount) - 1));
+      s.y = static_cast<float>(config::SUBSTRATE_TOP_Y) + rng_.rangeFloat(2.0f, 8.0f);
+      s.tilt = rng_.rangeFloat(-0.22f, 0.22f);
+      s.max_age = rng_.rangeFloat(48.0f, 92.0f);
+      s.age = 0.0f;
+      s.size = static_cast<uint8_t>(rng_.rangeInt(6, 9));
+      if (from_edge) {
+        const bool from_left = (floor_current_ >= 0.0f);
+        s.x = from_left ? -8.0f : static_cast<float>(config::TANK_WIDTH + 8);
+        s.vx = floor_current_ * rng_.rangeFloat(10.0f, 16.0f);
+        s.life = 1.0f;
+      } else {
+        s.x = rng_.rangeFloat(36.0f, static_cast<float>(config::TANK_WIDTH - 36));
+        s.vx = 0.0f;
+        s.life = 0.05f;
+      }
+      return;
+    }
+  }
+}
+
 void AquariumSim::spawnFishAtSlot(uint8_t slot, SpeciesId species) {
   if (slot >= config::MAX_FISH) {
     return;
@@ -115,7 +176,9 @@ void AquariumSim::spawnFishAtSlot(uint8_t slot, SpeciesId species) {
   fish.speed_factor = rng_.rangeFloat(0.88f, 1.14f);
   fish.glow_boost = 0.0f;
   fish.target_pellet = -1;
-  pickCruiseTarget(fish);
+  pickNextSwimPace(fish.pace, fish.pace_timer);
+  fish.pace_mult = paceTargetMultiplier(fish.pace);
+  pickCruiseTarget(slot);
 }
 
 // Simulation — User feeding and water-tap interactions
@@ -199,6 +262,33 @@ void AquariumSim::tapWaterAt(int16_t tap_x, int16_t tap_y) {
       crawler_.pause_timer = 0.0f;
       crawler_.boost_timer = 0.95f;
       spawnBubble(crawler_.x, crawler_.y - 8.0f, 2);
+    }
+  }
+
+  // Gentle water-pulse swirl nudges nearby seashells when tapping near the tank floor.
+  if (ry > static_cast<float>(config::SUBSTRATE_TOP_Y - 76)) {
+    for (auto& s : shells_) {
+      if (!s.active) {
+        continue;
+      }
+      const float dx = s.x - rx;
+      if (std::fabs(dx) < 92.0f) {
+        s.vx += ((dx >= 0.0f) ? 1.0f : -1.0f) * rng_.rangeFloat(14.0f, 24.0f);
+      }
+    }
+  }
+
+  // Playful little shimmy if user taps near the active baby fish.
+  if (baby_.active && baby_.stage != BabyStage::Departing) {
+    const float dx = baby_.x - rx;
+    const float dy = baby_.y - ry;
+    const float dist_sq = dx * dx + dy * dy;
+    if (dist_sq < 68.0f * 68.0f && dist_sq > 1.0f) {
+      const float dist = std::sqrt(dist_sq);
+      baby_.vx = (dx / dist) * 56.0f;
+      baby_.vy = (dy / dist) * 32.0f;
+      baby_.glow_boost = std::max(baby_.glow_boost, 0.55f);
+      spawnBubble(baby_.x, baby_.y - 3.0f, 2);
     }
   }
 }
@@ -286,6 +376,62 @@ bool AquariumSim::triggerCrawler(int8_t forced_kind) {
   return true;
 }
 
+// Simulation — Hatch a single distinct-color child between the couple (1 child at a time)
+bool AquariumSim::triggerBaby() {
+  if (baby_.active || !fishes_[0].active || !fishes_[1].active) {
+    return false;
+  }
+
+  // Pick a distinct neon hue different from the previous child (and never cyan/coral parent hues).
+  uint8_t next_color = static_cast<uint8_t>(
+      (last_baby_color_ + 1u + static_cast<uint8_t>(rng_.rangeInt(0, static_cast<int32_t>(kBabyPaletteCount) - 2))) %
+      kBabyPaletteCount);
+  last_baby_color_ = next_color;
+
+  const float mid_x = clampFloat((fishes_[0].x + fishes_[1].x) * 0.5f, config::FISH_MARGIN_X,
+                                 static_cast<float>(config::TANK_WIDTH) - config::FISH_MARGIN_X);
+  const float mid_y = clampFloat((fishes_[0].y + fishes_[1].y) * 0.5f, config::FISH_MIN_Y + 8.0f,
+                                 config::FISH_MAX_Y - 12.0f);
+
+  baby_ = BabyFish{};
+  baby_.active = true;
+  baby_.stage = BabyStage::Hatchling;
+  baby_.color_index = next_color;
+  baby_.x = mid_x;
+  baby_.y = mid_y;
+  baby_.facing = fishes_[0].facing;
+  baby_.depart_dir = (rng_.nextU32() & 1u) ? 1 : -1;
+  baby_.vx = static_cast<float>(baby_.facing) * 16.0f;
+  baby_.vy = -4.0f;
+  baby_.target_x = mid_x;
+  baby_.target_y = mid_y;
+  baby_.age_sec = 0.0f;
+  baby_.scale = 0.30f;
+  baby_.swim_phase = rng_.rangeFloat(0.0f, kTwoPi);
+  baby_.glow_boost = 0.90f;
+  pickNextSwimPace(baby_.pace, baby_.pace_timer);
+  baby_.pace_mult = paceTargetMultiplier(baby_.pace);
+
+  // Warm proud shimmer on both parents + celebratory tiny bubbles.
+  fishes_[0].glow_boost = std::max(fishes_[0].glow_boost, 0.78f);
+  fishes_[1].glow_boost = std::max(fishes_[1].glow_boost, 0.78f);
+  spawnBubble(mid_x - 6.0f, mid_y - 4.0f, 2);
+  spawnBubble(mid_x + 5.0f, mid_y - 8.0f, 3);
+  spawnBubble(mid_x, mid_y - 2.0f, 2);
+  return true;
+}
+
+// Simulation — Trigger a noticeable bottom-floor current surge that tumbles/sweeps seashells away
+void AquariumSim::triggerFloorCurrent(float strength) {
+  float clamped = clampFloat(strength, -1.0f, 1.0f);
+  if (std::fabs(clamped) < 0.25f) {
+    clamped = (rng_.nextU32() & 1u) ? 0.85f : -0.85f;
+  }
+  target_current_ = clamped;
+  floor_current_ = clamped * 0.72f;
+  next_current_sec_ = rng_.rangeFloat(8.0f, 14.0f);
+}
+
 // Simulation — Local species unlock and tank stocking (marketplace-ready hooks)
 bool AquariumSim::unlockSpecies(SpeciesId id) {
   const uint8_t raw = static_cast<uint8_t>(id);
@@ -361,6 +507,7 @@ void AquariumSim::step(uint32_t dt_ms) {
   updateRipples(dt);
   updatePellets(dt);
   updateBubbles(dt);
+  updateShells(dt);
   updateVisitors(dt);
   updateCrawler(dt);
   updateSocialInteractions(dt);
@@ -370,6 +517,7 @@ void AquariumSim::step(uint32_t dt_ms) {
       updateFish(i, dt);
     }
   }
+  updateBaby(dt);
 
   // Spawn gentle ambient bubbles from random kelp fronds.
   next_ambient_bubble_sec_ -= dt;
@@ -389,31 +537,267 @@ void AquariumSim::updateSocialInteractions(float dt) {
     greet_cooldown_sec_ = std::max(0.0f, greet_cooldown_sec_ - dt);
   }
 
-  // Soft greeting shimmer + shared bubble when the couple fish pass close by each other.
+  // Affectionate close-pass shimmer + pair of soft rising bubbles when the couple glides together.
   if (greet_cooldown_sec_ <= 0.0f && fishes_[0].active && fishes_[1].active) {
     const float dx = fishes_[0].x - fishes_[1].x;
     const float dy = fishes_[0].y - fishes_[1].y;
-    if (dx * dx + dy * dy < 68.0f * 68.0f) {
-      fishes_[0].glow_boost = std::max(fishes_[0].glow_boost, 0.55f);
-      fishes_[1].glow_boost = std::max(fishes_[1].glow_boost, 0.55f);
-      spawnBubble((fishes_[0].x + fishes_[1].x) * 0.5f,
-                  (fishes_[0].y + fishes_[1].y) * 0.5f - 6.0f, 2);
-      greet_cooldown_sec_ = rng_.rangeFloat(9.0f, 16.0f);
+    if (dx * dx + dy * dy < 74.0f * 74.0f) {
+      fishes_[0].glow_boost = std::max(fishes_[0].glow_boost, 0.65f);
+      fishes_[1].glow_boost = std::max(fishes_[1].glow_boost, 0.65f);
+      const float mx = (fishes_[0].x + fishes_[1].x) * 0.5f;
+      const float my = (fishes_[0].y + fishes_[1].y) * 0.5f;
+      spawnBubble(mx - 3.0f, my - 5.0f, 2);
+      spawnBubble(mx + 4.0f, my - 9.0f, 2);
+      greet_cooldown_sec_ = rng_.rangeFloat(5.5f, 10.5f);
+
+      // When the baby timer is nearly ready, a close affectionate pass naturally hatches their child!
+      if (!baby_.active && next_baby_sec_ <= 12.0f) {
+        triggerBaby();
+      }
     }
   }
 
-  // Periodically let one resident fish playfully swim in tandem beside its companion.
+  // Frequently pair the couple into warm tandem swimming so they stay affectionate most of the time.
   next_social_sec_ -= dt;
   if (next_social_sec_ <= 0.0f) {
     next_social_sec_ = rng_.rangeFloat(config::SOCIAL_COOLDOWN_MIN_SEC,
                                        config::SOCIAL_COOLDOWN_MAX_SEC);
     if (fishes_[0].active && fishes_[1].active &&
-        fishes_[0].state == FishState::Cruise && fishes_[1].state == FishState::Cruise) {
+        (fishes_[0].state == FishState::Cruise || fishes_[0].state == FishState::Pause) &&
+        (fishes_[1].state == FishState::Cruise || fishes_[1].state == FishState::Pause)) {
       const uint8_t follower = (rng_.nextU32() & 1u) ? 1u : 0u;
       const uint8_t leader = follower ^ 1u;
       fishes_[follower].state = FishState::SocialFollow;
       fishes_[follower].companion_idx = static_cast<int8_t>(leader);
-      fishes_[follower].state_timer = rng_.rangeFloat(4.5f, 7.5f);
+      fishes_[follower].state_timer = rng_.rangeFloat(6.5f, 11.5f);
+    }
+  }
+}
+
+void AquariumSim::updateBaby(float dt) {
+  if (!baby_.active) {
+    next_baby_sec_ -= dt;
+    if (next_baby_sec_ <= 0.0f) {
+      if (!triggerBaby()) {
+        next_baby_sec_ = 4.0f;
+      }
+    }
+    return;
+  }
+
+  baby_.age_sec += dt;
+  if (baby_.glow_boost > 0.0f) {
+    baby_.glow_boost = std::max(0.0f, baby_.glow_boost - dt * 1.3f);
+  }
+
+  // Smooth natural growth from tiny hatchling (0.30) to strong young swimmer (0.76).
+  const float growth_t = clampFloat(baby_.age_sec / config::BABY_DEPART_AGE_SEC, 0.0f, 1.0f);
+  baby_.scale = 0.30f + growth_t * 0.46f;
+
+  // Natural Slow / Average / Fast pace rhythm for the child as well.
+  baby_.pace_timer -= dt;
+  if (baby_.pace_timer <= 0.0f) {
+    pickNextSwimPace(baby_.pace, baby_.pace_timer);
+  }
+  baby_.pace_mult += (paceTargetMultiplier(baby_.pace) - baby_.pace_mult) *
+                     clampFloat(dt * 1.9f, 0.0f, 1.0f);
+
+  // Stage transitions: Hatchling -> Juvenile -> Departing.
+  if (baby_.stage != BabyStage::Departing && baby_.age_sec >= config::BABY_DEPART_AGE_SEC) {
+    baby_.stage = BabyStage::Departing;
+    baby_.depart_dir = (baby_.x >= config::TANK_WIDTH * 0.5f) ? 1 : -1;
+    baby_.glow_boost = 0.85f;
+    spawnBubble(baby_.x, baby_.y - 5.0f, 3);
+    spawnBubble(baby_.x - static_cast<float>(baby_.depart_dir) * 8.0f, baby_.y - 9.0f, 2);
+  } else if (baby_.stage == BabyStage::Hatchling &&
+             baby_.age_sec >= config::BABY_HATCHLING_END_SEC) {
+    baby_.stage = BabyStage::Juvenile;
+    baby_.target_x = rng_.rangeFloat(config::FISH_MARGIN_X,
+                                     static_cast<float>(config::TANK_WIDTH) - config::FISH_MARGIN_X);
+    baby_.target_y = rng_.rangeFloat(config::FISH_MIN_Y + 12.0f, config::FISH_MAX_Y - 22.0f);
+  }
+
+  float desired_vx = baby_.vx;
+  float desired_vy = baby_.vy;
+  float steer_rate = 3.0f;
+
+  if (baby_.stage == BabyStage::Departing) {
+    // Grown child serenely glides out past the glass into the open ocean.
+    const float exit_y = 110.0f + std::sin(elapsed_sec_ * 1.3f) * 18.0f;
+    desired_vx = static_cast<float>(baby_.depart_dir) * 40.0f;
+    desired_vy = clampFloat((exit_y - baby_.y) * 0.9f, -22.0f, 22.0f);
+    steer_rate = 2.6f;
+  } else if (baby_.stage == BabyStage::Hatchling && fishes_[0].active && fishes_[1].active) {
+    // Tiny newborn stays playfully nestled near the affectionate parents.
+    const float mid_x = (fishes_[0].x + fishes_[1].x) * 0.5f + std::sin(elapsed_sec_ * 0.9f) * 26.0f;
+    const float mid_y = clampFloat((fishes_[0].y + fishes_[1].y) * 0.5f +
+                                       std::cos(elapsed_sec_ * 1.2f) * 18.0f,
+                                   config::FISH_MIN_Y + 8.0f, config::FISH_MAX_Y - 14.0f);
+    const float dx = mid_x - baby_.x;
+    const float dy = mid_y - baby_.y;
+    const float dist = std::sqrt(dx * dx + dy * dy);
+    if (dist > 6.0f) {
+      const float speed = std::min(48.0f * baby_.pace_mult, dist * 1.25f + 10.0f);
+      desired_vx = (dx / dist) * speed;
+      desired_vy = (dy / dist) * speed;
+    } else {
+      desired_vx = (fishes_[0].vx + fishes_[1].vx) * 0.45f;
+      desired_vy = std::sin(elapsed_sec_ * 2.2f) * 6.0f;
+    }
+    steer_rate = 3.2f;
+  } else {
+    // Juvenile explores curiously, chases falling pellets to grow faster, and visits parents.
+    const int8_t pellet_idx = findBestPelletFor(baby_.x, baby_.y, 0.75f);
+    if (pellet_idx >= 0) {
+      Pellet& p = pellets_[pellet_idx];
+      const float dx = p.x - baby_.x;
+      const float dy = p.y - baby_.y;
+      const float dist = std::sqrt(dx * dx + dy * dy);
+      if (dist <= config::FISH_EAT_RADIUS * 0.9f) {
+        p.active = false;
+        ++pellets_eaten_;
+        state_dirty_ = true;
+        baby_.age_sec += config::BABY_FOOD_GROWTH_SEC;
+        baby_.glow_boost = 1.0f;
+        spawnBubble(baby_.x, baby_.y - 4.0f, 3);
+      } else if (dist > 0.01f) {
+        const float speed = 74.0f;
+        desired_vx = (dx / dist) * speed;
+        desired_vy = (dy / dist) * speed;
+        steer_rate = 4.6f;
+      }
+    } else {
+      const float dx = baby_.target_x - baby_.x;
+      const float dy = baby_.target_y - baby_.y;
+      const float dist = std::sqrt(dx * dx + dy * dy);
+      if (dist < 20.0f) {
+        if (fishes_[0].active && fishes_[1].active && rng_.nextUnit() < 0.48f) {
+          baby_.target_x = clampFloat((fishes_[0].x + fishes_[1].x) * 0.5f +
+                                          rng_.rangeFloat(-50.0f, 50.0f),
+                                      config::FISH_MARGIN_X,
+                                      static_cast<float>(config::TANK_WIDTH) - config::FISH_MARGIN_X);
+          baby_.target_y = clampFloat((fishes_[0].y + fishes_[1].y) * 0.5f +
+                                          rng_.rangeFloat(-30.0f, 30.0f),
+                                      config::FISH_MIN_Y + 8.0f, config::FISH_MAX_Y - 14.0f);
+        } else {
+          baby_.target_x = rng_.rangeFloat(
+              config::FISH_MARGIN_X,
+              static_cast<float>(config::TANK_WIDTH) - config::FISH_MARGIN_X);
+          baby_.target_y = rng_.rangeFloat(config::FISH_MIN_Y + 10.0f, config::FISH_MAX_Y - 18.0f);
+        }
+      } else {
+        const float speed = 34.0f * baby_.pace_mult;
+        desired_vx = (dx / dist) * speed;
+        desired_vy = (dy / dist) * speed + std::sin(elapsed_sec_ * 2.0f + baby_.swim_phase) * 5.0f;
+        steer_rate = 2.8f;
+      }
+    }
+  }
+
+  const float blend = clampFloat(steer_rate * dt, 0.0f, 1.0f);
+  baby_.vx += (desired_vx - baby_.vx) * blend;
+  baby_.vy += (desired_vy - baby_.vy) * blend;
+  baby_.x += baby_.vx * dt;
+  baby_.y += baby_.vy * dt;
+
+  if (baby_.stage != BabyStage::Departing) {
+    const float min_x = config::FISH_MARGIN_X * 0.7f;
+    const float max_x = static_cast<float>(config::TANK_WIDTH) - min_x;
+    baby_.x = clampFloat(baby_.x, min_x, max_x);
+    baby_.y = clampFloat(baby_.y, config::FISH_MIN_Y, config::FISH_MAX_Y);
+  } else {
+    baby_.y = clampFloat(baby_.y, config::FISH_MIN_Y, config::FISH_MAX_Y);
+    if (baby_.x < -52.0f || baby_.x > static_cast<float>(config::TANK_WIDTH + 52)) {
+      baby_.active = false;
+      baby_.stage = BabyStage::None;
+      next_baby_sec_ = rng_.rangeFloat(config::BABY_COOLDOWN_MIN_SEC,
+                                       config::BABY_COOLDOWN_MAX_SEC);
+      return;
+    }
+  }
+
+  if (baby_.vx > 3.0f) {
+    baby_.facing = 1;
+  } else if (baby_.vx < -3.0f) {
+    baby_.facing = -1;
+  }
+
+  const float horiz = std::max(14.0f, std::fabs(baby_.vx));
+  const float target_pitch = clampFloat(std::atan2(baby_.vy, horiz), -0.45f, 0.45f);
+  baby_.pitch += (target_pitch - baby_.pitch) * clampFloat(6.0f * dt, 0.0f, 1.0f);
+
+  const float speed_mag = std::sqrt(baby_.vx * baby_.vx + baby_.vy * baby_.vy);
+  baby_.swim_phase += dt * (5.8f + speed_mag * 0.16f);
+  if (baby_.swim_phase > kTwoPi) {
+    baby_.swim_phase -= kTwoPi;
+  }
+}
+
+void AquariumSim::updateShells(float dt) {
+  // Shift gentle floor current organically between calm lulls, soft drift, and sweeping surges.
+  next_current_sec_ -= dt;
+  if (next_current_sec_ <= 0.0f) {
+    next_current_sec_ = rng_.rangeFloat(config::CURRENT_CHANGE_MIN_SEC,
+                                        config::CURRENT_CHANGE_MAX_SEC);
+    const float roll = rng_.nextUnit();
+    const float dir = (rng_.nextU32() & 1u) ? 1.0f : -1.0f;
+    if (roll < 0.35f) {
+      target_current_ = dir * rng_.rangeFloat(0.70f, 1.00f);  // Noticeable sweeping surge
+    } else if (roll < 0.75f) {
+      target_current_ = dir * rng_.rangeFloat(0.24f, 0.52f);  // Gentle drift
+    } else {
+      target_current_ = rng_.rangeFloat(-0.12f, 0.12f);       // Tranquil calm bed
+    }
+  }
+
+  floor_current_ += (target_current_ - floor_current_) * clampFloat(dt * 0.65f, 0.0f, 1.0f);
+
+  for (auto& s : shells_) {
+    if (!s.active) {
+      continue;
+    }
+    s.age += dt;
+    if (s.age >= s.max_age) {
+      s.active = false;
+      continue;
+    }
+
+    // Softly uncover from sand or gently fade/bury before disappearing.
+    const float fade_in = clampFloat(s.age / 2.5f, 0.0f, 1.0f);
+    const float fade_out = clampFloat((s.max_age - s.age) / 4.0f, 0.0f, 1.0f);
+    s.life = std::min(fade_in, fade_out);
+
+    // Stronger floor currents visibly nudge and tumble seashells along the substrate.
+    const float abs_cur = std::fabs(floor_current_);
+    if (abs_cur > 0.30f) {
+      const float size_factor = 14.0f + static_cast<float>(10 - std::min<uint8_t>(s.size, 9)) * 2.5f;
+      const float push_vx = floor_current_ * size_factor;
+      s.vx += (push_vx - s.vx) * clampFloat(dt * 1.4f, 0.0f, 1.0f);
+    } else {
+      s.vx *= std::max(0.0f, 1.0f - dt * 2.2f);
+    }
+
+    s.x += s.vx * dt;
+    if (std::fabs(s.vx) > 0.8f) {
+      s.tilt = clampFloat(s.tilt + s.vx * dt * 0.035f, -0.55f, 0.55f);
+    } else {
+      s.tilt *= std::max(0.0f, 1.0f - dt * 0.7f);
+    }
+
+    // Swept cleanly off the floor edge by current.
+    if (s.x < -16.0f || s.x > static_cast<float>(config::TANK_WIDTH + 16)) {
+      s.active = false;
+    }
+  }
+
+  // Periodically drift in or uncover a fresh shell so the bed evolves subtly over hours.
+  next_shell_sec_ -= dt;
+  if (next_shell_sec_ <= 0.0f) {
+    next_shell_sec_ = rng_.rangeFloat(config::SHELL_RESPAWN_MIN_SEC,
+                                      config::SHELL_RESPAWN_MAX_SEC);
+    const uint8_t count = activeShellCount();
+    if (count < 2 || (count < config::MAX_SHELLS - 1 && rng_.nextUnit() < 0.65f)) {
+      spawnShell(std::fabs(floor_current_) > 0.35f);
     }
   }
 }
@@ -531,12 +915,49 @@ void AquariumSim::updateCrawler(float dt) {
   }
 }
 
-void AquariumSim::pickCruiseTarget(Fish& fish) {
+void AquariumSim::pickNextSwimPace(SwimPace& pace, float& pace_timer) {
+  const float roll = rng_.nextUnit();
+  if (roll < 0.40f) {
+    pace = SwimPace::Slow;
+    pace_timer = rng_.rangeFloat(3.5f, 7.5f);
+  } else if (roll < 0.85f) {
+    pace = SwimPace::Average;
+    pace_timer = rng_.rangeFloat(3.0f, 6.5f);
+  } else {
+    pace = SwimPace::Fast;
+    pace_timer = rng_.rangeFloat(1.4f, 2.8f);
+  }
+}
+
+float AquariumSim::paceTargetMultiplier(SwimPace pace) {
+  switch (pace) {
+    case SwimPace::Slow:
+      return config::PACE_SLOW_FACTOR;
+    case SwimPace::Fast:
+      return config::PACE_FAST_FACTOR;
+    case SwimPace::Average:
+    default:
+      return config::PACE_AVG_FACTOR;
+  }
+}
+
+void AquariumSim::pickCruiseTarget(uint8_t idx) {
+  Fish& fish = fishes_[idx];
   const SpeciesDef& def = getSpeciesDef(fish.species);
   const float min_x = config::FISH_MARGIN_X;
   const float max_x = static_cast<float>(config::TANK_WIDTH) - config::FISH_MARGIN_X;
 
-  // Prefer swimming across the tank rather than tiny jittering hops.
+  // Keep the starter couple affectionately gravitating near each other most of the time.
+  if (idx < 2 && fishes_[idx ^ 1u].active && rng_.nextUnit() < 0.65f) {
+    const Fish& mate = fishes_[idx ^ 1u];
+    fish.target_x = clampFloat(mate.x + rng_.rangeFloat(-92.0f, 92.0f), min_x, max_x);
+    fish.target_y = clampFloat(mate.y + rng_.rangeFloat(-42.0f, 42.0f),
+                               def.min_depth_y, def.max_depth_y);
+    fish.state_timer = rng_.rangeFloat(3.2f, 6.8f);
+    return;
+  }
+
+  // Otherwise glide organically across the tank rather than tiny jittering hops.
   const bool go_right = (fish.x < config::TANK_WIDTH * 0.35f)
                             ? true
                             : (fish.x > config::TANK_WIDTH * 0.65f)
@@ -552,8 +973,8 @@ void AquariumSim::pickCruiseTarget(Fish& fish) {
   fish.state_timer = rng_.rangeFloat(3.5f, 8.0f);
 }
 
-int8_t AquariumSim::findBestPelletFor(const Fish& fish) const {
-  if (fish.hunger < config::FISH_MIN_HUNGER_TO_CHASE) {
+int8_t AquariumSim::findBestPelletFor(float x, float y, float hunger) const {
+  if (hunger < config::FISH_MIN_HUNGER_TO_CHASE) {
     return -1;
   }
 
@@ -565,8 +986,8 @@ int8_t AquariumSim::findBestPelletFor(const Fish& fish) const {
     if (!p.active) {
       continue;
     }
-    const float dx = p.x - fish.x;
-    const float dy = p.y - fish.y;
+    const float dx = p.x - x;
+    const float dy = p.y - y;
     float score = dx * dx + dy * dy;
     // Slight preference for mid-water falling pellets over settled floor pellets.
     if (p.on_floor) {
@@ -589,9 +1010,17 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     fish.glow_boost = std::max(0.0f, fish.glow_boost - dt * 1.4f);
   }
 
+  // Organic swimming rhythm: smoothly ease between Slow, Average, and brief Fast bursts.
+  fish.pace_timer -= dt;
+  if (fish.pace_timer <= 0.0f) {
+    pickNextSwimPace(fish.pace, fish.pace_timer);
+  }
+  fish.pace_mult += (paceTargetMultiplier(fish.pace) - fish.pace_mult) *
+                    clampFloat(dt * 1.8f, 0.0f, 1.0f);
+
   // Decide whether to pursue falling food unless currently startled.
   if (fish.state != FishState::Startled) {
-    const int8_t best_pellet = findBestPelletFor(fish);
+    const int8_t best_pellet = findBestPelletFor(fish.x, fish.y, fish.hunger);
     if (best_pellet >= 0) {
       fish.state = FishState::SeekFood;
       fish.target_pellet = best_pellet;
@@ -599,7 +1028,7 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     } else if (fish.state == FishState::SeekFood) {
       fish.state = FishState::Cruise;
       fish.target_pellet = -1;
-      pickCruiseTarget(fish);
+      pickCruiseTarget(idx);
     }
   }
 
@@ -614,7 +1043,7 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     steer_rate = 3.5f;
     if (fish.state_timer <= 0.0f) {
       fish.state = FishState::Cruise;
-      pickCruiseTarget(fish);
+      pickCruiseTarget(idx);
     }
   } else if (fish.state == FishState::SeekFood && fish.target_pellet >= 0 &&
              pellets_[fish.target_pellet].active) {
@@ -634,7 +1063,7 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
       spawnBubble(fish.x + static_cast<float>(fish.facing) * (def.body_length_px * 0.4f),
                   fish.y - 3.0f, 3);
       fish.state = FishState::Cruise;
-      pickCruiseTarget(fish);
+      pickCruiseTarget(idx);
     } else if (dist > 0.01f) {
       const float speed = def.chase_speed * fish.speed_factor * (0.85f + 0.25f * fish.hunger);
       desired_vx = (dx / dist) * speed;
@@ -645,24 +1074,25 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
              fish.companion_idx < config::MAX_FISH && fishes_[fish.companion_idx].active) {
     fish.state_timer -= dt;
     const Fish& mate = fishes_[fish.companion_idx];
-    const float offset_x = -static_cast<float>(mate.facing) * 38.0f;
-    const float offset_y = (idx == 0) ? -18.0f : 18.0f;
+    const float offset_x = -static_cast<float>(mate.facing) * 30.0f;
+    const float offset_y = (idx == 0) ? -14.0f : 14.0f;
     const float dx = (mate.x + offset_x) - fish.x;
     const float dy = clampFloat(mate.y + offset_y, config::FISH_MIN_Y, config::FISH_MAX_Y) - fish.y;
     const float dist = std::sqrt(dx * dx + dy * dy);
     if (fish.state_timer <= 0.0f) {
       fish.state = FishState::Cruise;
       fish.companion_idx = -1;
-      pickCruiseTarget(fish);
+      pickCruiseTarget(idx);
     } else if (dist > 8.0f) {
-      const float speed = std::min(def.cruise_speed * 1.35f, dist * 1.1f);
+      const float pace_boost = std::max(0.90f, fish.pace_mult);
+      const float speed = std::min(def.cruise_speed * 1.40f * pace_boost, dist * 1.15f + 6.0f);
       desired_vx = (dx / dist) * speed;
       desired_vy = (dy / dist) * speed;
-      steer_rate = 3.0f;
+      steer_rate = 3.1f;
     } else {
       desired_vx = mate.vx;
       desired_vy = mate.vy;
-      steer_rate = 2.8f;
+      steer_rate = 2.9f;
     }
   } else if (fish.state == FishState::Pause) {
     fish.state_timer -= dt;
@@ -671,10 +1101,10 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
     steer_rate = 2.2f;
     if (fish.state_timer <= 0.0f) {
       fish.state = FishState::Cruise;
-      pickCruiseTarget(fish);
+      pickCruiseTarget(idx);
     }
   } else {
-    // Relaxed Cruise state
+    // Relaxed Cruise state with natural Slow / Average / Fast pacing
     fish.state_timer -= dt;
     const float dx = fish.target_x - fish.x;
     const float dy = fish.target_y - fish.y;
@@ -682,17 +1112,17 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
 
     if (dist < 18.0f || fish.state_timer <= 0.0f) {
       // Occasionally hover peacefully before meandering onward.
-      if (rng_.nextUnit() < 0.30f) {
+      if (rng_.nextUnit() < 0.28f) {
         fish.state = FishState::Pause;
         fish.state_timer = rng_.rangeFloat(1.4f, 3.2f);
       } else {
-        pickCruiseTarget(fish);
+        pickCruiseTarget(idx);
       }
     } else {
-      const float speed = def.cruise_speed * fish.speed_factor;
+      const float speed = def.cruise_speed * fish.speed_factor * fish.pace_mult;
       desired_vx = (dx / dist) * speed;
       desired_vy = (dy / dist) * speed + std::sin(elapsed_sec_ * 1.7f + fish.swim_phase) * 4.0f;
-      steer_rate = 2.4f;
+      steer_rate = (fish.pace == SwimPace::Fast) ? 3.4f : 2.3f;
     }
   }
 
@@ -743,7 +1173,7 @@ void AquariumSim::updateFish(uint8_t idx, float dt) {
   fish.pitch += (target_pitch - fish.pitch) * clampFloat(6.0f * dt, 0.0f, 1.0f);
 
   const float speed_mag = std::sqrt(fish.vx * fish.vx + fish.vy * fish.vy);
-  fish.swim_phase += dt * (4.6f + speed_mag * 0.14f);
+  fish.swim_phase += dt * (4.2f + speed_mag * 0.14f);
   if (fish.swim_phase > kTwoPi) {
     fish.swim_phase -= kTwoPi;
   }
@@ -892,6 +1322,17 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
     }
   }
 
+  for (const auto& s : shells_) {
+    if (!s.active) {
+      continue;
+    }
+    if (include_kelp || std::fabs(s.vx) > 0.25f || s.life < 0.99f) {
+      const int16_t sx = static_cast<int16_t>(s.x);
+      const int16_t sy = static_cast<int16_t>(s.y);
+      markTileRect(out_rows, sx - 15, sy - 12, sx + 15, sy + 12);
+    }
+  }
+
   for (const auto& fish : fishes_) {
     if (!fish.active) {
       continue;
@@ -904,6 +1345,14 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
     const int16_t fx = static_cast<int16_t>(fish.x);
     const int16_t fy = static_cast<int16_t>(fish.y);
     markTileRect(out_rows, fx - pad_x, fy - pad_y, fx + pad_x, fy + pad_y);
+  }
+
+  if (baby_.active) {
+    const int16_t pad_x = static_cast<int16_t>(68.0f * baby_.scale * 0.64f + 12.0f);
+    const int16_t pad_y = static_cast<int16_t>((24.0f * 0.85f + 68.0f * 0.36f) * baby_.scale + 12.0f);
+    const int16_t bx = static_cast<int16_t>(baby_.x);
+    const int16_t by = static_cast<int16_t>(baby_.y);
+    markTileRect(out_rows, bx - pad_x, by - pad_y, bx + pad_x, by + pad_y);
   }
 
   for (const auto& p : pellets_) {
@@ -1024,6 +1473,16 @@ uint8_t AquariumSim::activeVisitorCount() const {
   uint8_t count = 0;
   for (const auto& v : visitors_) {
     if (v.active) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+uint8_t AquariumSim::activeShellCount() const {
+  uint8_t count = 0;
+  for (const auto& s : shells_) {
+    if (s.active) {
       ++count;
     }
   }

@@ -48,19 +48,24 @@ void SerialCli::printHelp() {
   Serial.println(F("  add <0-3>         - add unlocked species fish to tank"));
   Serial.println(F("  visit [0-2]       - summon passing visitor (0=minnows, 1=jelly, 2=manta)"));
   Serial.println(F("  crawl [0-1]       - summon bottom crawler (0=crab, 1=shrimp)"));
+  Serial.println(F("  baby              - hatch a distinct-color child fish between the couple"));
+  Serial.println(F("  current [-1..1]   - trigger bottom floor current surge to drift seashells"));
   Serial.println(F("  reset_save        - clear NVS tank state and restore starter defaults"));
 }
 
 void SerialCli::printStatus(const aquarium::AquariumSim& sim,
                             const aquarium::TouchFilter& touch_filter, uint32_t fps_x10,
                             uint32_t free_heap) {
-  Serial.printf("[status] ver=%s fps=%lu.%lu heap=%lu fish=%u visitors=%u crawler=%u pellets=%u "
-                "bubbles=%u feeds=%lu eaten=%lu bright=%u mask=0x%lX rejected_touch=%lu\n",
+  Serial.printf("[status] ver=%s fps=%lu.%lu heap=%lu fish=%u baby=%u shells=%u visitors=%u "
+                "crawler=%u pellets=%u bubbles=%u feeds=%lu eaten=%lu bright=%u mask=0x%lX "
+                "rejected_touch=%lu\n",
                 AQUARIUM_VERSION,
                 static_cast<unsigned long>(fps_x10 / 10),
                 static_cast<unsigned long>(fps_x10 % 10),
                 static_cast<unsigned long>(free_heap),
                 static_cast<unsigned>(sim.activeFishCount()),
+                static_cast<unsigned>(sim.baby().stage),
+                static_cast<unsigned>(sim.activeShellCount()),
                 static_cast<unsigned>(sim.activeVisitorCount()),
                 static_cast<unsigned>(sim.crawler().active ? 1 : 0),
                 static_cast<unsigned>(sim.activePelletCount()),
@@ -91,6 +96,25 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
   if (std::strcmp(line, "reset_save") == 0) {
     out_actions.request_reset_save = true;
     Serial.println(F("[cli] resetting NVS state to starter defaults"));
+    return;
+  }
+  if (std::strcmp(line, "baby") == 0) {
+    if (sim.triggerBaby()) {
+      Serial.printf("[cli] hatched child fish (color=%u)\n",
+                    static_cast<unsigned>(sim.baby().color_index));
+    } else {
+      Serial.println(F("[cli] child fish already active"));
+    }
+    return;
+  }
+  if (std::strncmp(line, "current", 7) == 0) {
+    float strength = 0.85f;
+    if (line[7] == ' ') {
+      strength = static_cast<float>(std::atof(line + 8));
+    }
+    sim.triggerFloorCurrent(strength);
+    Serial.printf("[cli] floor current surge triggered (cur=%.2f)\n",
+                  static_cast<double>(sim.floorCurrent()));
     return;
   }
   if (std::strncmp(line, "visit", 5) == 0) {

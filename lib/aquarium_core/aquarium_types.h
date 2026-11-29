@@ -17,10 +17,18 @@ enum class FishState : uint8_t {
   SocialFollow = 4  // Playful tandem swimming alongside companion fish
 };
 
+// Simulation — Natural swimming pace mood (slow dreamy glide, average cruise, brief playful fast dart)
+enum class SwimPace : uint8_t {
+  Slow = 0,
+  Average = 1,
+  Fast = 2
+};
+
 struct Fish {
   bool active = false;
   SpeciesId species = SpeciesId::NeonDrift;
   FishState state = FishState::Cruise;
+  SwimPace pace = SwimPace::Average;
 
   float x = 240.0f;
   float y = 160.0f;
@@ -34,10 +42,65 @@ struct Fish {
   float hunger = 0.55f;        // 0.0 = full, 1.0 = very hungry
   float swim_phase = 0.0f;     // Tail/body oscillation phase (radians)
   float state_timer = 2.0f;    // Remaining time in current cruise/pause/startle/social phase (sec)
-  float glow_boost = 0.0f;     // Brief satisfaction/greeting shimmer (0.0..1.0)
-  float speed_factor = 1.0f;   // Per-fish personality speed variance (0.85..1.15)
+  float pace_timer = 4.0f;     // Remaining time in current Slow/Average/Fast swim pace (sec)
+  float pace_mult = 1.0f;      // Smoothly eased speed multiplier (0.56..1.58)
+  float glow_boost = 0.0f;     // Brief satisfaction/affection shimmer (0.0..1.0)
+  float speed_factor = 1.0f;   // Per-fish personality speed variance (0.88..1.14)
   int8_t target_pellet = -1;   // Index into pellet pool, or -1 if none
   int8_t companion_idx = -1;   // Index of companion fish during SocialFollow, or -1
+};
+
+// Simulation — Single child fish raised by the couple (different color, grows up, departs smoothly)
+enum class BabyStage : uint8_t {
+  None = 0,
+  Hatchling = 1,  // Tiny newborn staying close beside parents
+  Juvenile = 2,   // Growing explorer chasing pellets & visiting parents
+  Departing = 3   // Grown strong; glides gracefully off-screen into the open sea
+};
+
+struct BabyFish {
+  bool active = false;
+  BabyStage stage = BabyStage::None;
+  SwimPace pace = SwimPace::Average;
+  uint8_t color_index = 0;     // Distinct palette hue (mint, lavender, rose, lemon, sky)
+
+  float x = 240.0f;
+  float y = 160.0f;
+  float vx = 18.0f;
+  float vy = 0.0f;
+  float target_x = 260.0f;
+  float target_y = 160.0f;
+
+  int8_t facing = 1;
+  int8_t depart_dir = 1;       // Edge side (+1 right, -1 left) chosen for farewell swim
+  float pitch = 0.0f;
+  float age_sec = 0.0f;        // Drives continuous growth from scale 0.30 -> 0.78
+  float scale = 0.32f;         // Visual scale relative to 68 px hero Option D fish
+  float swim_phase = 0.0f;
+  float pace_timer = 3.0f;
+  float pace_mult = 1.0f;
+  float glow_boost = 0.0f;
+};
+
+// Simulation — Subtle bottom seashells shifted, tumbled, and swept away by floor currents
+enum class ShellKind : uint8_t {
+  Scallop = 0,  // Fan-shaped ridged shell
+  Spiral = 1,   // Tiny coiled conch / nautilus
+  Clam = 2      // Smooth glowing bivalve arc
+};
+
+struct Shell {
+  bool active = false;
+  ShellKind kind = ShellKind::Scallop;
+  uint8_t color_index = 0;
+  float x = 120.0f;
+  float y = static_cast<float>(config::SUBSTRATE_TOP_Y + 3);
+  float vx = 0.0f;
+  float tilt = 0.0f;           // Gentle tumble angle as floor current pushes it
+  float life = 1.0f;           // Softly fades in (0->1) and erodes/buries away (1->0)
+  float max_age = 55.0f;
+  float age = 0.0f;
+  uint8_t size = 7;            // Visual radius in px (6..9)
 };
 
 // Simulation — Rare passing visitor species (enter from one side, glide across, exit cleanly)

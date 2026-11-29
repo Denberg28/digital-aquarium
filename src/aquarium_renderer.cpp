@@ -154,6 +154,7 @@ void AquariumRenderer::render(hw::AquariumDisplay& display, const aquarium::Aqua
 void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                     int16_t width, const aquarium::AquariumSim& sim) {
   drawWaterBackdrop(dst, origin_x, origin_y, width, sim.elapsedSec());
+  drawShells(dst, origin_x, origin_y, width, sim);
   drawSeaweeds(dst, origin_x, origin_y, width, sim);
   drawVisitors(dst, origin_x, origin_y, width, sim);
   drawCrawler(dst, origin_x, origin_y, width, sim);
@@ -161,6 +162,7 @@ void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   drawBubbles(dst, origin_x, origin_y, width, sim);
   drawPellets(dst, origin_x, origin_y, width, sim);
   drawFishes(dst, origin_x, origin_y, width, sim);
+  drawBabyFish(dst, origin_x, origin_y, width, sim);
 }
 
 // UI — Smoked-glass water backdrop, subtle animated surface line, and minimal floor
@@ -207,6 +209,102 @@ void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int
       if (px + 16 >= origin_x && px - 16 <= origin_x + width) {
         dst.fillEllipse(px - origin_x, config::SUBSTRATE_TOP_Y + 8 - origin_y, 14, 4, peb_col);
       }
+    }
+  }
+}
+
+// UI — Subtle pearlescent bottom seashells tumbled and swept away by floor currents
+void AquariumRenderer::drawShells(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                  int16_t width, const aquarium::AquariumSim& sim) {
+  const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
+  const int16_t region_right = origin_x + width;
+  if (region_bottom < config::SUBSTRATE_TOP_Y - 12) {
+    return;
+  }
+
+  for (uint8_t i = 0; i < config::MAX_SHELLS; ++i) {
+    const aquarium::Shell& s = sim.shells()[i];
+    if (!s.active || s.life <= 0.03f) {
+      continue;
+    }
+    const int16_t sx_w = static_cast<int16_t>(s.x);
+    const int16_t sy_w = static_cast<int16_t>(s.y);
+    if (sy_w + 12 < origin_y || sy_w - 12 > region_bottom ||
+        sx_w + 15 < origin_x || sx_w - 15 > region_right) {
+      continue;
+    }
+
+    const uint32_t shell_rgb = aquarium::kShellColors[s.color_index % aquarium::kShellColorCount];
+    const uint16_t rim_col = blendRgb888To565(config::COLOR_SUBSTRATE, shell_rgb, s.life * 0.85f);
+    const uint16_t soft_col = blendRgb888To565(config::COLOR_SUBSTRATE, shell_rgb, s.life * 0.42f);
+
+    const float ct = std::cos(s.tilt);
+    const float st = std::sin(s.tilt);
+    const float r = static_cast<float>(s.size);
+    auto rx = [&](float lx, float ly) -> int32_t {
+      return static_cast<int32_t>(std::lround(s.x + (lx * ct - ly * st))) - origin_x;
+    };
+    auto ry = [&](float lx, float ly) -> int32_t {
+      return static_cast<int32_t>(std::lround(s.y + (lx * st + ly * ct))) - origin_y;
+    };
+
+    if (s.kind == aquarium::ShellKind::Scallop) {
+      // Delicate fan-shaped scallop shell
+      const int32_t hx = rx(0.0f, r * 0.45f);
+      const int32_t hy = ry(0.0f, r * 0.45f);
+      const int32_t p0x = rx(-r * 0.95f, -r * 0.20f);
+      const int32_t p0y = ry(-r * 0.95f, -r * 0.20f);
+      const int32_t p1x = rx(-r * 0.45f, -r * 0.72f);
+      const int32_t p1y = ry(-r * 0.45f, -r * 0.72f);
+      const int32_t p2x = rx(0.0f, -r * 0.85f);
+      const int32_t p2y = ry(0.0f, -r * 0.85f);
+      const int32_t p3x = rx(r * 0.45f, -r * 0.72f);
+      const int32_t p3y = ry(r * 0.45f, -r * 0.72f);
+      const int32_t p4x = rx(r * 0.95f, -r * 0.20f);
+      const int32_t p4y = ry(r * 0.95f, -r * 0.20f);
+      dst.drawLine(hx, hy, p1x, p1y, soft_col);
+      dst.drawLine(hx, hy, p2x, p2y, soft_col);
+      dst.drawLine(hx, hy, p3x, p3y, soft_col);
+      dst.drawLine(hx, hy, p0x, p0y, rim_col);
+      dst.drawLine(p0x, p0y, p1x, p1y, rim_col);
+      dst.drawLine(p1x, p1y, p2x, p2y, rim_col);
+      dst.drawLine(p2x, p2y, p3x, p3y, rim_col);
+      dst.drawLine(p3x, p3y, p4x, p4y, rim_col);
+      dst.drawLine(p4x, p4y, hx, hy, rim_col);
+    } else if (s.kind == aquarium::ShellKind::Spiral) {
+      // Minimalist coiled conch / nautilus line art
+      const int32_t a0x = rx(-r * 0.9f, r * 0.35f);
+      const int32_t a0y = ry(-r * 0.9f, r * 0.35f);
+      const int32_t a1x = rx(-r * 0.3f, -r * 0.65f);
+      const int32_t a1y = ry(-r * 0.3f, -r * 0.65f);
+      const int32_t a2x = rx(r * 0.65f, -r * 0.45f);
+      const int32_t a2y = ry(r * 0.65f, -r * 0.45f);
+      const int32_t a3x = rx(r * 0.85f, r * 0.35f);
+      const int32_t a3y = ry(r * 0.85f, r * 0.35f);
+      const int32_t a4x = rx(0.0f, r * 0.35f);
+      const int32_t a4y = ry(0.0f, r * 0.35f);
+      const int32_t a5x = rx(r * 0.18f, -r * 0.12f);
+      const int32_t a5y = ry(r * 0.18f, -r * 0.12f);
+      dst.drawLine(a0x, a0y, a1x, a1y, rim_col);
+      dst.drawLine(a1x, a1y, a2x, a2y, rim_col);
+      dst.drawLine(a2x, a2y, a3x, a3y, rim_col);
+      dst.drawLine(a3x, a3y, a4x, a4y, rim_col);
+      dst.drawLine(a4x, a4y, a5x, a5y, soft_col);
+      dst.drawLine(a0x, a0y, a3x, a3y, soft_col);
+    } else {
+      // Smooth curved bivalve clam silhouette
+      const int32_t c0x = rx(-r * 0.95f, r * 0.25f);
+      const int32_t c0y = ry(-r * 0.95f, r * 0.25f);
+      const int32_t c1x = rx(-r * 0.45f, -r * 0.60f);
+      const int32_t c1y = ry(-r * 0.45f, -r * 0.60f);
+      const int32_t c2x = rx(r * 0.45f, -r * 0.60f);
+      const int32_t c2y = ry(r * 0.45f, -r * 0.60f);
+      const int32_t c3x = rx(r * 0.95f, r * 0.25f);
+      const int32_t c3y = ry(r * 0.95f, r * 0.25f);
+      dst.drawLine(c0x, c0y, c1x, c1y, rim_col);
+      dst.drawLine(c1x, c1y, c2x, c2y, rim_col);
+      dst.drawLine(c2x, c2y, c3x, c3y, rim_col);
+      dst.drawLine(c0x, c0y, c3x, c3y, soft_col);
     }
   }
 }
@@ -536,6 +634,106 @@ void AquariumRenderer::drawFishes(LGFX_Sprite& dst, int16_t origin_x, int16_t or
       continue;
     }
     drawBoneFish(dst, origin_x, origin_y, fish, sim.elapsedSec());
+  }
+}
+
+// UI — Growing distinct-color child fish in matching Option D curved-rib neon aesthetic
+void AquariumRenderer::drawBabyFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                    int16_t width, const aquarium::AquariumSim& sim) {
+  const aquarium::BabyFish& baby = sim.baby();
+  if (!baby.active) {
+    return;
+  }
+
+  const float S = baby.scale;
+  const int16_t pad_x = static_cast<int16_t>(68.0f * S * 0.64f + 12.0f);
+  const int16_t pad_y = static_cast<int16_t>((24.0f * 0.85f + 68.0f * 0.36f) * S + 12.0f);
+  const int16_t bx = static_cast<int16_t>(baby.x);
+  const int16_t by = static_cast<int16_t>(baby.y);
+  if (by + pad_y < origin_y || by - pad_y > origin_y + config::TILE_HEIGHT ||
+      bx + pad_x < origin_x || bx - pad_x > origin_x + width) {
+    return;
+  }
+
+  const aquarium::BabyPalette& pal = aquarium::getBabyPalette(baby.color_index);
+  const float dir = static_cast<float>(baby.facing);
+  const float cp = std::cos(baby.pitch);
+  const float sp = std::sin(baby.pitch);
+
+  const uint16_t glow_col = rgb888To565(pal.glow_color);
+  const uint16_t core_col = (baby.glow_boost > 0.05f)
+                                ? blendRgb888To565(pal.core_color, 0xFFFFFFu, baby.glow_boost * 0.55f)
+                                : rgb888To565(pal.core_color);
+  const uint16_t accent_col = rgb888To565(pal.accent_color);
+  const uint16_t eye_hole = rgb888To565(config::COLOR_BG_BOTTOM);
+
+  const float core_r = std::max(0.85f, 1.32f * S);
+  const float glow_r = core_r + 1.05f;
+
+  auto toX = [&](float lx, float ly) -> int32_t {
+    return static_cast<int32_t>(std::lround(baby.x + dir * (lx * cp - ly * sp))) - origin_x;
+  };
+  auto toY = [&](float lx, float ly) -> int32_t {
+    return static_cast<int32_t>(std::lround(baby.y + (lx * sp + ly * cp))) - origin_y;
+  };
+
+  auto drawQuadCurve = [&](float x0, float y0, float cx, float cy, float x1, float y1,
+                           float radius, uint16_t color) {
+    int32_t px = toX(x0, y0);
+    int32_t py = toY(x0, y0);
+    for (int step = 1; step <= 4; ++step) {
+      const float t = static_cast<float>(step) * 0.25f;
+      const float inv = 1.0f - t;
+      const float qx = inv * inv * x0 + 2.0f * inv * t * cx + t * t * x1;
+      const float qy = inv * inv * y0 + 2.0f * inv * t * cy + t * t * y1;
+      const int32_t nx = toX(qx, qy);
+      const int32_t ny = toY(qx, qy);
+      dst.drawWideLine(px, py, nx, ny, radius, color);
+      px = nx;
+      py = ny;
+    }
+  };
+
+  auto spineWave = [&](float u) -> float {
+    return fastSin(baby.swim_phase - u * 3.1f) * (1.2f + u * 5.6f) * S;
+  };
+
+  const float ny = spineWave(0.0f);
+  const float dorsal_y = spineWave(0.42f);
+  const float py = spineWave(0.78f);
+  const float ty = spineWave(1.02f);
+  const uint8_t ribs = (S < 0.48f) ? 2u : 3u;
+
+  for (int pass = 0; pass < 2; ++pass) {
+    const uint16_t col = (pass == 0) ? glow_col : core_col;
+    const float r_main = (pass == 0) ? glow_r : core_r;
+    const float r_fin = (pass == 0) ? (core_r * 0.85f + 0.95f) : (core_r * 0.85f);
+
+    drawQuadCurve(22.0f * S, ny - 7.5f * S, 36.0f * S, ny, 22.0f * S, ny + 7.5f * S, r_main, col);
+
+    for (uint8_t i = 0; i < ribs; ++i) {
+      const float t_rib = (ribs > 1) ? (static_cast<float>(i) / static_cast<float>(ribs - 1)) : 0.5f;
+      const float rx = (8.0f - 22.0f * t_rib) * S;
+      const float u = 0.30f + t_rib * 0.36f;
+      const float wy = spineWave(u);
+      const float rh = (9.8f - t_rib * 3.4f) * S;
+      const float curve_back = 4.6f * S;
+      drawQuadCurve(rx, wy - rh, rx - curve_back, wy, rx, wy + rh, r_main, col);
+    }
+
+    drawQuadCurve(10.0f * S, dorsal_y - 13.5f * S, -2.0f * S, dorsal_y - 18.0f * S,
+                  -14.0f * S, dorsal_y - 11.2f * S, r_fin, col);
+    drawQuadCurve(-36.0f * S, ty - 10.5f * S, -21.0f * S, py, -36.0f * S, ty + 10.5f * S,
+                  r_main, col);
+  }
+
+  const int32_t ex = toX(19.0f * S, spineWave(0.12f) - 1.0f * S);
+  const int32_t ey = toY(19.0f * S, spineWave(0.12f) - 1.0f * S);
+  const int32_t eye_rad = (S >= 0.55f) ? 3 : 2;
+  dst.fillSmoothCircle(ex, ey, eye_rad + 1, glow_col);
+  dst.fillSmoothCircle(ex, ey, eye_rad, accent_col);
+  if (eye_rad >= 3) {
+    dst.fillCircle(ex, ey, 1, eye_hole);
   }
 }
 

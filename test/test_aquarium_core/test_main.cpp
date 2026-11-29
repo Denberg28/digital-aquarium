@@ -336,6 +336,98 @@ void test_passing_visitors_and_crawlers_lifecycle_and_rarity() {
   TEST_ASSERT_TRUE(quiet_frames > 4500u);
 }
 
+// Behavior — Single distinct-color child grows & departs, couple stays affectionate,
+// seashells drift away with floor currents, and fish naturally vary Slow/Average/Fast paces
+void test_affectionate_couple_baby_lifecycle_shells_and_swim_paces() {
+  AquariumSim sim;
+  sim.init(31415u, 195);
+
+  // Subtle bottom seashells exist at boot and stay bounded by MAX_SHELLS.
+  const uint8_t initial_shells = sim.activeShellCount();
+  TEST_ASSERT_TRUE(initial_shells >= 2u && initial_shells <= config::MAX_SHELLS);
+
+  // Hatch 1 child fish on demand; cannot hatch a second while one is already active.
+  TEST_ASSERT_FALSE(sim.baby().active);
+  TEST_ASSERT_TRUE(sim.triggerBaby());
+  TEST_ASSERT_TRUE(sim.baby().active);
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(BabyStage::Hatchling),
+                          static_cast<uint8_t>(sim.baby().stage));
+  TEST_ASSERT_FALSE(sim.triggerBaby());  // Strictly 1 child at a time
+
+  // Child color palette must be distinct from both Cyan NeonDrift and Coral EmberTetra parents.
+  const BabyPalette& baby_pal = getBabyPalette(sim.baby().color_index);
+  const SpeciesDef& parent0 = getSpeciesDef(SpeciesId::NeonDrift);
+  const SpeciesDef& parent1 = getSpeciesDef(SpeciesId::EmberTetra);
+  TEST_ASSERT_NOT_EQUAL_UINT32(parent0.core_color, baby_pal.core_color);
+  TEST_ASSERT_NOT_EQUAL_UINT32(parent1.core_color, baby_pal.core_color);
+
+  const float start_scale = sim.baby().scale;
+  bool saw_juvenile = false;
+  bool saw_departing = false;
+  bool baby_departed = false;
+  bool saw_slow = false;
+  bool saw_avg = false;
+  bool saw_fast = false;
+  uint32_t affectionate_frames = 0;
+
+  // Trigger a strong floor current surge and verify at least one initial shell drifts/vanishes.
+  const float first_shell_x = sim.shells()[0].x;
+  sim.triggerFloorCurrent(0.95f);
+  bool shell_moved_or_swept = false;
+
+  // Simulate ~120 seconds (3600 frames @ 33 ms) so child matures & departs naturally.
+  for (int f = 0; f < 3600; ++f) {
+    if (f == 900 && sim.baby().active) {
+      // Drop food near the growing juvenile so it can eat and grow.
+      sim.feedAt(static_cast<int16_t>(sim.baby().x), 35);
+    }
+    sim.step(33);
+
+    if (!sim.shells()[0].active || std::fabs(sim.shells()[0].x - first_shell_x) > 15.0f) {
+      shell_moved_or_swept = true;
+    }
+    TEST_ASSERT_TRUE(sim.activeShellCount() <= config::MAX_SHELLS);
+
+    if (sim.baby().active) {
+      if (sim.baby().stage == BabyStage::Juvenile) {
+        saw_juvenile = true;
+        TEST_ASSERT_TRUE(sim.baby().scale > start_scale + 0.08f);
+      } else if (sim.baby().stage == BabyStage::Departing) {
+        saw_departing = true;
+      }
+    } else if (saw_departing) {
+      baby_departed = true;
+    }
+
+    // Track natural Slow / Average / Fast swim paces on the couple.
+    for (uint8_t i = 0; i < 2; ++i) {
+      const SwimPace p = sim.fishes()[i].pace;
+      if (p == SwimPace::Slow) saw_slow = true;
+      if (p == SwimPace::Average) saw_avg = true;
+      if (p == SwimPace::Fast) saw_fast = true;
+    }
+
+    // Track affectionate couple time (tandem SocialFollow or close cozy swimming < 120 px).
+    const float dx = sim.fishes()[0].x - sim.fishes()[1].x;
+    const float dy = sim.fishes()[0].y - sim.fishes()[1].y;
+    const bool tandem = (sim.fishes()[0].state == FishState::SocialFollow ||
+                         sim.fishes()[1].state == FishState::SocialFollow);
+    if (tandem || (dx * dx + dy * dy < 125.0f * 125.0f)) {
+      ++affectionate_frames;
+    }
+  }
+
+  TEST_ASSERT_TRUE(saw_juvenile);
+  TEST_ASSERT_TRUE(saw_departing);
+  TEST_ASSERT_TRUE(baby_departed);
+  TEST_ASSERT_TRUE(shell_moved_or_swept);
+  TEST_ASSERT_TRUE(saw_slow);
+  TEST_ASSERT_TRUE(saw_avg);
+  TEST_ASSERT_TRUE(saw_fast);
+  // Couple should spend a substantial majority of their time affectionately paired/close.
+  TEST_ASSERT_TRUE(affectionate_frames > 1800u);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_initializes_starter_fauna);
@@ -346,6 +438,7 @@ int main() {
   RUN_TEST(test_save_roundtrip_corruption_recovery_and_unlock);
   RUN_TEST(test_feed_alignment_and_dirty_tile_grid);
   RUN_TEST(test_passing_visitors_and_crawlers_lifecycle_and_rarity);
+  RUN_TEST(test_affectionate_couple_baby_lifecycle_shells_and_swim_paces);
   RUN_TEST(test_endurance_and_large_dt_clamping);
   return UNITY_END();
 }

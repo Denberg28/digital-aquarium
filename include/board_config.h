@@ -4,7 +4,7 @@
 
 // Fallback version macro when building outside PlatformIO (e.g. Arduino IDE)
 #ifndef AQUARIUM_VERSION
-#define AQUARIUM_VERSION "0.1.0-rc.4"
+#define AQUARIUM_VERSION "0.1.0-rc.5"
 #endif
 
 namespace board {

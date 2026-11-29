@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.1.0-rc.5` (2026-11-28)
+- **Changes**: Added single growing & departing child fish (`BabyFish`, 1 at a time in 5 distinct palettes different from cyan/coral parents, hatches near couple, grows `Hatchling -> Juvenile -> Departing`, eats pellets, glides smoothly off-screen), more affectionate couple behavior (frequent tandem `SocialFollow`, warm partner-biased cruising, close-pass bubble pairs), subtle bottom seashells (`Scallop`/`Spiral`/`Clam`) tumbled and swept away by shifting floor currents, natural `Slow`/`Average`/`Fast` swim paces, and Serial CLI `baby`/`current` triggers.
+- **Native test run (`pio test -e native`)**: **PASS** — 10/10 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings).
+- **ESP32-32E build (`pio run -e esp32_e32r40t`)**: **PASS** — zero warnings (Static RAM `8.8%` = `28,724 B`, Flash `33.5%` = `438,545 B`).
+- **HIL Status (`v0.1.0-rc.5`)**: **NOT TESTED** on physical hardware yet (pending user flash & visual check — labeled Test Candidate / Prerelease).
+
 ### `v0.1.0-rc.4` (2026-11-28)
 - **Changes**: Added rare passing visitors (Neon Minnow Trio, Moon Jelly, Manta Ray — 55..115 s cooldown), rare bottom crawlers (Mini Crab, Glass Shrimp — 65..135 s cooldown, pellet scavenging & tap scuttle), couple-fish random social interactions (`SocialFollow` + close-pass greeting bubble), and Serial CLI `visit`/`crawl` triggers.
 - **Native test run (`pio test -e native`)**: **PASS** — 9/9 Unity test cases passed (`-Wall -Wextra -Werror`, zero warnings), verifying cameo lifecycles, >50% quiet couple-fish occupancy over 5 simulated minutes, crawler tap boost, and social follow.

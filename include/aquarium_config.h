@@ -61,16 +61,32 @@ constexpr uint8_t MAX_BUBBLES = 24;
 constexpr uint8_t MAX_RIPPLES = 8;
 constexpr uint8_t MAX_SEAWEED = 5;
 constexpr uint8_t MAX_VISITORS = 3;               // Up to 3 minnows in a tiny school, or 1 jelly/manta
+constexpr uint8_t MAX_SHELLS = 5;                 // Subtle neon seashells along tank floor
 
-// Simulation — Rare passing visitors, bottom crawlers, and couple-fish social moments
+// Simulation — Affectionate couple cadence, single growing child, and natural swim paces
+// Couple stays close & affectionate most of the time; up to 1 child grows up and departs smoothly.
+constexpr float SOCIAL_COOLDOWN_MIN_SEC = 3.5f;   // Frequent warm paired swimming (sec)
+constexpr float SOCIAL_COOLDOWN_MAX_SEC = 8.5f;
+constexpr float BABY_COOLDOWN_MIN_SEC = 48.0f;    // Quiet couple gap before next child hatches (sec)
+constexpr float BABY_COOLDOWN_MAX_SEC = 96.0f;
+constexpr float BABY_HATCHLING_END_SEC = 24.0f;   // Stays close to parents while tiny (sec)
+constexpr float BABY_DEPART_AGE_SEC = 76.0f;      // Grown child leaves smoothly off-screen (sec)
+constexpr float BABY_FOOD_GROWTH_SEC = 7.0f;      // Extra growth boost when child eats a pellet
+constexpr float PACE_SLOW_FACTOR = 0.56f;         // Dreamy unhurried glide
+constexpr float PACE_AVG_FACTOR = 1.00f;          // Natural relaxed cruise
+constexpr float PACE_FAST_FACTOR = 1.58f;         // Brief lively dart/play burst
+
+// Simulation — Rare passing visitors, bottom crawlers, and shifting floor current
 // Long cooldown intervals keep the tank peaceful with only the couple fish ~75% of the time.
 constexpr float VISITOR_COOLDOWN_MIN_SEC = 55.0f; // Min quiet gap between passing visitors (sec)
 constexpr float VISITOR_COOLDOWN_MAX_SEC = 115.0f;// Max quiet gap between passing visitors (sec)
 constexpr float CRAWLER_COOLDOWN_MIN_SEC = 65.0f; // Min quiet gap between floor crawlers (sec)
 constexpr float CRAWLER_COOLDOWN_MAX_SEC = 135.0f;// Max quiet gap between floor crawlers (sec)
-constexpr float SOCIAL_COOLDOWN_MIN_SEC = 16.0f;  // Min gap between playful couple interactions (sec)
-constexpr float SOCIAL_COOLDOWN_MAX_SEC = 34.0f;  // Max gap between playful couple interactions (sec)
 constexpr float CRAWLER_EAT_RADIUS = 18.0f;       // Distance at which floor crawler snips a pellet (px)
+constexpr float CURRENT_CHANGE_MIN_SEC = 14.0f;   // Floor current gentle shift interval (sec)
+constexpr float CURRENT_CHANGE_MAX_SEC = 30.0f;
+constexpr float SHELL_RESPAWN_MIN_SEC = 10.0f;    // New seashell drifts in / uncovers (sec)
+constexpr float SHELL_RESPAWN_MAX_SEC = 24.0f;
 
 // Simulation — Feeding pellet cluster and sinking physics
 // Tight PELLET_SPAWN_SPREAD_X keeps food aligned directly beneath your fingertip.

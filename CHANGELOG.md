@@ -3,6 +3,17 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.1.0-rc.5] — 2026-11-28 (Test Candidate / Prerelease)
+
+### Added
+- **Single growing & departing child fish (`BabyFish`)**: The couple naturally hatches **1 child at a time** in a distinct neon palette different from their cyan & coral hues (**Pearl Mint**, **Soft Lavender**, **Rose Blush**, **Warm Lemon Gold**, or **Periwinkle Sky**). The baby starts tiny (`0.30×` scale) nestled near both parents (`Hatchling`), grows smoothly into an exploratory `Juvenile` that chases pellets to grow faster, and when mature (`0.76×` scale) emits farewell bubbles and glides gracefully off-screen into the open sea (`Departing`), leaving quiet couple time before the next child.
+- **Affectionate couple behavior**: Increased tandem swimming frequency (`3.5–8.5 s` intervals, `6.5–11.5 s` paired glides), tighter side-by-side following, warm partner-biased cruise targeting (65% gravitation toward each other), and close-pass shimmer with rising bubble pairs.
+- **Bottom seashells & shifting floor currents (`Shell`)**: Subtle pearlescent bottom seashells (`Scallop`, `Spiral`, `Clam`) rest along the obsidian substrate, slowly tumble and get swept off-screen or gently buried when shifting floor currents surge (or when tapped near the floor), and periodically uncover/drift back in.
+- **Natural Slow / Average / Fast swimming paces (`SwimPace`)**: Resident fish and the growing child organically ease between dreamy slow glides (`0.56×`), relaxed cruising (`1.00×`), and brief lively bursts (`1.58×`) for natural, hypnotic movement.
+- **Serial CLI triggers**: Added `baby` and `current [-1..1]` commands plus `baby` stage and `shells` count in `status`.
+
+---
+
 ## [0.1.0-rc.4] — 2026-11-28 (Test Candidate / Prerelease)
 
 ### Added
