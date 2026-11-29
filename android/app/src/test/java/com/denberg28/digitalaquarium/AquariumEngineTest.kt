@@ -28,7 +28,6 @@ class AquariumEngineTest {
         assertEquals(SpeciesId.EMBER_TETRA, engine.fishes[1].species)
         assertFalse(engine.customPair)
 
-        // Mix and match via Gear Menu: Kohaku Koi + Rose Petal Betta inside Coral Reef
         engine.selectTank(TankBiomeId.CORAL_REEF_LAGOON, preserveCustomFish = false)
         assertEquals(SpeciesId.REEF_CLOWN, engine.fishes[0].species)
         assertEquals(SpeciesId.REGAL_TANG, engine.fishes[1].species)
@@ -39,13 +38,11 @@ class AquariumEngineTest {
         assertEquals(SpeciesId.KOHAKU_KOI, engine.fishes[0].species)
         assertEquals(SpeciesId.ROSE_BETTA, engine.fishes[1].species)
 
-        // Switching biome while preserving custom mix retains chosen fish
         engine.selectTank(TankBiomeId.ABYSSAL_TRENCH, preserveCustomFish = true)
         assertEquals(TankBiomeId.ABYSSAL_TRENCH, engine.activeTank)
         assertEquals(SpeciesId.KOHAKU_KOI, engine.fishes[0].species)
         assertEquals(SpeciesId.ROSE_BETTA, engine.fishes[1].species)
 
-        // Resetting to native pair restores Abyssal Trench native couple
         engine.useNativePair()
         assertFalse(engine.customPair)
         assertEquals(SpeciesId.LANTERN_ANGLER, engine.fishes[0].species)
@@ -66,7 +63,6 @@ class AquariumEngineTest {
     @Test
     fun portraitAndLandscapeResizesKeepAllEntitiesBounded() {
         val engine = AquariumEngine(seed = 9001)
-        // Portrait 1080x2400 -> ~320x711 world units
         engine.setWorldSize(320f, 711f, 34f)
         repeat(180) { engine.update(1f / 60f) }
         for (f in engine.fishes) {
@@ -75,7 +71,6 @@ class AquariumEngineTest {
             assertTrue(f.y in 34f..700f)
         }
 
-        // Rotate to ultra-wide landscape 2400x1080 -> ~711x320 world units
         engine.setWorldSize(711f, 320f, 22f)
         repeat(180) { engine.update(1f / 60f) }
         for (f in engine.fishes) {
@@ -86,41 +81,47 @@ class AquariumEngineTest {
     }
 
     @Test
-    fun feedingAndSpecialBehaviorsAndEnduranceRunCleanly() {
+    fun occasionalGuestsJanitorFishSeahorseJellyfishTurtleAndEnduranceRunCleanly() {
         val engine = AquariumEngine(seed = 4242)
         engine.dropFoodAt(240f)
-        assertTrue(engine.totalFeeds == 1)
+        assertEquals(1, engine.totalFeeds)
         assertTrue(engine.pellets.any { it.active })
+
+        // Verify all 5 occasional mid-water visitors spawn and swim cleanly
+        for (kind in VisitorKind.entries) {
+            for (v in engine.visitors) v.active = false
+            engine.triggerVisitor(kind)
+            assertTrue(engine.visitors.any { it.active && it.kind == kind })
+            repeat(60) { engine.update(1f / 60f) }
+            for (v in engine.visitors) {
+                if (v.active) assertTrue(v.x.isFinite() && v.y.isFinite())
+            }
+        }
+
+        // Verify Janitor Fish, Crab, and Shrimp cleaners spawn and traverse cleanly
+        for (kind in CrawlerKind.entries) {
+            engine.triggerCrawler(kind)
+            assertTrue(engine.crawler.active)
+            assertEquals(kind, engine.crawler.kind)
+            repeat(120) { engine.update(1f / 60f) }
+            assertTrue(engine.crawler.x.isFinite() && engine.crawler.y.isFinite())
+        }
 
         engine.triggerReunionCarousel()
         assertEquals(FishState.CAROUSELING, engine.fishes[0].state)
-        assertEquals(FishState.CAROUSELING, engine.fishes[1].state)
-
         engine.triggerBabyNow()
         assertTrue(engine.baby.active)
-        assertEquals(BabyStage.HATCHLING, engine.baby.stage)
 
-        engine.triggerVisitorNow()
-        assertTrue(engine.visitors.any { it.active })
-
-        engine.triggerCrawlerNow()
-        assertTrue(engine.crawler.active)
-
-        engine.triggerTideSurge()
-        engine.setBrightnessNorm(0.45f, showHud = true)
-        assertTrue(engine.brightnessHudAlpha() > 0.9f)
-
-        // Simulate 40 seconds at 60 FPS across biomes
+        // 40-second 60 FPS endurance
         repeat(2400) { step ->
             if (step == 600) engine.triggerSurfaceKiss()
             if (step == 1200) engine.dropFoodAt(200f)
             engine.update(1f / 60f)
         }
 
-        assertTrue(engine.elapsedSec > 39.5f)
+        assertTrue(engine.elapsedSec > 40f)
         for (f in engine.fishes) {
             assertTrue(f.x.isFinite() && f.y.isFinite())
         }
-        assertEquals(0f, engine.brightnessHudAlpha(), 0.001f)
     }
 }

@@ -8,7 +8,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-// Simulation — Fish AI state machine matching ESP32-32E aquarium_core
+// Simulation — Fish AI state machine
 enum class FishState {
     CRUISE,
     PAUSE,
@@ -38,15 +38,20 @@ enum class ShellKind {
     CLAM,
 }
 
+// Simulation — Occasional mid-water living aquarium guests
 enum class VisitorKind {
-    MINNOW,
-    MOON_JELLY,
-    MANTA_RAY,
+    MINNOW,      // Small graceful schooling minnows (2-3)
+    MOON_JELLY,  // Pulsing lavender jellyfish gliding in rhythmic bursts
+    SEAHORSE,    // Upright curled-tail golden seahorse bobbing & pausing near flora
+    MANTA_RAY,   // Serene wide-winged aqua manta ray sweeping overhead
+    TURTLE,      // Calm emerald geometric sea turtle paddling smoothly across
 }
 
+// Simulation — Occasional floor & glass cleaners
 enum class CrawlerKind {
-    CRAB,
-    SHRIMP,
+    JANITOR_FISH, // Armored Pleco / algae-eater grazing substrate, nibbling pellets & climbing glass walls
+    CRAB,         // Cute coral sideways-scuttling mini crab
+    SHRIMP,       // Delicate golden glass cleaner shrimp
 }
 
 class FishEntity {
@@ -78,7 +83,6 @@ class FishEntity {
 class BabyFishEntity {
     var active: Boolean = false
     var stage: BabyStage = BabyStage.NONE
-    var pace: SwimPace = SwimPace.AVERAGE
     var colorIndex: Int = 0
     var x: Float = 240f
     var y: Float = 160f
@@ -92,8 +96,6 @@ class BabyFishEntity {
     var ageSec: Float = 0f
     var scale: Float = 0.36f
     var swimPhase: Float = 0f
-    var paceTimer: Float = 3f
-    var paceMult: Float = 1f
     var glowBoost: Float = 0f
 }
 
@@ -121,12 +123,13 @@ class VisitorEntity {
     var baseY: Float = 120f
     var phase: Float = 0f
     var bobAmp: Float = 6f
+    var pauseTimer: Float = 0f
     var facing: Int = 1
 }
 
 class CrawlerEntity {
     var active: Boolean = false
-    var kind: CrawlerKind = CrawlerKind.CRAB
+    var kind: CrawlerKind = CrawlerKind.JANITOR_FISH
     var x: Float = 0f
     var y: Float = 294f
     var vx: Float = 18f
@@ -134,6 +137,12 @@ class CrawlerEntity {
     var pauseTimer: Float = 0f
     var boostTimer: Float = 0f
     var dir: Int = 1
+    // Janitor fish glass-wall cleaning state (0 = floor, 1 = climbing up glass, 2 = descending glass)
+    var wallMode: Int = 0
+    var wallSide: Int = 1       // -1 left glass, +1 right glass
+    var wallPeakY: Float = 120f
+    var hasClimbedWall: Boolean = false
+    var bubbleCooldown: Float = 1.4f
 }
 
 class PelletEntity {
@@ -174,7 +183,7 @@ class SeaweedEntity {
     var phaseOffset: Float = 0f
     var swaySpeed: Float = 1.1f
     var swayAmp: Float = 7f
-    var segments: Int = 8
+    var segments: Int = 6
 }
 
 class MoteEntity {
@@ -190,20 +199,18 @@ class AquariumEngine(seed: Int = 0x51A92026) {
 
     companion object {
         const val MAX_FISH = 2
-        const val MAX_PELLETS = 28
-        const val MAX_BUBBLES = 36
-        const val MAX_RIPPLES = 10
+        const val MAX_PELLETS = 24
+        const val MAX_BUBBLES = 32
+        const val MAX_RIPPLES = 8
         const val MAX_SEAWEED = 5
         const val MAX_VISITORS = 3
-        const val MAX_SHELLS = 6
-        const val MAX_MOTES = 18
+        const val MAX_SHELLS = 5
+        const val MAX_MOTES = 14
 
         const val FISH_PERSONAL_SPACE_U = 30f
         const val FISH_EAT_RADIUS_U = 19f
         const val FISH_SCARE_RADIUS_U = 88f
         const val PELLET_FLOOR_TTL_SEC = 5.5f
-        const val BRIGHTNESS_HUD_HOLD_SEC = 1.5f
-        const val BRIGHTNESS_HUD_FADE_SEC = 0.85f
         const val TANK_BANNER_HOLD_SEC = 1.9f
         const val TANK_BANNER_FADE_SEC = 0.70f
     }
@@ -229,10 +236,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         private set
     private var floorCurrentTarget: Float = 0.24f
     private var currentTimer: Float = 18f
-
-    var brightnessNorm: Float = 0.72f
-        private set
-    private var brightnessHudTimer: Float = 0f
     private var tankBannerTimer: Float = 0f
 
     val fishes: Array<FishEntity> = Array(MAX_FISH) { FishEntity() }
@@ -251,10 +254,13 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     private var diffuserBubbleTimer: Float = 0.28f
     private var socialCooldownTimer: Float = 14f
     private var surfaceKissTimer: Float = 11f
-    private var babyCooldownTimer: Float = 34f
+    private var babyCooldownTimer: Float = 36f
     private var babyColorCursor: Int = 0
-    private var visitorCooldownTimer: Float = 38f
-    private var crawlerCooldownTimer: Float = 48f
+    // Lively natural cadence for occasional guests (jellyfish, seahorse, turtle, minnows, manta) & cleaners (janitor fish, crab, shrimp)
+    private var visitorCooldownTimer: Float = 12f
+    private var crawlerCooldownTimer: Float = 18f
+    private var lastVisitorKindIdx: Int = -1
+    private var lastCrawlerKindIdx: Int = -1
     private var shellRespawnTimer: Float = 14f
 
     init {
@@ -287,7 +293,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     fun maxSwimY(): Float = (worldH - 58f).coerceAtLeast(minSwimY() + 40f)
     fun feedZoneMaxY(): Float = waterSurfaceY + (worldH - waterSurfaceY) * 0.40f
 
-    // Environment — Resize virtual tank dynamically for any phone/tablet portrait or landscape viewport
     fun setWorldSize(newW: Float, newH: Float, newSurfaceY: Float = 22f) {
         val w = newW.coerceAtLeast(240f)
         val h = newH.coerceAtLeast(240f)
@@ -323,6 +328,10 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             m.x = (m.x * sx).coerceIn(4f, worldW - 4f)
             m.y = (m.y * ry).coerceIn(waterSurfaceY + 12f, worldH - 36f)
         }
+        if (crawler.active && crawler.wallMode == 0) {
+            crawler.x = (crawler.x * sx).coerceIn(0f, worldW)
+            crawler.y = floorY(crawler.x) - 6f
+        }
         rebuildSeaweedAnchors()
     }
 
@@ -348,6 +357,8 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         rebuildSeaweedAnchors()
         initMotes()
         initShells()
+        visitorCooldownTimer = randFloat(10f, 18f)
+        crawlerCooldownTimer = randFloat(15f, 24f)
         tankBannerTimer = TANK_BANNER_HOLD_SEC + TANK_BANNER_FADE_SEC
     }
 
@@ -387,7 +398,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             sw.phaseOffset = i * 1.15f + randFloat(0f, 0.4f)
             sw.swaySpeed = 0.85f + (i % 3) * 0.22f
             sw.swayAmp = 6.0f + (i % 2) * 2.5f
-            sw.segments = 8
+            sw.segments = 6
         }
     }
 
@@ -405,7 +416,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     }
 
     private fun initShells() {
-        val slots = floatArrayOf(0.24f, 0.38f, 0.56f, 0.72f)
+        val slots = floatArrayOf(0.24f, 0.40f, 0.58f, 0.74f)
         for (i in 0 until MAX_SHELLS) {
             val s = shells[i]
             if (i < slots.size) {
@@ -426,7 +437,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         }
     }
 
-    // Environment & Fauna — Live switching from Gear Menu or swipe gesture
     fun selectTank(biome: TankBiomeId, preserveCustomFish: Boolean = false) {
         activeTank = biome
         val theme = AquariumCatalog.getTank(biome)
@@ -439,8 +449,8 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         for (s in shells) {
             if (s.active) s.y = floorY(s.x) + 4f
         }
-        if (crawler.active) {
-            crawler.y = floorY(crawler.x) - 5f
+        if (crawler.active && crawler.wallMode == 0) {
+            crawler.y = floorY(crawler.x) - 6f
         }
         for (p in pellets) {
             if (p.active && p.onFloor) p.y = floorY(p.x) - p.radius
@@ -477,7 +487,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         pickNewCruiseTarget(f, slot)
     }
 
-    // Input — Interactive gestures (feed top, ripple bottom, brightness left-edge)
     fun dropFoodAt(xU: Float) {
         val clampedX = xU.coerceIn(28f, worldW - 28f)
         val count = randInt(3, 5)
@@ -518,31 +527,17 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 f.targetY = (f.y + (if (f.y < cy) -28f else 22f)).coerceIn(minSwimY(), maxSwimY())
             }
         }
-        if (crawler.active && hypot(crawler.x - cx, crawler.y - cy) < 92f) {
+        if (crawler.active && crawler.wallMode == 0 && hypot(crawler.x - cx, crawler.y - cy) < 92f) {
             crawler.boostTimer = 1.6f
             crawler.pauseTimer = 0f
             crawler.dir = if (crawler.x >= cx) 1 else -1
         }
         for (s in shells) {
             if (!s.active) continue
-            val d = hypot(s.x - cx, s.y - cy)
-            if (d < 70f) {
+            if (hypot(s.x - cx, s.y - cy) < 70f) {
                 s.vx += (if (s.x >= cx) 1f else -1f) * 8.5f
             }
         }
-    }
-
-    fun setBrightnessNorm(norm: Float, showHud: Boolean = true) {
-        brightnessNorm = norm.coerceIn(0f, 1f)
-        if (showHud) {
-            brightnessHudTimer = BRIGHTNESS_HUD_HOLD_SEC + BRIGHTNESS_HUD_FADE_SEC
-        }
-    }
-
-    fun brightnessHudAlpha(): Float {
-        if (brightnessHudTimer <= 0f) return 0f
-        if (brightnessHudTimer >= BRIGHTNESS_HUD_FADE_SEC) return 1f
-        return (brightnessHudTimer / BRIGHTNESS_HUD_FADE_SEC).coerceIn(0f, 1f)
     }
 
     fun tankBannerAlpha(): Float {
@@ -551,7 +546,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         return (tankBannerTimer / TANK_BANNER_FADE_SEC).coerceIn(0f, 1f)
     }
 
-    // Live Demo / Gear Menu Action Triggers
+    // Programmatic triggers (used by unit tests & natural couple dynamics)
     fun triggerReunionCarousel() {
         val f0 = fishes[0]
         val f1 = fishes[1]
@@ -580,29 +575,15 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         f.stateTimer = 4.5f
     }
 
-    fun triggerBabyNow() {
-        spawnBabyFish()
-    }
+    fun triggerBabyNow() = spawnBabyFish()
 
-    fun triggerTideSurge() {
-        floorCurrentTarget = if (floorCurrent >= 0f) -0.92f else 0.92f
-        currentTimer = 14f
-    }
+    fun triggerVisitor(kind: VisitorKind) = spawnVisitor(kind)
 
-    fun triggerVisitorNow() {
-        spawnVisitor(VisitorKind.entries[randInt(0, VisitorKind.entries.lastIndex)])
-    }
+    fun triggerCrawler(kind: CrawlerKind) = spawnCrawler(kind)
 
-    fun triggerCrawlerNow() {
-        spawnCrawler(CrawlerKind.entries[randInt(0, CrawlerKind.entries.lastIndex)])
-    }
-
-    // Simulation — Per-frame update (dt clamped to 50 ms for rock-solid 60-120 Hz pacing)
     fun update(dtRawSec: Float) {
         val dt = dtRawSec.coerceIn(0.001f, 0.05f)
         elapsedSec += dt
-
-        if (brightnessHudTimer > 0f) brightnessHudTimer = max(0f, brightnessHudTimer - dt)
         if (tankBannerTimer > 0f) tankBannerTimer = max(0f, tankBannerTimer - dt)
 
         updateFloorCurrent(dt)
@@ -679,24 +660,22 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         val theme = AquariumCatalog.getTank(activeTank)
         ambientBubbleTimer -= dt
         if (ambientBubbleTimer <= 0f) {
-            ambientBubbleTimer = randFloat(0.85f, 2.3f)
+            ambientBubbleTimer = randFloat(0.95f, 2.5f)
             val vx = theme.ventXFrac[randInt(0, theme.ventXFrac.lastIndex)] * worldW
-            spawnBubble(vx + randFloat(-6f, 6f), floorY(vx) - 6f, randFloat(2.2f, 4.2f))
+            spawnBubble(vx + randFloat(-6f, 6f), floorY(vx) - 6f, randFloat(2.1f, 4.0f))
         }
         diffuserBubbleTimer -= dt
         if (diffuserBubbleTimer <= 0f) {
-            val isIwagumi = activeTank == TankBiomeId.IWAGUMI_NATURE
-            val isAbyssal = activeTank == TankBiomeId.ABYSSAL_TRENCH
-            if (isIwagumi) {
-                diffuserBubbleTimer = randFloat(0.24f, 0.56f)
+            if (activeTank == TankBiomeId.IWAGUMI_NATURE) {
+                diffuserBubbleTimer = randFloat(0.28f, 0.62f)
                 val dx = 0.05f * worldW
-                spawnBubble(dx + randFloat(-3f, 3f), floorY(dx) - 14f, randFloat(1.4f, 2.3f))
-            } else if (isAbyssal) {
-                diffuserBubbleTimer = randFloat(0.32f, 0.72f)
+                spawnBubble(dx + randFloat(-3f, 3f), floorY(dx) - 14f, randFloat(1.4f, 2.2f))
+            } else if (activeTank == TankBiomeId.ABYSSAL_TRENCH) {
+                diffuserBubbleTimer = randFloat(0.36f, 0.78f)
                 val dx = (if (randInt(0, 1) == 0) 0.217f else 0.779f) * worldW
-                spawnBubble(dx + randFloat(-4f, 4f), floorY(dx) - 26f, randFloat(1.8f, 3.2f))
+                spawnBubble(dx + randFloat(-4f, 4f), floorY(dx) - 26f, randFloat(1.8f, 3.0f))
             } else {
-                diffuserBubbleTimer = 1.2f
+                diffuserBubbleTimer = 1.4f
             }
         }
     }
@@ -827,7 +806,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             f.hunger = min(1f, f.hunger + 0.008f * dt)
             f.glowBoost = max(0f, f.glowBoost - dt * 0.55f)
 
-            // Natural slow / average / fast pace shifts
             f.paceTimer -= dt
             if (f.paceTimer <= 0f) {
                 val r = randInt(0, 99)
@@ -849,14 +827,12 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             }
             f.paceMult += (targetPace - f.paceMult) * min(1f, dt * 2.2f)
 
-            // Organic mouth bubbles
             f.bubbleTimer -= dt
             if (f.bubbleTimer <= 0f) {
                 f.bubbleTimer = randFloat(4.2f, 10.5f)
                 spawnBubble(f.x + f.facing * def.bodyLengthU * 0.45f, f.y - 2f, randFloat(1.6f, 2.9f))
             }
 
-            // Detect food pellets
             if (f.hunger >= 0.10f && f.state != FishState.STARTLED) {
                 var bestIdx = -1
                 var bestDist = 260f
@@ -988,7 +964,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             var tvx = (dx / dist) * desiredSpeed
             var tvy = (dy / dist) * desiredSpeed
 
-            // Gentle personal space cushion so the couple never awkwardly overlaps
             val other = fishes[1 - i]
             if (other.active && f.state != FishState.SEEK_FOOD) {
                 val sx = f.x - other.x
@@ -1006,7 +981,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             f.x += f.vx * dt
             f.y += f.vy * dt
 
-            // Soft bounds containment
             if (f.x < marginX) {
                 f.x = marginX
                 if (f.vx < 0f) f.vx = -f.vx * 0.4f
@@ -1134,7 +1108,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         baby.swimPhase += dt * (5.6f + sp * 0.10f)
     }
 
-    // Environment — Gradual sand-friction bottom seashells swayed gently by floor tide
     private fun updateShells(dt: Float) {
         var activeCount = 0
         for (s in shells) {
@@ -1183,11 +1156,16 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         }
     }
 
+    // Simulation — Occasional mid-water visitors (Moon Jellyfish, Seahorse, Sea Turtle, Minnows, Manta Ray)
     private fun spawnVisitor(kind: VisitorKind) {
         val dir = if (randInt(0, 1) == 0) 1 else -1
         val startX = if (dir > 0) -36f else worldW + 36f
         val count = if (kind == VisitorKind.MINNOW) 3 else 1
-        val baseY = randFloat(minSwimY() + 10f, lerp(minSwimY(), maxSwimY(), 0.65f))
+        val baseY = when (kind) {
+            VisitorKind.SEAHORSE -> randFloat(lerp(minSwimY(), maxSwimY(), 0.42f), lerp(minSwimY(), maxSwimY(), 0.82f))
+            VisitorKind.MANTA_RAY -> randFloat(minSwimY() + 12f, lerp(minSwimY(), maxSwimY(), 0.45f))
+            else -> randFloat(minSwimY() + 14f, lerp(minSwimY(), maxSwimY(), 0.68f))
+        }
         var spawned = 0
         for (v in visitors) {
             if (spawned >= count) break
@@ -1198,15 +1176,20 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             v.x = startX - dir * spawned * 22f
             v.baseY = (baseY + (spawned - 1) * 14f).coerceIn(minSwimY(), maxSwimY() - 24f)
             v.y = v.baseY
+            v.pauseTimer = 0f
             v.vx = dir * when (kind) {
                 VisitorKind.MINNOW -> randFloat(36f, 46f)
-                VisitorKind.MOON_JELLY -> randFloat(14f, 20f)
-                VisitorKind.MANTA_RAY -> randFloat(26f, 34f)
+                VisitorKind.MOON_JELLY -> randFloat(12f, 18f)
+                VisitorKind.SEAHORSE -> randFloat(11f, 16f)
+                VisitorKind.MANTA_RAY -> randFloat(24f, 32f)
+                VisitorKind.TURTLE -> randFloat(18f, 25f)
             }
             v.bobAmp = when (kind) {
                 VisitorKind.MINNOW -> 5f
-                VisitorKind.MOON_JELLY -> 9f
+                VisitorKind.MOON_JELLY -> 11f
+                VisitorKind.SEAHORSE -> 13f
                 VisitorKind.MANTA_RAY -> 7f
+                VisitorKind.TURTLE -> 6f
             }
             v.phase = randFloat(0f, 6.283f)
             spawned++
@@ -1218,13 +1201,44 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         for (v in visitors) {
             if (!v.active) continue
             anyActive = true
-            v.phase += dt * when (v.kind) {
-                VisitorKind.MINNOW -> 7.5f
-                VisitorKind.MOON_JELLY -> 2.4f
-                VisitorKind.MANTA_RAY -> 2.8f
+            when (v.kind) {
+                VisitorKind.MOON_JELLY -> {
+                    v.phase += dt * 2.5f
+                    // Rhythmic bell contraction propels the jellyfish forward & slightly up in organic pulses
+                    val pulseDrive = 0.55f + 0.65f * max(0f, sin(v.phase))
+                    v.x += v.vx * pulseDrive * dt
+                    v.y = (v.baseY + sin(v.phase * 0.65f) * v.bobAmp).coerceIn(minSwimY(), maxSwimY() - 20f)
+                }
+                VisitorKind.SEAHORSE -> {
+                    v.phase += dt * 4.2f
+                    if (v.pauseTimer > 0f) {
+                        v.pauseTimer = max(0f, v.pauseTimer - dt)
+                        v.y = (v.baseY + sin(v.phase * 0.45f) * (v.bobAmp * 0.65f)).coerceIn(minSwimY(), maxSwimY() - 18f)
+                    } else {
+                        v.x += v.vx * dt
+                        v.y = (v.baseY + sin(v.phase * 0.45f) * v.bobAmp).coerceIn(minSwimY(), maxSwimY() - 18f)
+                        if (v.x > worldW * 0.18f && v.x < worldW * 0.82f && randInt(0, 1000) < 4) {
+                            v.pauseTimer = randFloat(1.6f, 3.2f)
+                        }
+                    }
+                }
+                VisitorKind.TURTLE -> {
+                    v.phase += dt * 2.3f
+                    val strokeDrive = 0.72f + 0.45f * max(0f, sin(v.phase))
+                    v.x += v.vx * strokeDrive * dt
+                    v.y = (v.baseY + sin(v.phase * 0.5f) * v.bobAmp).coerceIn(minSwimY(), maxSwimY() - 18f)
+                }
+                VisitorKind.MANTA_RAY -> {
+                    v.phase += dt * 2.8f
+                    v.x += v.vx * dt
+                    v.y = v.baseY + sin(v.phase * 0.55f) * v.bobAmp
+                }
+                VisitorKind.MINNOW -> {
+                    v.phase += dt * 7.5f
+                    v.x += v.vx * dt
+                    v.y = v.baseY + sin(v.phase * 0.55f) * v.bobAmp
+                }
             }
-            v.x += v.vx * dt
-            v.y = v.baseY + sin(v.phase * 0.55f) * v.bobAmp
             if ((v.facing > 0 && v.x > worldW + 64f) || (v.facing < 0 && v.x < -64f)) {
                 v.active = false
             }
@@ -1232,60 +1246,150 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         if (!anyActive) {
             visitorCooldownTimer -= dt
             if (visitorCooldownTimer <= 0f) {
-                visitorCooldownTimer = randFloat(65f, 125f)
-                spawnVisitor(VisitorKind.entries[randInt(0, VisitorKind.entries.lastIndex)])
+                visitorCooldownTimer = randFloat(22f, 46f)
+                var nextIdx = randInt(0, VisitorKind.entries.lastIndex)
+                if (nextIdx == lastVisitorKindIdx) {
+                    nextIdx = (nextIdx + 1) % VisitorKind.entries.size
+                }
+                lastVisitorKindIdx = nextIdx
+                spawnVisitor(VisitorKind.entries[nextIdx])
             }
         }
     }
 
+    // Simulation — Occasional floor & glass-cleaning helpers (Janitor Fish / Pleco, Mini Crab, Glass Shrimp)
     private fun spawnCrawler(kind: CrawlerKind) {
         crawler.active = true
         crawler.kind = kind
         crawler.dir = if (randInt(0, 1) == 0) 1 else -1
-        crawler.x = if (crawler.dir > 0) -24f else worldW + 24f
-        crawler.y = floorY(crawler.x.coerceIn(0f, worldW)) - 5f
-        crawler.vx = crawler.dir * (if (kind == CrawlerKind.CRAB) 16f else 22f)
+        crawler.x = if (crawler.dir > 0) -28f else worldW + 28f
+        crawler.y = floorY(crawler.x.coerceIn(0f, worldW)) - 6f
+        crawler.vx = crawler.dir * when (kind) {
+            CrawlerKind.JANITOR_FISH -> 19f
+            CrawlerKind.CRAB -> 16f
+            CrawlerKind.SHRIMP -> 22f
+        }
         crawler.phase = 0f
         crawler.pauseTimer = 0f
         crawler.boostTimer = 0f
+        crawler.wallMode = 0
+        crawler.wallSide = if (crawler.dir > 0) 1 else -1
+        crawler.wallPeakY = lerp(minSwimY() + 18f, maxSwimY() - 20f, randFloat(0.25f, 0.65f))
+        crawler.hasClimbedWall = false
+        crawler.bubbleCooldown = 1.6f
     }
 
     private fun updateCrawler(dt: Float) {
         if (!crawler.active) {
             crawlerCooldownTimer -= dt
             if (crawlerCooldownTimer <= 0f) {
-                crawlerCooldownTimer = randFloat(75f, 145f)
-                spawnCrawler(CrawlerKind.entries[randInt(0, CrawlerKind.entries.lastIndex)])
+                crawlerCooldownTimer = randFloat(26f, 52f)
+                // Weight Janitor Fish slightly higher (45%) since users love watching it clean the floor & glass!
+                val roll = randInt(0, 99)
+                var nextIdx = when {
+                    roll < 45 -> CrawlerKind.JANITOR_FISH.ordinal
+                    roll < 73 -> CrawlerKind.CRAB.ordinal
+                    else -> CrawlerKind.SHRIMP.ordinal
+                }
+                if (nextIdx == lastCrawlerKindIdx) {
+                    nextIdx = (nextIdx + 1) % CrawlerKind.entries.size
+                }
+                lastCrawlerKindIdx = nextIdx
+                spawnCrawler(CrawlerKind.entries[nextIdx])
             }
             return
         }
 
         if (crawler.boostTimer > 0f) crawler.boostTimer = max(0f, crawler.boostTimer - dt)
+
+        // Janitor Fish vertical glass-wall cleaning pass!
+        if (crawler.kind == CrawlerKind.JANITOR_FISH && crawler.wallMode != 0) {
+            crawler.phase += dt * 4.8f
+            crawler.bubbleCooldown -= dt
+            if (crawler.bubbleCooldown <= 0f) {
+                crawler.bubbleCooldown = randFloat(1.3f, 2.5f)
+                spawnBubble(crawler.x - crawler.wallSide * 5f, crawler.y - 6f, randFloat(1.4f, 2.2f))
+            }
+            if (crawler.pauseTimer > 0f) {
+                crawler.pauseTimer = max(0f, crawler.pauseTimer - dt)
+                return
+            }
+            val wallX = if (crawler.wallSide > 0) worldW - 11f else 11f
+            crawler.x = wallX
+            if (crawler.wallMode == 1) {
+                crawler.y -= 17f * dt
+                if (crawler.y <= crawler.wallPeakY) {
+                    crawler.y = crawler.wallPeakY
+                    crawler.pauseTimer = randFloat(1.8f, 3.2f)
+                    crawler.wallMode = 2
+                }
+            } else {
+                crawler.y += 19f * dt
+                val floorTarget = floorY(wallX) - 6f
+                if (crawler.y >= floorTarget) {
+                    crawler.y = floorTarget
+                    crawler.wallMode = 0
+                    crawler.dir = -crawler.wallSide
+                }
+            }
+            return
+        }
+
         if (crawler.pauseTimer > 0f) {
             crawler.pauseTimer = max(0f, crawler.pauseTimer - dt)
-            crawler.phase += dt * 2.0f
+            crawler.phase += dt * 2.4f
+            if (crawler.kind == CrawlerKind.JANITOR_FISH) {
+                crawler.bubbleCooldown -= dt
+                if (crawler.bubbleCooldown <= 0f) {
+                    crawler.bubbleCooldown = randFloat(1.2f, 2.2f)
+                    spawnBubble(crawler.x + crawler.dir * 12f, crawler.y - 3f, randFloat(1.3f, 2.1f))
+                }
+            }
         } else {
-            val baseSpd = if (crawler.kind == CrawlerKind.CRAB) 16f else 22f
+            val baseSpd = when (crawler.kind) {
+                CrawlerKind.JANITOR_FISH -> 19f
+                CrawlerKind.CRAB -> 16f
+                CrawlerKind.SHRIMP -> 22f
+            }
             val mult = if (crawler.boostTimer > 0f) 2.2f else 1.0f
             crawler.x += crawler.dir * baseSpd * mult * dt
-            crawler.y = floorY(crawler.x.coerceIn(0f, worldW)) - 5f
-            crawler.phase += dt * (6.5f * mult)
-            if (randInt(0, 1000) < 4) {
-                crawler.pauseTimer = randFloat(1.2f, 2.8f)
+            crawler.y = floorY(crawler.x.coerceIn(0f, worldW)) - 6f
+            crawler.phase += dt * (6.2f * mult)
+
+            if (randInt(0, 1000) < (if (crawler.kind == CrawlerKind.JANITOR_FISH) 7 else 4)) {
+                crawler.pauseTimer = randFloat(1.4f, 3.0f)
+            }
+
+            // Trigger occasional glass-wall cleaning pass when Janitor Fish reaches the far glass wall!
+            if (crawler.kind == CrawlerKind.JANITOR_FISH && !crawler.hasClimbedWall) {
+                if ((crawler.dir > 0 && crawler.x >= worldW - 14f) || (crawler.dir < 0 && crawler.x <= 14f)) {
+                    if (randInt(0, 99) < 60) {
+                        crawler.hasClimbedWall = true
+                        crawler.wallSide = if (crawler.dir > 0) 1 else -1
+                        crawler.wallMode = 1
+                        crawler.pauseTimer = 0.7f
+                        return
+                    } else {
+                        crawler.hasClimbedWall = true
+                    }
+                }
             }
         }
 
-        // Snip floor pellets
+        // All floor cleaners scavenge fallen pellets!
         for (p in pellets) {
             if (!p.active || !p.onFloor) continue
-            if (hypot(p.x - crawler.x, p.y - crawler.y) <= 20f) {
+            if (hypot(p.x - crawler.x, p.y - crawler.y) <= 22f) {
                 p.active = false
                 pelletsEaten++
-                crawler.pauseTimer = 0.6f
+                crawler.pauseTimer = 0.65f
+                if (crawler.kind == CrawlerKind.JANITOR_FISH) {
+                    spawnBubble(crawler.x + crawler.dir * 12f, crawler.y - 3f, 1.9f)
+                }
             }
         }
 
-        if ((crawler.dir > 0 && crawler.x > worldW + 34f) || (crawler.dir < 0 && crawler.x < -34f)) {
+        if ((crawler.dir > 0 && crawler.x > worldW + 38f) || (crawler.dir < 0 && crawler.x < -38f)) {
             crawler.active = false
         }
     }

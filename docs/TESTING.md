@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.4` (2026-11-29 — rc.2 Vivid Palette + rc.3 Minimal Settings, No Brightness, Living Guests & Perf Optimization)
+- **Changes**: Restored exact `v0.2.0-rc.2` vivid OLED colors across all 6 biomes & 14 fish species while retaining `v0.2.0-rc.3` minimal matte dark-slate Settings; removed brightness slider, left-edge drag, and HUD bar; added occasional living guests (**Janitor Fish** with substrate grazing + glass-wall climbing, **Seahorse**, **Sea Turtle**, pulsing **Moon Jellyfish**, **Minnows**, **Manta Ray**, **Crab**, **Shrimp**); optimized `AquariumCanvasRenderer.kt` with a 256-entry `sinLut`, pre-cached pebble/seabed/seaweed paths, and single-pass crisp strokes.
+- **ESP32-32E Native Unity (`pio test -e native`) & Firmware (`pio run -e esp32_e32r40t`)**: Unchanged / verified PASS (14/14 Unity, `9.2%` RAM, `35.2%` Flash).
+- **Android JUnit & APK build (`cd android && ./gradlew testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 5/5 JUnit tests passed (`0.143 s`, zero Kotlin warnings), R8-shrunk `app-release.apk` (`71 KB`, `versionCode 4`, `apksigner verify` **PASS**).
+- **Physical Device Re-validation (`v0.2.0-rc.4`)**: **NOT TESTED** yet on handset / E32R40T — Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.3` (2026-11-29 — Simplified Settings & Professional Naturalistic Palette)
 - **Changes**: Simplified Android `GearMenuSheet.kt` (removed all 7 action buttons, subtitles, breed sublabels, neon-aura toggle, and gesture footer; centered matte charcoal `#111317` / brushed-silver `#B8C2CE` UI) and shifted all 6 biomes, 14 fish species, flora, bubbles, shells, and hardscape from hyper-saturated neon tones to calm, balanced dark-glass aquascape colors while retaining razor-sharp high-DPI vector strokes; refined portrait bamboo node spacing (`62 u`).
 - **User Device Visual Feedback (`v0.2.0-rc.2` observed on real Android handset)**: User confirmed razor-sharp high-DPI graphics clarity on device and requested simplified settings + calmer non-neon color scheme (addressed in `v0.2.0-rc.3`).

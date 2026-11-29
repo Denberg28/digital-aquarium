@@ -9,23 +9,24 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-// UI — Zero-allocation 60-120 FPS high-DPI OLED vector renderer for Android App & Live Wallpaper
+// UI — Simplified, ultra-fast single-pass 60-120 FPS high-DPI OLED vector renderer (zero per-frame allocations)
 class AquariumCanvasRenderer {
 
-    var crispGlowEnabled: Boolean = false
+    private companion object {
+        const val TWO_PI = 6.2831855f
+        const val RAD_TO_LUT = 256f / TWO_PI
+    }
+
+    private val sinLut = FloatArray(256) { i -> sin(i * (TWO_PI / 256f)) }
 
     private val bgPaint = Paint(Paint.DITHER_FLAG).apply { style = Paint.Style.FILL }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -37,18 +38,22 @@ class AquariumCanvasRenderer {
 
     private val seabedFillPath = Path()
     private val seabedEdgePath = Path()
+    private val pebblesPath = Path()
     private val surfacePath = Path()
     private val tempPath = Path()
     private val tempRect = RectF()
+    private val seaweedBaseY = FloatArray(AquariumEngine.MAX_SEAWEED)
 
     private var cachedW: Int = -1
     private var cachedH: Int = -1
     private var cachedBiome: TankBiomeId? = null
     private var cachedUnitScale: Float = 1f
-    private var cachedWorldW: Float = 480f
-    private var cachedWorldH: Float = 320f
 
-    // Layout — Computes proportional high-DPI unit scale preserving exact fish proportions in portrait & landscape
+    private fun fastSin(rad: Float): Float {
+        val idx = floor(rad * RAD_TO_LUT).toInt() and 255
+        return sinLut[idx]
+    }
+
     fun computeUnitScale(viewW: Int, viewH: Int): Float {
         val minDim = min(viewW, viewH).coerceAtLeast(240).toFloat()
         return minDim / 320f
@@ -63,19 +68,17 @@ class AquariumCanvasRenderer {
         val surfaceY = max(22f, (topInsetPx / unitScale) + 18f)
 
         engine.setWorldSize(worldW, worldH, surfaceY)
-        ensureStaticCache(viewW, viewH, unitScale, engine.activeTank, worldW, worldH)
+        ensureStaticCache(viewW, viewH, unitScale, engine, worldW, worldH)
 
-        // 1) Pure OLED ink-black anchored depth backdrop
         canvas.drawRect(0f, 0f, viewW.toFloat(), viewH.toFloat(), bgPaint)
 
-        // Draw entire scene in crisp native device pixels using world-to-pixel scale transform
         canvas.save()
         canvas.scale(unitScale, unitScale)
 
         val theme = AquariumCatalog.getTank(engine.activeTank)
         drawWaterSurface(canvas, engine, theme)
         drawBackgroundHardscape(canvas, engine, theme)
-        drawSeabed(canvas, engine, theme)
+        drawSeabed(canvas, theme)
         drawMotes(canvas, engine, theme)
         drawSeaweeds(canvas, engine, theme)
         drawForegroundHardscape(canvas, engine, theme)
@@ -87,7 +90,6 @@ class AquariumCanvasRenderer {
         drawPellets(canvas, engine)
         drawFishes(canvas, engine)
         drawBabyFish(canvas, engine)
-        drawBrightnessBar(canvas, engine)
         drawTankBanner(canvas, engine, theme)
 
         canvas.restore()
@@ -97,10 +99,11 @@ class AquariumCanvasRenderer {
         viewW: Int,
         viewH: Int,
         unitScale: Float,
-        biome: TankBiomeId,
+        engine: AquariumEngine,
         worldW: Float,
         worldH: Float,
     ) {
+        val biome = engine.activeTank
         if (cachedW == viewW && cachedH == viewH && cachedBiome == biome &&
             abs(cachedUnitScale - unitScale) < 0.001f
         ) {
@@ -110,8 +113,6 @@ class AquariumCanvasRenderer {
         cachedH = viewH
         cachedBiome = biome
         cachedUnitScale = unitScale
-        cachedWorldW = worldW
-        cachedWorldH = worldH
 
         val theme = AquariumCatalog.getTank(biome)
         bgPaint.shader = LinearGradient(
@@ -120,10 +121,9 @@ class AquariumCanvasRenderer {
             Shader.TileMode.CLAMP
         )
 
-        // Precompute crisp seabed spline path once per resize/biome switch (zero per-frame Path work)
         seabedFillPath.reset()
         seabedEdgePath.reset()
-        val steps = 64
+        val steps = 48
         for (i in 0..steps) {
             val x = (i.toFloat() / steps) * worldW
             val y = AquariumCatalog.floorSurfaceY(x, worldW, worldH, biome)
@@ -138,21 +138,33 @@ class AquariumCanvasRenderer {
         seabedFillPath.lineTo(worldW, worldH + 4f)
         seabedFillPath.lineTo(0f, worldH + 4f)
         seabedFillPath.close()
+
+        pebblesPath.reset()
+        val pebbleFracs = floatArrayOf(0.46f, 0.57f, 0.68f)
+        for (pf in pebbleFracs) {
+            val px = pf * worldW
+            val py = AquariumCatalog.floorSurfaceY(px, worldW, worldH, biome) + 8f
+            tempRect.set(px - 11f, py - 3f, px + 11f, py + 3f)
+            pebblesPath.addOval(tempRect, Path.Direction.CW)
+        }
+
+        for (i in 0 until AquariumEngine.MAX_SEAWEED) {
+            seaweedBaseY[i] = AquariumCatalog.floorSurfaceY(engine.seaweeds[i].baseX, worldW, worldH, biome) + 2f
+        }
     }
 
-    // UI — Crisp shimmering water surface wave with subtle traveling overhead glints
     private fun drawWaterSurface(canvas: Canvas, engine: AquariumEngine, theme: TankThemeDef) {
         val sy = engine.waterSurfaceY
         val t = engine.elapsedSec
         val w = engine.worldW
-        val step = 12f
+        val step = 14f
 
         surfacePath.reset()
         var x = 0f
         var first = true
         while (x <= w + step) {
             val clampedX = min(x, w)
-            val y = sy + sin(clampedX * 0.025f + t * 1.4f) * 1.6f
+            val y = sy + fastSin(clampedX * 0.025f + t * 1.4f) * 1.6f
             if (first) {
                 surfacePath.moveTo(clampedX, y)
                 first = false
@@ -162,7 +174,6 @@ class AquariumCanvasRenderer {
             x += step
         }
 
-        // Tight underside reflection line
         canvas.save()
         canvas.translate(0f, 1.4f)
         strokePaint.color = theme.surfaceGlowColor
@@ -170,17 +181,15 @@ class AquariumCanvasRenderer {
         canvas.drawPath(surfacePath, strokePaint)
         canvas.restore()
 
-        // Primary crisp luminous water line
         strokePaint.color = theme.surfaceLineColor
         strokePaint.strokeWidth = 1.35f
         canvas.drawPath(surfacePath, strokePaint)
 
-        // Traveling crest glints
-        strokePaint.color = AquariumCatalog.blendColor(theme.surfaceLineColor, 0xFFFFFFFF.toInt(), 0.62f)
+        strokePaint.color = AquariumCatalog.blendColor(theme.surfaceLineColor, 0xFFFFFFFF.toInt(), 0.58f)
         strokePaint.strokeWidth = 1.25f
         var gx = 16f
         while (gx < w - 16f) {
-            val s = sin(gx * 0.025f + t * 1.4f)
+            val s = fastSin(gx * 0.025f + t * 1.4f)
             if (s > 0.80f) {
                 val gy = sy + s * 1.6f
                 canvas.drawLine(gx - 4f, gy, gx + 4f, gy, strokePaint)
@@ -189,7 +198,7 @@ class AquariumCanvasRenderer {
         }
     }
 
-    // UI — Per-biome mid/upper background hardscape
+    // UI — Exact v0.2.0-rc.2 vivid background hardscape across all 6 biomes
     private fun drawBackgroundHardscape(canvas: Canvas, engine: AquariumEngine, theme: TankThemeDef) {
         val w = engine.worldW
         val h = engine.worldH
@@ -197,8 +206,8 @@ class AquariumCanvasRenderer {
 
         when (engine.activeTank) {
             TankBiomeId.IWAGUMI_NATURE -> {
-                val woodCol = 0xFF5A4535.toInt()
-                val hiCol = 0xFF7D634E.toInt()
+                val woodCol = 0xFF4A3525.toInt()
+                val hiCol = 0xFF73543A.toInt()
                 val bx = w * 0.11f
                 val by = engine.floorY(bx)
                 drawWoodBranch(canvas, bx, by, bx + 22f, by - 38f, 2.5f, woodCol, hiCol)
@@ -209,10 +218,10 @@ class AquariumCanvasRenderer {
                 drawWoodBranch(canvas, bx + 66f, by - 60f, bx + 92f, by - 70f, 1.4f, woodCol, hiCol)
             }
             TankBiomeId.ZEN_KOI_POND -> {
-                val padFill = 0xFF0A1F18.toInt()
-                val padEdge = 0xFF4F8769.toInt()
+                val padFill = 0xFF062418.toInt()
+                val padEdge = 0xFF2BE87A.toInt()
                 val lotusCol = theme.accentAColor
-                val lotusHi = 0xFFEAD4DC.toInt()
+                val lotusHi = 0xFFFFD6E6.toInt()
                 drawLilyPad(canvas, w * 0.25f, sy + 2f, 26f, true, padFill, padEdge, lotusCol, lotusHi)
                 drawLilyPad(canvas, w * 0.35f, sy + 2f, 16f, false, padFill, padEdge, lotusCol, lotusHi)
                 drawLilyPad(canvas, w * 0.72f, sy + 2f, 24f, false, padFill, padEdge, lotusCol, lotusHi)
@@ -247,32 +256,32 @@ class AquariumCanvasRenderer {
                 drawCrispLine(canvas, rx2 - 4f, ry2 - 52f, rx2 + 10f, ry2 - 74f, 1.8f, lavCol)
             }
             TankBiomeId.BAMBOO_SANCTUARY -> {
-                val stalkCol = 0xFF204535.toInt()
+                val stalkCol = 0xFF0D5E38.toInt()
                 val nodeCol = theme.accentAColor
                 val leafCol = theme.floraCoreColor
                 val fracs = floatArrayOf(0.085f, 0.165f, 0.835f, 0.915f)
-                val tops = floatArrayOf(sy + 34f, sy + 58f, sy + 50f, sy + 30f)
-                val nodeGap = if (h > 440f) 62f else 46f
+                val tops = floatArrayOf(sy + 32f, sy + 56f, sy + 48f, sy + 28f)
+                val nodeGap = if (h > 440f) 58f else 44f
                 for (i in fracs.indices) {
                     val sx = w * fracs[i]
                     val topY = tops[i]
                     val botY = engine.floorY(sx)
                     drawCrispLine(canvas, sx, topY, sx, botY, 3.6f, stalkCol)
-                    var ny = topY + 32f
+                    var ny = topY + 30f
                     var stepIdx = 0
-                    while (ny < botY - 18f) {
-                        drawCrispLine(canvas, sx - 3.5f, ny, sx + 3.5f, ny, 1.5f, nodeCol)
+                    while (ny < botY - 16f) {
+                        drawCrispLine(canvas, sx - 3.5f, ny, sx + 3.5f, ny, 1.55f, nodeCol)
                         val dir = if ((i + stepIdx) % 2 == 0) 1f else -1f
-                        drawCrispLine(canvas, sx, ny, sx + dir * 14f, ny - 8f, 1.25f, leafCol)
-                        drawCrispLine(canvas, sx, ny, sx + dir * 10f, ny - 13f, 1.05f, nodeCol)
+                        drawCrispLine(canvas, sx, ny, sx + dir * 15f, ny - 8.5f, 1.3f, leafCol)
+                        drawCrispLine(canvas, sx, ny, sx + dir * 11f, ny - 13.5f, 1.1f, nodeCol)
                         ny += nodeGap
                         stepIdx++
                     }
                 }
             }
             TankBiomeId.ABYSSAL_TRENCH -> {
-                val fillCol = 0xFF070712.toInt()
-                val edgeCol = 0xFF343357.toInt()
+                val fillCol = 0xFF060512.toInt()
+                val edgeCol = 0xFF2F2966.toInt()
                 drawSpire(canvas, 0f, h - 22f, w * 0.08f, h - 134f, w * 0.15f, h - 24f, fillCol, edgeCol)
                 drawSpire(canvas, w * 0.85f, h - 24f, w * 0.93f, h - 140f, w, h - 22f, fillCol, edgeCol)
             }
@@ -341,21 +350,13 @@ class AquariumCanvasRenderer {
         drawCrispLine(canvas, x1, y1, x2, y2, 1.3f, edgeCol)
     }
 
-    private fun drawSeabed(canvas: Canvas, engine: AquariumEngine, theme: TankThemeDef) {
+    private fun drawSeabed(canvas: Canvas, theme: TankThemeDef) {
         fillPaint.color = theme.substrateColor
         canvas.drawPath(seabedFillPath, fillPaint)
         strokePaint.color = theme.pebbleColor
         strokePaint.strokeWidth = 1.2f
         canvas.drawPath(seabedEdgePath, strokePaint)
-
-        // Subtle oval sand pebbles along center valley
-        val pebbleFracs = floatArrayOf(0.46f, 0.57f, 0.68f)
-        for (pf in pebbleFracs) {
-            val px = pf * engine.worldW
-            val py = engine.floorY(px) + 8f
-            tempRect.set(px - 11f, py - 3f, px + 11f, py + 3f)
-            canvas.drawOval(tempRect, strokePaint)
-        }
+        canvas.drawPath(pebblesPath, strokePaint)
     }
 
     private fun drawMotes(canvas: Canvas, engine: AquariumEngine, theme: TankThemeDef) {
@@ -373,33 +374,29 @@ class AquariumCanvasRenderer {
         strokePaint.color = theme.floraCoreColor
         strokePaint.strokeWidth = AquariumCatalog.STROKE_MEDIUM_U * 1.85f
 
-        for (sw in engine.seaweeds) {
-            val baseY = engine.floorY(sw.baseX) + 2f
+        for (i in 0 until AquariumEngine.MAX_SEAWEED) {
+            val sw = engine.seaweeds[i]
+            val baseY = seaweedBaseY[i]
             tempPath.reset()
             tempPath.moveTo(sw.baseX, baseY)
-            for (s in 1..sw.segments) {
-                val frac = s.toFloat() / sw.segments
-                val sway = sin(t * sw.swaySpeed + sw.phaseOffset + frac * 2.4f) * sw.swayAmp * frac +
+            val segs = sw.segments
+            for (s in 1..segs) {
+                val frac = s.toFloat() / segs
+                val sway = fastSin(t * sw.swaySpeed + sw.phaseOffset + frac * 2.4f) * sw.swayAmp * frac +
                     tideLean * frac * frac
                 tempPath.lineTo(sw.baseX + sway, baseY - sw.height * frac)
-            }
-            if (crispGlowEnabled) {
-                glowPaint.color = AquariumCatalog.withAlpha(theme.floraCoreColor, 0.22f)
-                glowPaint.strokeWidth = strokePaint.strokeWidth * 2.4f
-                canvas.drawPath(tempPath, glowPaint)
             }
             canvas.drawPath(tempPath, strokePaint)
         }
     }
 
-    // UI — Per-biome foreground hardscape (Seiryu stones, CO2 diffuser, boulders, anemones, slabs, vents, swords)
     private fun drawForegroundHardscape(canvas: Canvas, engine: AquariumEngine, theme: TankThemeDef) {
         val w = engine.worldW
         when (engine.activeTank) {
             TankBiomeId.IWAGUMI_NATURE -> {
-                val fillCol = 0xFF0A1117.toInt()
-                val edgeCol = 0xFF334B59.toInt()
-                val ridgeCol = 0xFF4B697A.toInt()
+                val fillCol = 0xFF050E16.toInt()
+                val edgeCol = 0xFF1B465E.toInt()
+                val ridgeCol = 0xFF2E6E8E.toInt()
                 val s1x = w * 0.21f
                 val s1y = engine.floorY(s1x) + 4f
                 drawStone5(canvas, s1x - 24f, s1y, s1x - 14f, s1y - 20f, s1x + 8f, s1y - 29f,
@@ -418,8 +415,7 @@ class AquariumCanvasRenderer {
                     s3x + 18f, s3y - 22f, s3x + 30f, s3y - 2f, s3x - 1f, s3y - 15f, s3x + 2f, s3y - 4f,
                     fillCol, edgeCol, ridgeCol)
 
-                // Dwarf hairgrass tufts
-                val grassCol = 0xFF458262.toInt()
+                val grassCol = 0xFF14B864.toInt()
                 val tuftFracs = floatArrayOf(0.16f, 0.26f, 0.39f, 0.72f, 0.85f)
                 for (tf in tuftFracs) {
                     val bx = tf * w
@@ -430,11 +426,10 @@ class AquariumCanvasRenderer {
                     drawCrispLine(canvas, bx + 1f, by, bx + 7f, by - 10f, 1.15f, grassCol)
                 }
 
-                // Far-left corner glass CO2 diffuser cup
                 val cx = w * 0.05f
                 val fy = engine.floorY(cx)
-                val glassCol = 0xFF4C7282.toInt()
-                val discCol = 0xFFAAC6D1.toInt()
+                val glassCol = 0xFF2D7596.toInt()
+                val discCol = 0xFF9EEBFF.toInt()
                 drawCrispLine(canvas, cx - 8f, fy - 24f, cx - 8f, fy - 3f, 1.1f, glassCol)
                 drawCrispLine(canvas, cx - 8f, fy - 3f, cx, fy - 3f, 1.1f, glassCol)
                 drawCrispLine(canvas, cx, fy - 3f, cx, fy - 8f, 1.1f, glassCol)
@@ -444,7 +439,7 @@ class AquariumCanvasRenderer {
                 drawCrispLine(canvas, cx - 4f, fy - 12f, cx + 4f, fy - 12f, 1.4f, discCol)
             }
             TankBiomeId.ZEN_KOI_POND -> {
-                val rockFill = 0xFF0A1416.toInt()
+                val rockFill = 0xFF061214.toInt()
                 val rockEdge = theme.accentBColor
                 val mossCol = theme.floraCoreColor
                 val rocks = arrayOf(
@@ -468,9 +463,9 @@ class AquariumCanvasRenderer {
                 }
             }
             TankBiomeId.CORAL_REEF_LAGOON -> {
-                val fillCol = 0xFF0B121C.toInt()
-                val edgeCol = 0xFF3A5B73.toInt()
-                val ridgeCol = 0xFF527994.toInt()
+                val fillCol = 0xFF07101C.toInt()
+                val edgeCol = 0xFF285A82.toInt()
+                val ridgeCol = 0xFF3B82B8.toInt()
                 val lx = w * 0.22f
                 val ly = engine.floorY(lx) + 4f
                 drawStone5(canvas, lx - 52f, ly, lx - 32f, ly - 24f, lx, ly - 32f,
@@ -483,13 +478,13 @@ class AquariumCanvasRenderer {
                     rx + 34f, ry - 24f, rx + 52f, ry, rx + 2f, ry - 17f, rx + 10f, ry - 4f,
                     fillCol, edgeCol, ridgeCol)
 
-                val tipCol = 0xFF88B8A8.toInt()
+                val tipCol = 0xFF5CFFC4.toInt()
                 val stemCol = theme.accentAColor
                 val anemFracs = floatArrayOf(0.22f, 0.31f, 0.72f, 0.80f)
                 for (af in anemFracs) {
                     val bx = af * w
                     val by = engine.floorY(bx) - 2f
-                    val sway = sin(engine.elapsedSec * 2.2f + bx * 0.1f) * 3.2f
+                    val sway = fastSin(engine.elapsedSec * 2.2f + bx * 0.1f) * 3.2f
                     var dx = -6f
                     while (dx <= 6f) {
                         drawCrispLine(canvas, bx + dx * 0.5f, by, bx + dx + sway, by - 12f, 1.3f, stemCol)
@@ -583,7 +578,6 @@ class AquariumCanvasRenderer {
         tempPath.close()
         fillPaint.color = fillCol
         canvas.drawPath(tempPath, fillPaint)
-
         drawCrispLine(canvas, x2, y2, rx0, ry0, 1.15f, ridgeCol)
         drawCrispLine(canvas, rx0, ry0, rx1, ry1, 1.15f, ridgeCol)
         drawCrispLine(canvas, x0, y0, x1, y1, 1.3f, edgeCol)
@@ -667,6 +661,7 @@ class AquariumCanvasRenderer {
         }
     }
 
+    // UI — Occasional living mid-water guests (Minnows, Moon Jellyfish, Seahorse, Manta Ray, Sea Turtle)
     private fun drawVisitors(canvas: Canvas, engine: AquariumEngine) {
         for (v in engine.visitors) {
             if (!v.active) continue
@@ -683,25 +678,56 @@ class AquariumCanvasRenderer {
                 }
                 VisitorKind.MOON_JELLY -> {
                     val col = AquariumCatalog.COLOR_VISITOR_JELLY
-                    val pulse = sin(v.phase) * 3f
-                    val bw = 12f + pulse
-                    drawCrispLine(canvas, v.x - bw, v.y, v.x - bw * 0.5f, v.y - 10f, 2.4f, col)
-                    drawCrispLine(canvas, v.x - bw * 0.5f, v.y - 10f, v.x + bw * 0.5f, v.y - 10f, 2.4f, col)
-                    drawCrispLine(canvas, v.x + bw * 0.5f, v.y - 10f, v.x + bw, v.y, 2.4f, col)
-                    var tx = -6f
-                    while (tx <= 6f) {
-                        val s1 = sin(v.phase + tx * 0.4f) * 3.5f
-                        val s2 = sin(v.phase - 1.2f + tx * 0.4f) * 5.0f
-                        drawCrispLine(canvas, v.x + tx, v.y + 2f, v.x + tx - v.facing * 2f + s1, v.y + 12f, 1.6f, col)
-                        drawCrispLine(canvas, v.x + tx - v.facing * 2f + s1, v.y + 12f, v.x + tx - v.facing * 5f + s2, v.y + 22f, 1.4f, col)
-                        tx += 6f
+                    val pulse = fastSin(v.phase) * 3.2f
+                    val bw = 13f + pulse
+                    val bh = 11f - pulse * 0.4f
+                    tempRect.set(v.x - bw, v.y - bh, v.x + bw, v.y + bh * 0.4f)
+                    strokePaint.color = col
+                    strokePaint.strokeWidth = 2.4f
+                    canvas.drawArc(tempRect, 180f, 180f, false, strokePaint)
+                    drawCrispLine(canvas, v.x - bw, v.y - 2f, v.x + bw, v.y - 2f, 1.3f, 0xFFF3E6FF.toInt())
+                    var tx = -7f
+                    while (tx <= 7f) {
+                        val s1 = fastSin(v.phase + tx * 0.45f) * 3.8f
+                        val s2 = fastSin(v.phase - 1.3f + tx * 0.45f) * 5.2f
+                        drawCrispLine(canvas, v.x + tx, v.y + 1f, v.x + tx - v.facing * 2f + s1, v.y + 12f, 1.55f, col)
+                        drawCrispLine(canvas, v.x + tx - v.facing * 2f + s1, v.y + 12f, v.x + tx - v.facing * 5f + s2, v.y + 24f, 1.25f, col)
+                        tx += 7f
                     }
+                }
+                VisitorKind.SEAHORSE -> {
+                    val col = AquariumCatalog.COLOR_VISITOR_SEAHORSE
+                    val acc = 0xFFFFF5DB.toInt()
+                    val d = v.facing.toFloat()
+                    val cx = v.x
+                    val cy = v.y
+                    val finFlutter = fastSin(v.phase * 3.2f) * 3.2f
+                    val curlSway = fastSin(v.phase * 0.8f) * 1.6f
+                    // Crown, head & slender tubular snout
+                    drawCrispLine(canvas, cx - d * 2f, cy - 14f, cx + d * 4f, cy - 11f, 2.2f, col)
+                    drawCrispLine(canvas, cx + d * 4f, cy - 11f, cx + d * 11f, cy - 10f, 1.9f, col)
+                    // Graceful upright S-curved belly & back spine
+                    drawCrispLine(canvas, cx - d * 2f, cy - 14f, cx - d * 4f, cy - 5f, 2.3f, col)
+                    drawCrispLine(canvas, cx - d * 4f, cy - 5f, cx + d * 3f, cy + 2f, 2.5f, col)
+                    drawCrispLine(canvas, cx + d * 3f, cy + 2f, cx - d * 2f, cy + 10f, 2.1f, col)
+                    // Curled prehensile tail spiral
+                    drawCrispLine(canvas, cx - d * 2f, cy + 10f, cx + d * 2f + curlSway, cy + 16f, 1.8f, col)
+                    drawCrispLine(canvas, cx + d * 2f + curlSway, cy + 16f, cx + d * 5f + curlSway, cy + 13f, 1.6f, col)
+                    drawCrispLine(canvas, cx + d * 5f + curlSway, cy + 13f, cx + d * 3f + curlSway, cy + 10f, 1.4f, col)
+                    // Delicate fluttering dorsal fin ray on back
+                    drawCrispLine(canvas, cx - d * 4f, cy - 3f, cx - d * 9f, cy - 5f + finFlutter, 1.5f, acc)
+                    drawCrispLine(canvas, cx - d * 3f, cy + 1f, cx - d * 8f, cy + 2f + finFlutter, 1.5f, acc)
+                    // Crisp hollow ring eye
+                    fillPaint.color = acc
+                    canvas.drawCircle(cx + d * 2.2f, cy - 11f, 2.3f, fillPaint)
+                    fillPaint.color = AquariumCatalog.COLOR_BG_BOTTOM
+                    canvas.drawCircle(cx + d * 2.2f, cy - 11f, 1.0f, fillPaint)
                 }
                 VisitorKind.MANTA_RAY -> {
                     val col = AquariumCatalog.COLOR_VISITOR_MANTA
                     val dir = v.facing.toFloat()
-                    val flap = sin(v.phase) * 7f
-                    val tailSway = sin(v.phase - 1.5f) * 4f
+                    val flap = fastSin(v.phase) * 7f
+                    val tailSway = fastSin(v.phase - 1.5f) * 4f
                     drawCrispLine(canvas, v.x + dir * 22f, v.y, v.x + dir * 4f, v.y - 14f + flap, 2.4f, col)
                     drawCrispLine(canvas, v.x + dir * 4f, v.y - 14f + flap, v.x - dir * 12f, v.y - 2f, 2.4f, col)
                     drawCrispLine(canvas, v.x + dir * 22f, v.y, v.x + dir * 4f, v.y + 14f - flap * 0.5f, 2.4f, col)
@@ -709,49 +735,120 @@ class AquariumCanvasRenderer {
                     drawCrispLine(canvas, v.x - dir * 12f, v.y, v.x - dir * 26f, v.y + tailSway * 0.5f, 1.7f, col)
                     drawCrispLine(canvas, v.x - dir * 26f, v.y + tailSway * 0.5f, v.x - dir * 38f, v.y + tailSway, 1.4f, col)
                 }
+                VisitorKind.TURTLE -> {
+                    val col = AquariumCatalog.COLOR_VISITOR_TURTLE
+                    val acc = 0xFFD9FFF0.toInt()
+                    val d = v.facing.toFloat()
+                    val cx = v.x
+                    val cy = v.y
+                    val stroke = fastSin(v.phase) * 7.5f
+                    // Clean geometric hexagonal shell outline + inner rib
+                    drawCrispLine(canvas, cx - d * 12f, cy, cx - d * 6f, cy - 8f, 2.4f, col)
+                    drawCrispLine(canvas, cx - d * 6f, cy - 8f, cx + d * 7f, cy - 7f, 2.4f, col)
+                    drawCrispLine(canvas, cx + d * 7f, cy - 7f, cx + d * 12f, cy, 2.4f, col)
+                    drawCrispLine(canvas, cx - d * 12f, cy, cx + d * 12f, cy, 2.2f, col)
+                    drawCrispLine(canvas, cx - d * 5f, cy - 4f, cx + d * 5f, cy - 4f, 1.3f, acc)
+                    // Head extending forward + eye
+                    drawCrispLine(canvas, cx + d * 12f, cy - 1f, cx + d * 19f, cy - 3f, 2.3f, col)
+                    fillPaint.color = acc
+                    canvas.drawCircle(cx + d * 17f, cy - 3.5f, 1.6f, fillPaint)
+                    // Sweeping front flippers + trailing rear flipper
+                    drawCrispLine(canvas, cx + d * 6f, cy + 1f, cx + d * 2f, cy + 11f + stroke, 2.2f, col)
+                    drawCrispLine(canvas, cx + d * 6f, cy - 1f, cx + d * 9f, cy - 10f - stroke * 0.5f, 1.8f, col)
+                    drawCrispLine(canvas, cx - d * 11f, cy + 1f, cx - d * 17f, cy + 4f - stroke * 0.3f, 1.8f, col)
+                }
             }
         }
     }
 
+    // UI — Occasional bottom & glass cleaners (Janitor Fish / Pleco, Mini Crab, Golden Shrimp)
     private fun drawCrawler(canvas: Canvas, engine: AquariumEngine) {
         val cr = engine.crawler
         if (!cr.active) return
         val cx = cr.x
         val cy = cr.y
-        if (cr.kind == CrawlerKind.CRAB) {
-            val col = AquariumCatalog.COLOR_CRAWLER_CRAB
-            val stepA = sin(cr.phase) * 2.5f
-            val stepB = -stepA
-            val pinch = sin(cr.phase * 0.7f) * 2.0f
-            drawCrispLine(canvas, cx - 9f, cy - 2f, cx - 5f, cy - 7f, 2.3f, col)
-            drawCrispLine(canvas, cx - 5f, cy - 7f, cx + 5f, cy - 7f, 2.3f, col)
-            drawCrispLine(canvas, cx + 5f, cy - 7f, cx + 9f, cy - 2f, 2.3f, col)
-            drawCrispLine(canvas, cx - 8f, cy - 4f, cx - 14f, cy - 10f + pinch, 1.6f, col)
-            drawCrispLine(canvas, cx - 14f, cy - 10f + pinch, cx - 11f, cy - 13f + pinch, 1.6f, col)
-            drawCrispLine(canvas, cx + 8f, cy - 4f, cx + 14f, cy - 10f - pinch, 1.6f, col)
-            drawCrispLine(canvas, cx + 14f, cy - 10f - pinch, cx + 11f, cy - 13f - pinch, 1.6f, col)
-            drawCrispLine(canvas, cx - 7f, cy - 1f, cx - 13f, cy + 4f + stepA, 1.5f, col)
-            drawCrispLine(canvas, cx - 4f, cy - 1f, cx - 8f, cy + 5f + stepB, 1.5f, col)
-            drawCrispLine(canvas, cx + 4f, cy - 1f, cx + 8f, cy + 5f + stepA, 1.5f, col)
-            drawCrispLine(canvas, cx + 7f, cy - 1f, cx + 13f, cy + 4f + stepB, 1.5f, col)
-            fillPaint.color = 0xFFFFFFFF.toInt()
-            canvas.drawCircle(cx - 3f, cy - 9f, 1.2f, fillPaint)
-            canvas.drawCircle(cx + 3f, cy - 9f, 1.2f, fillPaint)
-        } else {
-            val col = AquariumCatalog.COLOR_CRAWLER_SHRIMP
-            val d = cr.dir.toFloat()
-            val leg = sin(cr.phase) * 2.0f
-            val ant = sin(cr.phase * 0.6f) * 3.0f
-            drawCrispLine(canvas, cx + d * 10f, cy - 4f, cx + d * 2f, cy - 8f, 2.3f, col)
-            drawCrispLine(canvas, cx + d * 2f, cy - 8f, cx - d * 7f, cy - 4f, 2.3f, col)
-            drawCrispLine(canvas, cx - d * 7f, cy - 4f, cx - d * 13f, cy - 1f, 1.6f, col)
-            drawCrispLine(canvas, cx + d * 10f, cy - 5f, cx + d * 3f, cy - 13f + ant, 1.3f, col)
-            drawCrispLine(canvas, cx + d * 3f, cy - 13f + ant, cx - d * 6f, cy - 14f + ant, 1.2f, col)
-            drawCrispLine(canvas, cx + d * 4f, cy - 3f, cx + d * 6f, cy + 4f + leg, 1.4f, col)
-            drawCrispLine(canvas, cx, cy - 3f, cx + d * 1f, cy + 4f - leg, 1.4f, col)
-            drawCrispLine(canvas, cx - d * 4f, cy - 2f, cx - d * 4f, cy + 4f + leg, 1.4f, col)
-            fillPaint.color = 0xFFFFFFFF.toInt()
-            canvas.drawCircle(cx + d * 9f, cy - 5f, 1.2f, fillPaint)
+
+        when (cr.kind) {
+            CrawlerKind.JANITOR_FISH -> {
+                val col = AquariumCatalog.COLOR_CRAWLER_JANITOR
+                val finCol = AquariumCatalog.COLOR_CRAWLER_JANITOR_FIN
+                val acc = 0xFFE6FFF9.toInt()
+                val tailWag = fastSin(cr.phase) * 3.0f
+
+                canvas.save()
+                canvas.translate(cx, cy)
+                if (cr.wallMode != 0) {
+                    // Vertically hugging left (-1) or right (+1) aquarium glass wall!
+                    val rot = if (cr.wallSide > 0) {
+                        if (cr.wallMode == 1) -90f else 90f
+                    } else {
+                        if (cr.wallMode == 1) 90f else -90f
+                    }
+                    canvas.rotate(rot)
+                    if (cr.wallSide > 0 && cr.wallMode == 2) canvas.scale(1f, -1f)
+                    if (cr.wallSide < 0 && cr.wallMode == 1) canvas.scale(1f, -1f)
+                } else if (cr.dir < 0) {
+                    canvas.scale(-1f, 1f)
+                }
+
+                // Flat suction belly along substrate/glass + arched armored dorsal ridge
+                drawCrispLine(canvas, -14f, 2f, 16f, 2f, 2.4f, col)
+                drawCrispLine(canvas, 16f, 2f, 9f, -6f, 2.6f, col)
+                drawCrispLine(canvas, 9f, -6f, -4f, -7f, 2.5f, col)
+                drawCrispLine(canvas, -4f, -7f, -15f, -1f, 2.2f, col)
+                // Characteristic tall Pleco sail dorsal fin
+                drawCrispLine(canvas, 4f, -6.5f, -3f, -15f, 2.0f, finCol)
+                drawCrispLine(canvas, -3f, -15f, -8f, -6f, 1.8f, finCol)
+                // Armored rib ticks
+                drawCrispLine(canvas, 4f, -5f, 2f, 1f, 1.5f, finCol)
+                drawCrispLine(canvas, -2f, -5f, -4f, 1f, 1.5f, finCol)
+                // Sweeping forked tail wagging gently
+                drawCrispLine(canvas, -14f, 0f, -23f, -6f + tailWag, 2.1f, col)
+                drawCrispLine(canvas, -14f, 1f, -23f, 5f + tailWag, 2.1f, col)
+                // Tiny sucker-mouth whiskers
+                drawCrispLine(canvas, 16f, 2f, 20f, 4f, 1.3f, acc)
+                fillPaint.color = acc
+                canvas.drawCircle(11f, -2.5f, 2.1f, fillPaint)
+                fillPaint.color = AquariumCatalog.COLOR_BG_BOTTOM
+                canvas.drawCircle(11f, -2.5f, 0.9f, fillPaint)
+                canvas.restore()
+            }
+            CrawlerKind.CRAB -> {
+                val col = AquariumCatalog.COLOR_CRAWLER_CRAB
+                val stepA = fastSin(cr.phase) * 2.5f
+                val stepB = -stepA
+                val pinch = fastSin(cr.phase * 0.7f) * 2.0f
+                drawCrispLine(canvas, cx - 9f, cy - 2f, cx - 5f, cy - 7f, 2.3f, col)
+                drawCrispLine(canvas, cx - 5f, cy - 7f, cx + 5f, cy - 7f, 2.3f, col)
+                drawCrispLine(canvas, cx + 5f, cy - 7f, cx + 9f, cy - 2f, 2.3f, col)
+                drawCrispLine(canvas, cx - 8f, cy - 4f, cx - 14f, cy - 10f + pinch, 1.6f, col)
+                drawCrispLine(canvas, cx - 14f, cy - 10f + pinch, cx - 11f, cy - 13f + pinch, 1.6f, col)
+                drawCrispLine(canvas, cx + 8f, cy - 4f, cx + 14f, cy - 10f - pinch, 1.6f, col)
+                drawCrispLine(canvas, cx + 14f, cy - 10f - pinch, cx + 11f, cy - 13f - pinch, 1.6f, col)
+                drawCrispLine(canvas, cx - 7f, cy - 1f, cx - 13f, cy + 4f + stepA, 1.5f, col)
+                drawCrispLine(canvas, cx - 4f, cy - 1f, cx - 8f, cy + 5f + stepB, 1.5f, col)
+                drawCrispLine(canvas, cx + 4f, cy - 1f, cx + 8f, cy + 5f + stepA, 1.5f, col)
+                drawCrispLine(canvas, cx + 7f, cy - 1f, cx + 13f, cy + 4f + stepB, 1.5f, col)
+                fillPaint.color = 0xFFFFFFFF.toInt()
+                canvas.drawCircle(cx - 3f, cy - 9f, 1.2f, fillPaint)
+                canvas.drawCircle(cx + 3f, cy - 9f, 1.2f, fillPaint)
+            }
+            CrawlerKind.SHRIMP -> {
+                val col = AquariumCatalog.COLOR_CRAWLER_SHRIMP
+                val d = cr.dir.toFloat()
+                val leg = fastSin(cr.phase) * 2.0f
+                val ant = fastSin(cr.phase * 0.6f) * 3.0f
+                drawCrispLine(canvas, cx + d * 10f, cy - 4f, cx + d * 2f, cy - 8f, 2.3f, col)
+                drawCrispLine(canvas, cx + d * 2f, cy - 8f, cx - d * 7f, cy - 4f, 2.3f, col)
+                drawCrispLine(canvas, cx - d * 7f, cy - 4f, cx - d * 13f, cy - 1f, 1.6f, col)
+                drawCrispLine(canvas, cx + d * 10f, cy - 5f, cx + d * 3f, cy - 13f + ant, 1.3f, col)
+                drawCrispLine(canvas, cx + d * 3f, cy - 13f + ant, cx - d * 6f, cy - 14f + ant, 1.2f, col)
+                drawCrispLine(canvas, cx + d * 4f, cy - 3f, cx + d * 6f, cy + 4f + leg, 1.4f, col)
+                drawCrispLine(canvas, cx, cy - 3f, cx + d * 1f, cy + 4f - leg, 1.4f, col)
+                drawCrispLine(canvas, cx - d * 4f, cy - 2f, cx - d * 4f, cy + 4f + leg, 1.4f, col)
+                fillPaint.color = 0xFFFFFFFF.toInt()
+                canvas.drawCircle(cx + d * 9f, cy - 5f, 1.2f, fillPaint)
+            }
         }
     }
 
@@ -799,13 +896,13 @@ class AquariumCanvasRenderer {
             if (!f.active) continue
             val def = AquariumCatalog.getSpecies(f.species)
             if (f.species == SpeciesId.MOON_JELLY) {
-                val pulse = sin(engine.elapsedSec * 3f + f.swimPhase) * 2.5f
+                val pulse = fastSin(engine.elapsedSec * 3f + f.swimPhase) * 2.5f
                 val col = def.coreColor
                 drawCrispLine(canvas, f.x - 13f - pulse, f.y, f.x, f.y - 13f, 2.8f, col)
                 drawCrispLine(canvas, f.x, f.y - 13f, f.x + 13f + pulse, f.y, 2.8f, col)
                 var tx = -7f
                 while (tx <= 7f) {
-                    val sway = sin(f.swimPhase + tx * 0.5f) * 4.5f
+                    val sway = fastSin(f.swimPhase + tx * 0.5f) * 4.5f
                     drawCrispLine(canvas, f.x + tx, f.y + 2f, f.x + tx + sway, f.y + 18f, 1.8f, col)
                     tx += 7f
                 }
@@ -835,7 +932,6 @@ class AquariumCanvasRenderer {
         )
     }
 
-    // UI — Unified Bold Kinetic-Bone Fish (`> o ((( >`) with all 6 authentic breed silhouettes
     private fun drawStandardBoneFish(
         canvas: Canvas,
         worldX: Float, worldY: Float, facing: Int, pitch: Float, swimPhase: Float,
@@ -853,28 +949,17 @@ class AquariumCanvasRenderer {
 
         fun toX(lx: Float, ly: Float) = worldX + dir * (lx * cp - ly * sp)
         fun toY(lx: Float, ly: Float) = worldY + (lx * sp + ly * cp)
-
         fun boneStroke(x0: Float, y0: Float, x1: Float, y1: Float, width: Float, color: Int) {
-            val ax = toX(x0, y0)
-            val ay = toY(x0, y0)
-            val bx = toX(x1, y1)
-            val by = toY(x1, y1)
-            if (crispGlowEnabled) {
-                glowPaint.color = AquariumCatalog.withAlpha(color, 0.24f)
-                glowPaint.strokeWidth = width * 2.5f
-                canvas.drawLine(ax, ay, bx, by, glowPaint)
-            }
             strokePaint.color = color
             strokePaint.strokeWidth = width
-            canvas.drawLine(ax, ay, bx, by, strokePaint)
+            canvas.drawLine(toX(x0, y0), toY(x0, y0), toX(x1, y1), toY(x1, y1), strokePaint)
         }
 
         val halfLen = bodyLengthU * 0.5f
         val halfH = bodyHeightU * 0.5f
         val scale = bodyLengthU / 58f
-        fun spineWave(u: Float) = sin(swimPhase - u * 3.1f) * (1.0f + u * 4.8f) * scale
+        fun spineWave(u: Float) = fastSin(swimPhase - u * 3.1f) * (1.0f + u * 4.8f) * scale
 
-        // 1) Crisp open nose chevron `>` at front
         val noseY = spineWave(0f)
         val noseX = halfLen
         val browX = halfLen * if (breed == FishBreedStyle.AMAZON_DISCUS) 0.54f else 0.60f
@@ -882,13 +967,12 @@ class AquariumCanvasRenderer {
         boneStroke(noseX, noseY, browX, noseY - browH, strokeW, coreCol)
         boneStroke(noseX, noseY, browX, noseY + browH, strokeW, coreCol)
 
-        // Breed front features: Koi twin whisker barbels OR Abyssal glowing angler lure
         if (breed == FishBreedStyle.ROYAL_KOI) {
-            val wWave = sin(swimPhase + 0.8f) * 2.0f * scale
+            val wWave = fastSin(swimPhase + 0.8f) * 2.0f * scale
             boneStroke(noseX, noseY + 1.5f * scale, noseX + 6.5f * scale, noseY + 5.0f * scale + wWave, fineW, secCol)
             boneStroke(noseX, noseY - 1.5f * scale, noseX + 5.5f * scale, noseY - 4.5f * scale - wWave, fineW, secCol)
         } else if (breed == FishBreedStyle.DEEP_ANGLER) {
-            val lureBob = sin(swimPhase * 0.85f) * 2.5f * scale
+            val lureBob = fastSin(swimPhase * 0.85f) * 2.5f * scale
             val stemMidX = noseX + 3.0f * scale
             val stemMidY = noseY - halfH * 0.92f
             val lureX = noseX + 11.5f * scale
@@ -899,7 +983,6 @@ class AquariumCanvasRenderer {
             canvas.drawCircle(toX(lureX, lureY), toY(lureX, lureY), 2.8f * scale, fillPaint)
         }
 
-        // 2) Generously spaced floating curved rib-bones `(((`
         val ribFrontX = halfLen * 0.12f
         val ribBackX = -halfLen * 0.44f
         for (r in 0 until ribCount) {
@@ -914,7 +997,7 @@ class AquariumCanvasRenderer {
             }
             val rh = halfH * heightScale
             val curveDx = (if (breed == FishBreedStyle.AMAZON_DISCUS) 5.2f else 3.8f) * scale * heightScale
-            val tiltDx = sin(swimPhase - u * 3.1f + 1.2f) * 1.2f * scale
+            val tiltDx = fastSin(swimPhase - u * 3.1f + 1.2f) * 1.2f * scale
             val ribCol = if (
                 (breed == FishBreedStyle.ROYAL_KOI && r == 1) ||
                 (breed == FishBreedStyle.REEF_CLOWN && r == 1) ||
@@ -924,14 +1007,13 @@ class AquariumCanvasRenderer {
             boneStroke(rx, wy, rx - curveDx - tiltDx, wy + rh, strokeW, ribCol)
         }
 
-        // 3) Sweeping breed-tailored tail geometry
         val collarX = -halfLen * 0.68f
         val collarY = spineWave(0.76f)
         val forkTipY = spineWave(1.0f)
         if (breed == FishBreedStyle.VEIL_BETTA) {
             val veilX = -halfLen * 1.28f
             val veilH = halfH * 1.15f
-            val silkWave = sin(swimPhase - 3.6f) * 3.2f * scale
+            val silkWave = fastSin(swimPhase - 3.6f) * 3.2f * scale
             boneStroke(collarX, collarY, veilX, forkTipY - veilH + silkWave, strokeW * 0.88f, coreCol)
             boneStroke(collarX, collarY, veilX - 3.0f * scale, forkTipY + silkWave * 0.6f, fineW, secCol)
             boneStroke(collarX, collarY, veilX, forkTipY + veilH - silkWave, strokeW * 0.88f, coreCol)
@@ -944,7 +1026,6 @@ class AquariumCanvasRenderer {
             boneStroke(collarX, collarY, forkTipX, forkTipY + forkH, strokeW, tailCol)
         }
 
-        // 4) Razor-crisp hollow ring eye `o`
         val ex = toX(halfLen * 0.36f, spineWave(0.16f))
         val ey = toY(halfLen * 0.36f, spineWave(0.16f))
         val eyeRad = when {
@@ -960,50 +1041,6 @@ class AquariumCanvasRenderer {
         }
     }
 
-    // UI — Minimal anti-bleed fade-away left-edge brightness bar & sun icon
-    private fun drawBrightnessBar(canvas: Canvas, engine: AquariumEngine) {
-        val alpha = engine.brightnessHudAlpha()
-        if (alpha <= 0.01f) return
-
-        val cx = 16f
-        val top = max(engine.waterSurfaceY + 34f, engine.worldH * 0.22f)
-        val bot = min(engine.worldH - 58f, engine.worldH * 0.76f)
-        val barH = (bot - top).coerceAtLeast(80f)
-
-        val trackCol = AquariumCatalog.withAlpha(AquariumCatalog.COLOR_HUD_TRACK, alpha)
-        val borderCol = AquariumCatalog.withAlpha(AquariumCatalog.COLOR_HUD_BORDER, alpha)
-        val fillCol = AquariumCatalog.withAlpha(AquariumCatalog.COLOR_HUD_FILL, alpha)
-        val capCol = AquariumCatalog.withAlpha(0xFFE8FFFF.toInt(), alpha)
-
-        // Sun glyph above bar
-        val sunY = top - 13f
-        strokePaint.color = fillCol
-        strokePaint.strokeWidth = 1.25f
-        canvas.drawCircle(cx, sunY, 3.2f, strokePaint)
-        drawCrispLine(canvas, cx, sunY - 6.5f, cx, sunY - 5f, 1.15f, borderCol)
-        drawCrispLine(canvas, cx, sunY + 5f, cx, sunY + 6.5f, 1.15f, borderCol)
-        drawCrispLine(canvas, cx - 6.5f, sunY, cx - 5f, sunY, 1.15f, borderCol)
-        drawCrispLine(canvas, cx + 5f, sunY, cx + 6.5f, sunY, 1.15f, borderCol)
-
-        tempRect.set(cx - 4.5f, top, cx + 4.5f, top + barH)
-        fillPaint.color = trackCol
-        canvas.drawRoundRect(tempRect, 4.5f, 4.5f, fillPaint)
-        strokePaint.color = borderCol
-        strokePaint.strokeWidth = 1.0f
-        canvas.drawRoundRect(tempRect, 4.5f, 4.5f, strokePaint)
-
-        val innerH = barH - 4f
-        val fillH = innerH * engine.brightnessNorm
-        if (fillH > 1f) {
-            val fillY = top + barH - 2f - fillH
-            tempRect.set(cx - 2.3f, fillY, cx + 2.3f, top + barH - 2f)
-            fillPaint.color = fillCol
-            canvas.drawRoundRect(tempRect, 2.3f, 2.3f, fillPaint)
-            drawCrispLine(canvas, cx - 1.5f, fillY, cx + 1.5f, fillY, 1.15f, capCol)
-        }
-    }
-
-    // UI — Minimal anti-bleed fade-away top-center aquarium biome banner + 6 page dots
     private fun drawTankBanner(canvas: Canvas, engine: AquariumEngine, theme: TankThemeDef) {
         val alpha = engine.tankBannerAlpha()
         if (alpha <= 0.01f) return

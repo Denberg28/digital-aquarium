@@ -7,7 +7,7 @@ import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 
-// UI — Hardware-accelerated Android Live Wallpaper sharing AquariumEngine, Renderer & Gear Menu preferences
+// UI — Hardware-accelerated Android Live Wallpaper sharing AquariumEngine, Renderer & Settings
 class AquariumWallpaperService : WallpaperService() {
 
     override fun onCreateEngine(): Engine = AquariumLiveEngine()
@@ -42,7 +42,6 @@ class AquariumWallpaperService : WallpaperService() {
 
         private fun applyPreferences() {
             val prefs = AquariumPrefs.load(applicationContext)
-            renderer.crispGlowEnabled = false
             engine.selectTank(prefs.biome, preserveCustomFish = prefs.customPair)
             if (prefs.customPair) {
                 engine.setFishSpecies(0, prefs.fish1)
@@ -152,7 +151,7 @@ class AquariumWallpaperService : WallpaperService() {
                 try {
                     holder.unlockCanvasAndPost(canvas)
                 } catch (_: Exception) {
-                    // Surface may have been torn down mid-frame during orientation change
+                    // Surface may have been torn down mid-frame
                 }
             }
         }

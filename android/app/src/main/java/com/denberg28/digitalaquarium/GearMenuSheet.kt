@@ -15,13 +15,12 @@ import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// UI — Minimal, professional dark-slate Settings sheet (Environment, Fish 1/2, Brightness, Keep Screen On, Live Wallpaper)
+// UI — Minimal matte dark-slate Settings sheet retained from rc.3 (Environment, Fish 1/2, Keep Screen On, Live Wallpaper)
 class GearMenuSheet(
     context: Context,
     private val callbacks: Callbacks,
@@ -31,7 +30,6 @@ class GearMenuSheet(
         fun onSelectBiome(biome: TankBiomeId)
         fun onSelectFish(slot: Int, species: SpeciesId)
         fun onUseNativePair()
-        fun onBrightnessSlider(norm: Float)
         fun onKeepScreenOnToggle(enabled: Boolean)
         fun onSetLiveWallpaper()
         fun onCloseRequested()
@@ -56,11 +54,9 @@ class GearMenuSheet(
     private val fish1Chips = mutableMapOf<SpeciesId, LinearLayout>()
     private val fish2Chips = mutableMapOf<SpeciesId, LinearLayout>()
     private lateinit var resetPairBtn: TextView
-    private lateinit var brightnessSeek: SeekBar
-    private lateinit var brightnessValue: TextView
     private lateinit var keepScreenSwitch: Switch
 
-    private var suppressSliderCallback = false
+    private var suppressCallback = false
 
     init {
         visibility = View.GONE
@@ -153,12 +149,9 @@ class GearMenuSheet(
         val isNative = (settings.fish1 == activeTheme.speciesA && settings.fish2 == activeTheme.speciesB)
         resetPairBtn.visibility = if (isNative) View.INVISIBLE else View.VISIBLE
 
-        suppressSliderCallback = true
-        val pct = (settings.brightnessNorm * 100f).roundToInt().coerceIn(0, 100)
-        brightnessSeek.progress = pct
-        brightnessValue.text = "$pct%"
+        suppressCallback = true
         keepScreenSwitch.isChecked = settings.keepScreenOn
-        suppressSliderCallback = false
+        suppressCallback = false
     }
 
     private fun buildHeader() {
@@ -209,7 +202,6 @@ class GearMenuSheet(
                 text = theme.displayName
                 setTextColor(COL_TEXT_PRIMARY)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -300,46 +292,6 @@ class GearMenuSheet(
     private fun buildDisplaySection() {
         panelContainer.addView(makeSectionTitle("DISPLAY"))
 
-        val brightRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(2))
-        }
-        brightRow.addView(TextView(context).apply {
-            text = "Brightness"
-            setTextColor(COL_TEXT_PRIMARY)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-
-        brightnessValue = TextView(context).apply {
-            text = "72%"
-            setTextColor(COL_TEXT_MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        }
-        brightRow.addView(brightnessValue)
-        panelContainer.addView(brightRow)
-
-        brightnessSeek = SeekBar(context).apply {
-            max = 100
-            progress = 72
-            progressTintList = ColorStateList.valueOf(COL_ACCENT_SILVER)
-            thumbTintList = ColorStateList.valueOf(COL_TEXT_PRIMARY)
-            progressBackgroundTintList = ColorStateList.valueOf(COL_TRACK_DIM)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (suppressSliderCallback) return
-                    brightnessValue.text = "$progress%"
-                    callbacks.onBrightnessSlider(progress / 100f)
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-            })
-        }
-        panelContainer.addView(
-            brightnessSeek,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        )
-
         val switchThumbTint = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
             intArrayOf(COL_TEXT_PRIMARY, 0xFF6B7380.toInt())
@@ -353,11 +305,11 @@ class GearMenuSheet(
             text = "Keep Screen On"
             setTextColor(COL_TEXT_PRIMARY)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setPadding(0, dp(10), 0, dp(14))
+            setPadding(0, dp(4), 0, dp(14))
             thumbTintList = switchThumbTint
             trackTintList = switchTrackTint
             setOnCheckedChangeListener { _, checked ->
-                if (!suppressSliderCallback) callbacks.onKeepScreenOnToggle(checked)
+                if (!suppressCallback) callbacks.onKeepScreenOnToggle(checked)
             }
         }
         panelContainer.addView(keepScreenSwitch)

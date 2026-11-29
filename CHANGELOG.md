@@ -3,6 +3,23 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.4] — 2026-11-29 (Test Candidate / Prerelease — rc.2 Vivid Palette + rc.3 Settings + Living Guests & Perf Optimization)
+
+### Changed & Added (Android High-DPI Live Port)
+- **Restored `v0.2.0-rc.2` vivid high-contrast OLED colors** across all 6 biomes, 14 fish species, flora, bubbles, shells, hardscape, and launcher icon while **retaining the clean `v0.2.0-rc.3` minimal matte dark-slate Settings sheet** (`GearMenuSheet.kt` & matte charcoal/silver `GearIconButton`).
+- **Removed brightness control** completely from Android Settings, left-edge gesture handling (`AquariumView.kt`), window attributes (`MainActivity.kt`), preferences (`AquariumPrefs.kt`), and canvas HUD (`AquariumCanvasRenderer.kt`) so Android's native brightness handles dimming cleanly with zero touch interference.
+- **Living occasional aquarium guests (`AquariumEngine.kt` & `AquariumCanvasRenderer.kt`)**:
+  - **Janitor Fish (Pleco / algae-eater)**: Cruises along the contoured seabed, grazes rocks with tiny micro-bubbles, scavenges fallen pellets, and occasionally climbs vertically up & down the left or right aquarium glass wall!
+  - **Seahorse**: Upright curled-tail golden silhouette with fluttering dorsal fin ray bobbing gently and pausing near flora.
+  - **Moon Jellyfish**: Smooth dome-bell pulsing propulsion with 3 trailing sinuous tendrils.
+  - **Sea Turtle**: Clean geometric hexagonal shell gliding serenely with rhythmic front flipper strokes.
+  - Joined by occasional **Schooling Minnows**, **Manta Ray**, **Mini Coral Crab**, and **Golden Glass Shrimp** on a lively, natural cadence (`22–46 s` visitors, `26–52 s` floor/glass cleaners).
+- **Graphics & performance optimization (`AquariumCanvasRenderer.kt`)**:
+  - Removed glow-pass branching & brightness bar rendering (pure single-pass crisp vector strokes).
+  - Added precomputed 256-entry `sinLut` (`fastSin`) and pre-cached seabed, pebble, and seaweed-base coordinates per resize/biome switch for silky-smooth zero-allocation 60–120 FPS rendering.
+
+---
+
 ## [0.2.0-rc.3] — 2026-11-29 (Test Candidate / Prerelease — Simplified Settings & Naturalistic Palette)
 
 ### Refined (Android High-DPI Port — Calm Gallery Aesthetics & Minimal Settings)

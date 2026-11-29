@@ -19,11 +19,10 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// UI — Immersive fullscreen OLED Activity hosting AquariumView, subtle auto-dimming Gear button & Settings sheet
+// UI — Immersive fullscreen OLED Activity hosting AquariumView, subtle matte Gear button & minimal Settings
 class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
     private lateinit var aquariumView: AquariumView
@@ -48,19 +47,11 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         }
 
         aquariumView = AquariumView(this).apply {
-            renderer.crispGlowEnabled = false
             engine.reset(
                 biome = settings.biome,
                 fish1 = if (settings.customPair) settings.fish1 else null,
                 fish2 = if (settings.customPair) settings.fish2 else null,
             )
-            engine.setBrightnessNorm(settings.brightnessNorm, showHud = false)
-            onBrightnessChanged = { norm ->
-                settings = settings.copy(brightnessNorm = norm)
-                applyWindowBrightness(norm)
-                AquariumPrefs.save(this@MainActivity, settings)
-                if (gearMenu.isShowing()) gearMenu.refreshState(settings)
-            }
             onBiomeSwiped = { biome ->
                 val theme = AquariumCatalog.getTank(biome)
                 settings = if (settings.customPair) {
@@ -131,7 +122,6 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
 
         setContentView(root)
         applyKeepScreenOn(settings.keepScreenOn)
-        applyWindowBrightness(settings.brightnessNorm)
         enterImmersiveMode()
         scheduleGearAutoDim()
     }
@@ -197,15 +187,6 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         }
     }
 
-    // UI — Perceptual gamma 1.8 brightness curve for comfortable dark-room viewing
-    private fun applyWindowBrightness(norm: Float) {
-        val u = norm.coerceIn(0f, 1f)
-        val curved = 0.02f + u.toDouble().pow(1.8).toFloat() * 0.98f
-        val lp = window.attributes
-        lp.screenBrightness = curved
-        window.attributes = lp
-    }
-
     private fun applyKeepScreenOn(enabled: Boolean) {
         if (enabled) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -246,13 +227,6 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         gearMenu.refreshState(settings)
     }
 
-    override fun onBrightnessSlider(norm: Float) {
-        aquariumView.engine.setBrightnessNorm(norm, showHud = true)
-        applyWindowBrightness(norm)
-        settings = settings.copy(brightnessNorm = norm)
-        AquariumPrefs.save(this, settings)
-    }
-
     override fun onKeepScreenOnToggle(enabled: Boolean) {
         settings = settings.copy(keepScreenOn = enabled)
         applyKeepScreenOn(enabled)
@@ -283,7 +257,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
     }
 }
 
-// UI — Minimal matte dark-slate vector gear button (neutral silver strokes, zero neon glare)
+// UI — Minimal matte dark-slate vector gear button retained from rc.3
 private class GearIconButton(context: Context) : View(context) {
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -4,48 +4,48 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Bold Kinetic-Bone Fish (> o ((( >) in calm glacial aqua -->
+    <!-- Bold Kinetic-Bone Hero Fish (> o ((( >) in luminous neon cyan -->
     <path
         android:pathData="M78,54 L66,44 M78,54 L66,64"
-        android:strokeColor="#6BC2D2"
+        android:strokeColor="#00F6FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="3.6" />
     <path
         android:pathData="M56,41 L60,54 L56,67"
-        android:strokeColor="#6BC2D2"
+        android:strokeColor="#00F6FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="3.4" />
     <path
         android:pathData="M47,43 L51,54 L47,65"
-        android:strokeColor="#6BC2D2"
+        android:strokeColor="#00F6FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="3.4" />
     <path
         android:pathData="M39,46 L42,54 L39,62"
-        android:strokeColor="#6BC2D2"
+        android:strokeColor="#00F6FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="3.2" />
     <path
         android:pathData="M34,54 L23,43 M34,54 L23,65"
-        android:strokeColor="#6BC2D2"
+        android:strokeColor="#00F6FF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="3.4" />
     <path
         android:pathData="M67,54 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0"
-        android:strokeColor="#DCEAEF"
+        android:strokeColor="#E8FFFF"
         android:strokeWidth="2.2" />
     <!-- Subtle hollow bubbles -->
     <path
         android:pathData="M81,38 m-2.3,0 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0"
-        android:strokeColor="#7EA6B5"
+        android:strokeColor="#4CE4FF"
         android:strokeWidth="1.4" />
     <path
         android:pathData="M86,31 m-1.5,0 a1.5,1.5 0 1,0 3.0,0 a1.5,1.5 0 1,0 -3.0,0"
-        android:strokeColor="#7EA6B5"
+        android:strokeColor="#4CE4FF"
         android:strokeWidth="1.2" />
 </vector>
