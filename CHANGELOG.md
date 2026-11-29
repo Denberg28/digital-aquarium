@@ -3,6 +3,17 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.8] — 2026-11-29 (Test Candidate / Prerelease — Landscape/Portrait Toggle & Random Mix Button)
+
+### Added (Android High-DPI Live Port)
+- **Quick Controls bar in Settings (`GearMenuSheet.kt`, `MainActivity.kt`, `AquariumPrefs.kt`)**:
+  - **`↻ Landscape` / `↻ Portrait` button**: Instantly switches between sensor-landscape and sensor-portrait modes with zero activity restart or simulation reset, persists `OrientationMode` in `AquariumPrefs`, and keeps the button label synchronized on `onConfigurationChanged()`.
+  - **`✦ Random` mix button (`AquariumEngine.randomizeMix()`)**: One-tap mixes a fresh random environment (always different from the current tank) together with two distinct random fish breeds (`Fish 1 != Fish 2`), auto-scrolls the Fish 1 & Fish 2 strips to highlight the rolled species, and saves immediately so the Live Wallpaper updates in sync.
+- **Smooth live orientation rescaling (`AquariumEngine.setWorldSize()`)**: Rescales active occasional visitors (Seahorse, Moon Jellyfish, Sea Turtle, Minnows, Manta) and keeps wall-climbing Janitor Fish flush to the glass when flipping portrait ↔ landscape live.
+- **Automated testing (`AquariumEngineTest.kt`)**: Added `randomizeMixSwitchesEnvironmentAndPicksTwoDistinctFishBreeds` covering 20 consecutive random mixes interleaved with portrait ↔ landscape resizes.
+
+---
+
 ## [0.2.0-rc.7] — 2026-11-29 (Test Candidate / Prerelease — Lockscreen Pause Fix & Full Feature Sanitization)
 
 ### Fixed (Android Live Wallpaper Lockscreen Pause)

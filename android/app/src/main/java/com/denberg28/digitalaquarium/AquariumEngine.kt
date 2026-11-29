@@ -295,6 +295,10 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         return lo + (nextRandU32() % span).toInt()
     }
 
+    fun reseed(newSeed: Int) {
+        rngState = if (newSeed == 0) 0x51A92026 else newSeed
+    }
+
     fun floorY(xU: Float): Float = AquariumCatalog.floorSurfaceY(xU, worldW, worldH, activeTank)
 
     fun minSwimY(): Float = waterSurfaceY + 30f
@@ -337,9 +341,22 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             m.x = (m.x * sx).coerceIn(4f, worldW - 4f)
             m.y = (m.y * ry).coerceIn(waterSurfaceY + 12f, worldH - 36f)
         }
-        if (crawler.active && crawler.wallMode == 0) {
-            crawler.x = (crawler.x * sx).coerceIn(0f, worldW)
-            crawler.y = floorY(crawler.x) - 6f
+        for (v in visitors) {
+            if (!v.active) continue
+            v.x = (v.x * sx).coerceIn(-40f, worldW + 40f)
+            v.baseY = (v.baseY * ry).coerceIn(minY, maxY)
+            v.y = (v.y * ry).coerceIn(minY, maxY)
+        }
+        if (crawler.active) {
+            if (crawler.wallMode == 0) {
+                crawler.x = (crawler.x * sx).coerceIn(0f, worldW)
+                crawler.y = floorY(crawler.x) - 6f
+            } else {
+                crawler.x = if (crawler.wallSide < 0) 4.5f else worldW - 4.5f
+                val maxWallY = (floorY(crawler.x) - 10f).coerceAtLeast(minY + 10f)
+                crawler.y = (crawler.y * ry).coerceIn(minY + 6f, maxWallY)
+                crawler.wallPeakY = (crawler.wallPeakY * ry).coerceIn(minY + 6f, maxWallY)
+            }
         }
         rebuildSeaweedAnchors()
     }
@@ -484,6 +501,27 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         customPair = false
         applySpeciesToSlot(0, theme.speciesA)
         applySpeciesToSlot(1, theme.speciesB)
+    }
+
+    // Simulation — Mix a fresh random environment (different from current) and two distinct random fish breeds
+    fun randomizeMix() {
+        val biomes = TankBiomeId.entries
+        val currentBiomeIdx = activeTank.ordinal
+        val biomeOffset = randInt(1, biomes.size - 1)
+        val nextBiome = biomes[(currentBiomeIdx + biomeOffset) % biomes.size]
+
+        val species = SpeciesId.entries
+        val idx1 = randInt(0, species.size - 1)
+        val offset2 = randInt(1, species.size - 1)
+        val idx2 = (idx1 + offset2) % species.size
+        val nextFish1 = species[idx1]
+        val nextFish2 = species[idx2]
+
+        selectTank(nextBiome, preserveCustomFish = true)
+        applySpeciesToSlot(0, nextFish1)
+        applySpeciesToSlot(1, nextFish2)
+        val theme = AquariumCatalog.getTank(nextBiome)
+        customPair = (nextFish1 != theme.speciesA || nextFish2 != theme.speciesB)
     }
 
     private fun applySpeciesToSlot(slot: Int, species: SpeciesId) {

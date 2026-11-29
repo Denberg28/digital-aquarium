@@ -30,6 +30,8 @@ class GearMenuSheet(
         fun onSelectBiome(biome: TankBiomeId)
         fun onSelectFish(slot: Int, species: SpeciesId)
         fun onUseNativePair()
+        fun onToggleOrientation()
+        fun onRandomizeMix()
         fun onKeepScreenOnToggle(enabled: Boolean)
         fun onSetLiveWallpaper()
         fun onCloseRequested()
@@ -54,6 +56,9 @@ class GearMenuSheet(
     private val biomeCards = mutableMapOf<TankBiomeId, LinearLayout>()
     private val fish1Chips = mutableMapOf<SpeciesId, LinearLayout>()
     private val fish2Chips = mutableMapOf<SpeciesId, LinearLayout>()
+    private lateinit var fish1Scroll: HorizontalScrollView
+    private lateinit var fish2Scroll: HorizontalScrollView
+    private lateinit var orientationBtn: TextView
     private lateinit var resetPairBtn: TextView
     private lateinit var keepScreenSwitch: Switch
 
@@ -93,6 +98,7 @@ class GearMenuSheet(
         addView(scrollPanel, lp)
 
         buildHeader()
+        buildQuickControlsRow()
         buildEnvironmentSection()
         buildFishSection()
         buildDisplaySection()
@@ -116,8 +122,8 @@ class GearMenuSheet(
         return min(maxW, availW)
     }
 
-    fun showMenu(settings: AquariumSettings) {
-        refreshState(settings)
+    fun showMenu(settings: AquariumSettings, isLandscape: Boolean) {
+        refreshState(settings, isLandscape, scrollToSelected = true)
         visibility = View.VISIBLE
         animate().cancel()
         animate().alpha(1f).setDuration(170L).start()
@@ -132,8 +138,10 @@ class GearMenuSheet(
 
     fun isShowing(): Boolean = visibility == View.VISIBLE
 
-    fun refreshState(settings: AquariumSettings) {
+    fun refreshState(settings: AquariumSettings, isLandscape: Boolean, scrollToSelected: Boolean = false) {
         val activeTheme = AquariumCatalog.getTank(settings.biome)
+
+        orientationBtn.text = if (isLandscape) "↻ Portrait" else "↻ Landscape"
 
         for ((biome, card) in biomeCards) {
             val selected = (biome == settings.biome)
@@ -165,6 +173,11 @@ class GearMenuSheet(
             )
         }
 
+        if (scrollToSelected) {
+            scrollChipIntoView(fish1Scroll, fish1Chips[settings.fish1])
+            scrollChipIntoView(fish2Scroll, fish2Chips[settings.fish2])
+        }
+
         val isNative = (settings.fish1 == activeTheme.speciesA && settings.fish2 == activeTheme.speciesB)
         resetPairBtn.visibility = if (isNative) View.INVISIBLE else View.VISIBLE
 
@@ -173,11 +186,19 @@ class GearMenuSheet(
         suppressCallback = false
     }
 
+    private fun scrollChipIntoView(scroll: HorizontalScrollView, chip: View?) {
+        if (chip == null) return
+        scroll.post {
+            val targetX = (chip.left - dp(24)).coerceAtLeast(0)
+            scroll.smoothScrollTo(targetX, 0)
+        }
+    }
+
     private fun buildHeader() {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(4))
+            setPadding(0, 0, 0, dp(8))
         }
 
         row.addView(TextView(context).apply {
@@ -197,6 +218,50 @@ class GearMenuSheet(
         }
         row.addView(closeBtn, LinearLayout.LayoutParams(dp(30), dp(30)))
         panelContainer.addView(row)
+    }
+
+    private fun buildQuickControlsRow() {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(2))
+        }
+
+        orientationBtn = TextView(context).apply {
+            text = "↻ Landscape"
+            gravity = Gravity.CENTER
+            setTextColor(COL_TEXT_PRIMARY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = makeRoundedBg(COL_CARD_BG, COL_CARD_BORDER, 12f, 1f)
+            setOnClickListener { callbacks.onToggleOrientation() }
+        }
+
+        val randomBtn = TextView(context).apply {
+            text = "✦ Random"
+            gravity = Gravity.CENTER
+            setTextColor(COL_TEXT_PRIMARY)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = makeRoundedBg(COL_CARD_BG_SELECTED, 0xFF3E4554.toInt(), 12f, 1f)
+            setOnClickListener { callbacks.onRandomizeMix() }
+        }
+
+        row.addView(
+            orientationBtn,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
+        )
+        row.addView(
+            randomBtn,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        panelContainer.addView(
+            row,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
     }
 
     private fun buildEnvironmentSection() {
@@ -265,10 +330,12 @@ class GearMenuSheet(
         panelContainer.addView(headerRow)
 
         panelContainer.addView(makeSubLabel("Fish 1"))
-        panelContainer.addView(buildSpeciesStrip(0, fish1Chips))
+        fish1Scroll = buildSpeciesStrip(0, fish1Chips)
+        panelContainer.addView(fish1Scroll)
 
         panelContainer.addView(makeSubLabel("Fish 2"))
-        panelContainer.addView(buildSpeciesStrip(1, fish2Chips))
+        fish2Scroll = buildSpeciesStrip(1, fish2Chips)
+        panelContainer.addView(fish2Scroll)
     }
 
     private fun buildSpeciesStrip(slot: Int, targetMap: MutableMap<SpeciesId, LinearLayout>): HorizontalScrollView {

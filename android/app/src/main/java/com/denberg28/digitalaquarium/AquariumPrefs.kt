@@ -4,12 +4,23 @@ import android.content.Context
 import android.content.SharedPreferences
 
 // Storage — Sanitized local persistence synced between MainActivity Settings and Live WallpaperService
+enum class OrientationMode(val id: Int) {
+    AUTO(0),
+    PORTRAIT(1),
+    LANDSCAPE(2);
+
+    companion object {
+        fun fromId(raw: Int): OrientationMode = entries.getOrElse(raw) { AUTO }
+    }
+}
+
 data class AquariumSettings(
     val biome: TankBiomeId = TankBiomeId.IWAGUMI_NATURE,
     val fish1: SpeciesId = SpeciesId.NEON_DRIFT,
     val fish2: SpeciesId = SpeciesId.EMBER_TETRA,
     val customPair: Boolean = false,
     val keepScreenOn: Boolean = true,
+    val orientationMode: OrientationMode = OrientationMode.AUTO,
 )
 
 object AquariumPrefs {
@@ -19,6 +30,7 @@ object AquariumPrefs {
     private const val KEY_FISH_2 = "fish_2_species_id"
     private const val KEY_CUSTOM_PAIR = "custom_pair"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_ORIENTATION_MODE = "orientation_mode"
     private const val LEGACY_KEY_BRIGHTNESS = "brightness_norm"
     private const val LEGACY_KEY_CRISP_GLOW = "crisp_glow"
 
@@ -41,12 +53,14 @@ object AquariumPrefs {
         } else {
             theme.speciesB
         }
+        val orientation = OrientationMode.fromId(sp.getInt(KEY_ORIENTATION_MODE, OrientationMode.AUTO.id))
         return AquariumSettings(
             biome = biome,
             fish1 = fish1,
             fish2 = fish2,
             customPair = customPair,
             keepScreenOn = sp.getBoolean(KEY_KEEP_SCREEN_ON, true),
+            orientationMode = orientation,
         )
     }
 
@@ -57,6 +71,7 @@ object AquariumPrefs {
             .putInt(KEY_FISH_2, settings.fish2.id)
             .putBoolean(KEY_CUSTOM_PAIR, settings.customPair)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .putInt(KEY_ORIENTATION_MODE, settings.orientationMode.id)
             .remove(LEGACY_KEY_BRIGHTNESS)
             .remove(LEGACY_KEY_CRISP_GLOW)
             .apply()

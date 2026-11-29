@@ -11,6 +11,7 @@ Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Cor
 - **60–120 FPS VSync OLED vector rendering**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, `256`-entry sin LUT, cached seabed/pebble/seaweed geometry, and zero per-frame allocations in `onDraw()`.
 - **Living occasional guests**: **Janitor Fish** (grazes seabed slopes & climbs both glass walls flush), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, plus Minnows, Manta Ray, Crab, and Shrimp.
 - **Minimal auto-dimming `⚙` Gear Menu (top-right)**:
+  - **Quick Controls**: **↻ Landscape / Portrait** orientation toggle (persisted across launches) and **✦ Random** mix button (instantly rolls a new biome + two distinct fish breeds and syncs to Live Wallpaper).
   - **Environment**: Switch live across all **6 themed biomes**.
   - **Fish 1 & Fish 2**: Mix-and-match independently across all **14 Bold Kinetic-Bone breeds**, with a subtle **Reset** link to restore the tank's native pair.
   - **Display & Live Wallpaper**: **Keep Screen On** toggle and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`).
@@ -71,16 +72,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.2.0-rc.7-e32r40t-merged.bin
+  0x0 digital-aquarium-v0.2.0-rc.8-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.2.0-rc.7-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.2.0-rc.7-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.2.0-rc.7-e32r40t-firmware.bin
+  0x1000 digital-aquarium-v0.2.0-rc.8-e32r40t-bootloader.bin \
+  0x8000 digital-aquarium-v0.2.0-rc.8-e32r40t-partitions.bin \
+  0x10000 digital-aquarium-v0.2.0-rc.8-e32r40t-firmware.bin
 ```
 
 ---

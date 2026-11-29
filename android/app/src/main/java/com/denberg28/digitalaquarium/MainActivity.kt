@@ -5,6 +5,8 @@ import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.Build
@@ -41,12 +43,14 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         super.onCreate(savedInstanceState)
 
         settings = AquariumPrefs.load(this)
+        applyOrientation(settings.orientationMode)
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(0xFF000000.toInt())
         }
 
         aquariumView = AquariumView(this).apply {
+            engine.reseed((System.nanoTime() xor System.currentTimeMillis()).toInt())
             engine.reset(
                 biome = settings.biome,
                 fish1 = if (settings.customPair) settings.fish1 else null,
@@ -60,7 +64,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
                     settings.copy(biome = biome, fish1 = theme.speciesA, fish2 = theme.speciesB)
                 }
                 AquariumPrefs.save(this@MainActivity, settings)
-                if (gearMenu.isShowing()) gearMenu.refreshState(settings)
+                if (gearMenu.isShowing()) gearMenu.refreshState(settings, isCurrentlyLandscape())
             }
             onUserInteraction = {
                 wakeGearButton()
@@ -86,7 +90,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
                     gearMenu.hideMenu()
                     scheduleGearAutoDim()
                 } else {
-                    gearMenu.showMenu(settings)
+                    gearMenu.showMenu(settings, isCurrentlyLandscape())
                 }
             }
         }
@@ -146,6 +150,14 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enterImmersiveMode()
+        if (::gearMenu.isInitialized) {
+            gearMenu.refreshState(settings, newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        }
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) enterImmersiveMode()
@@ -159,6 +171,17 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
+        }
+    }
+
+    private fun isCurrentlyLandscape(): Boolean =
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    private fun applyOrientation(mode: OrientationMode) {
+        requestedOrientation = when (mode) {
+            OrientationMode.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            OrientationMode.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            OrientationMode.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
@@ -213,7 +236,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
             settings.copy(biome = biome, fish1 = theme.speciesA, fish2 = theme.speciesB)
         }
         AquariumPrefs.save(this, settings)
-        gearMenu.refreshState(settings)
+        gearMenu.refreshState(settings, isCurrentlyLandscape())
     }
 
     override fun onSelectFish(slot: Int, species: SpeciesId) {
@@ -224,7 +247,7 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         val isCustom = (nextF1 != theme.speciesA || nextF2 != theme.speciesB)
         settings = settings.copy(fish1 = nextF1, fish2 = nextF2, customPair = isCustom)
         AquariumPrefs.save(this, settings)
-        gearMenu.refreshState(settings)
+        gearMenu.refreshState(settings, isCurrentlyLandscape())
     }
 
     override fun onUseNativePair() {
@@ -232,7 +255,27 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         val theme = AquariumCatalog.getTank(settings.biome)
         settings = settings.copy(fish1 = theme.speciesA, fish2 = theme.speciesB, customPair = false)
         AquariumPrefs.save(this, settings)
-        gearMenu.refreshState(settings)
+        gearMenu.refreshState(settings, isCurrentlyLandscape(), scrollToSelected = true)
+    }
+
+    override fun onToggleOrientation() {
+        val nextMode = if (isCurrentlyLandscape()) OrientationMode.PORTRAIT else OrientationMode.LANDSCAPE
+        settings = settings.copy(orientationMode = nextMode)
+        AquariumPrefs.save(this, settings)
+        applyOrientation(nextMode)
+        gearMenu.refreshState(settings, isLandscape = (nextMode == OrientationMode.LANDSCAPE))
+    }
+
+    override fun onRandomizeMix() {
+        aquariumView.engine.randomizeMix()
+        settings = settings.copy(
+            biome = aquariumView.engine.activeTank,
+            fish1 = aquariumView.engine.fishes[0].species,
+            fish2 = aquariumView.engine.fishes[1].species,
+            customPair = aquariumView.engine.customPair,
+        )
+        AquariumPrefs.save(this, settings)
+        gearMenu.refreshState(settings, isCurrentlyLandscape(), scrollToSelected = true)
     }
 
     override fun onKeepScreenOnToggle(enabled: Boolean) {

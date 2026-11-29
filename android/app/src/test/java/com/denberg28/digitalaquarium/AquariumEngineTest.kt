@@ -208,4 +208,44 @@ class AquariumEngineTest {
         engine.clearBanner()
         assertEquals(0f, engine.tankBannerAlpha(), 0.0001f)
     }
+
+    @Test
+    fun randomizeMixSwitchesEnvironmentAndPicksTwoDistinctFishBreeds() {
+        val engine = AquariumEngine(seed = 884422)
+        val seenBiomes = mutableSetOf<TankBiomeId>()
+        val seenSpecies = mutableSetOf<SpeciesId>()
+
+        // Spawn a visitor and a wall-climbing janitor fish to verify orientation rescaling too
+        engine.triggerVisitor(VisitorKind.SEAHORSE)
+        engine.triggerCrawler(CrawlerKind.JANITOR_FISH)
+        engine.crawler.wallMode = 1
+        engine.crawler.wallSide = 1
+
+        repeat(20) { idx ->
+            val prevBiome = engine.activeTank
+            engine.randomizeMix()
+            assertTrue("Randomize must switch to a new biome", engine.activeTank != prevBiome)
+            assertTrue("Fish 1 and Fish 2 must be distinct", engine.fishes[0].species != engine.fishes[1].species)
+            seenBiomes += engine.activeTank
+            seenSpecies += engine.fishes[0].species
+            seenSpecies += engine.fishes[1].species
+
+            // Alternate Portrait <-> Landscape world sizes and simulate frames
+            if (idx % 2 == 0) {
+                engine.setWorldSize(711f, 320f, 22f)
+            } else {
+                engine.setWorldSize(320f, 711f, 34f)
+            }
+            repeat(15) { engine.update(1f / 60f) }
+            for (f in engine.fishes) {
+                assertTrue(f.x.isFinite() && f.y.isFinite())
+            }
+            if (engine.crawler.active) {
+                assertTrue(engine.crawler.x.isFinite() && engine.crawler.y.isFinite())
+            }
+        }
+
+        assertTrue("Randomize should cover multiple biomes", seenBiomes.size >= 4)
+        assertTrue("Randomize should cover many fish breeds", seenSpecies.size >= 8)
+    }
 }
