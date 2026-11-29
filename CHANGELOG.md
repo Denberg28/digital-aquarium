@@ -3,6 +3,20 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.5] — 2026-11-29 (Test Candidate / Prerelease — Janitor Fish Orientation Fix & Ultra-Low-Power Live Wallpaper)
+
+### Fixed & Optimized (Android High-DPI Live Port)
+- **Fixed Janitor Fish orientation (`computeJanitorTransform()` in `AquariumEngine.kt` & `AquariumCanvasRenderer.kt`)**:
+  - Corrected left glass-wall rotation so the Janitor Fish ALWAYS leads nose-first (`-90°` climbing UP, `+90°` descending DOWN) with its flat suction belly pressed flush against the glass (`4.5 u` from edge) and its dorsal sail fin facing into open water on BOTH left and right walls.
+  - Added smooth seabed slope pitch alignment (`crawler.floorPitch`) so its flat belly hugs contoured substrate mounds and valleys naturally while grazing, with mouth-aligned micro-bubbles.
+  - Added exhaustive 6-orientation JUnit verification (`janitorFishOrientationMatchesDirectionAndSurfaceOnFloorAndBothWalls`).
+- **Optimized Live Wallpaper power consumption (`AquariumWallpaperService.kt` & `AquariumCanvasRenderer.kt`)**:
+  - Replaced continuous 90–120 Hz `Choreographer` wakeups with a true **sleep-between-frames VSync scheduler** (`Handler.postDelayed` -> single `Choreographer` callback): calm **24 FPS** idle cadence (80% fewer frames on 120 Hz phones), smooth **45 FPS** boost for `3 s` on home-screen tap, automatic **15 FPS** in Android Battery Saver (`ACTION_POWER_SAVE_MODE_CHANGED`), and **0 FPS instant halt** on `ACTION_SCREEN_OFF` / occlusion.
+  - Added Android 11+ (`API 30+`) native `Surface.setFrameRate()` hint so LTPO 120 Hz OLED screens drop hardware refresh rate to match the calm wallpaper cadence.
+  - Enabled `wallpaperPowerSave` deeper pure-black (`#000000`) OLED backdrop (`24%` top gradient fade) so >95% of home-screen pixels stay powered off.
+
+---
+
 ## [0.2.0-rc.4] — 2026-11-29 (Test Candidate / Prerelease — rc.2 Vivid Palette + rc.3 Settings + Living Guests & Perf Optimization)
 
 ### Changed & Added (Android High-DPI Live Port)

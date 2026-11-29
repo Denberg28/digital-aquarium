@@ -124,4 +124,58 @@ class AquariumEngineTest {
             assertTrue(f.x.isFinite() && f.y.isFinite())
         }
     }
+
+    @Test
+    fun janitorFishOrientationMatchesDirectionAndSurfaceOnFloorAndBothWalls() {
+        fun applyTransform(xf: JanitorTransform, lx: Float, ly: Float): Pair<Float, Float> {
+            val sx = lx * xf.scaleX
+            val sy = ly * xf.scaleY
+            val rad = Math.toRadians(xf.rotateDeg.toDouble())
+            val c = kotlin.math.cos(rad).toFloat()
+            val s = kotlin.math.sin(rad).toFloat()
+            return Pair(sx * c - sy * s, sx * s + sy * c)
+        }
+
+        // 1) Floor moving right: nose (+1, 0), belly (0, +1)
+        val fRight = computeJanitorTransform(wallMode = 0, wallSide = 1, dir = 1, floorPitchRad = 0f)
+        val (nrx, nry) = applyTransform(fRight, 1f, 0f)
+        val (brx, bry) = applyTransform(fRight, 0f, 1f)
+        assertEquals(1f, nrx, 0.01f); assertEquals(0f, nry, 0.01f)
+        assertEquals(0f, brx, 0.01f); assertEquals(1f, bry, 0.01f)
+
+        // 2) Floor moving left: nose (-1, 0), belly (0, +1)
+        val fLeft = computeJanitorTransform(wallMode = 0, wallSide = -1, dir = -1, floorPitchRad = 0f)
+        val (nlx, nly) = applyTransform(fLeft, 1f, 0f)
+        val (blx, bly) = applyTransform(fLeft, 0f, 1f)
+        assertEquals(-1f, nlx, 0.01f); assertEquals(0f, nly, 0.01f)
+        assertEquals(0f, blx, 0.01f); assertEquals(1f, bly, 0.01f)
+
+        // 3) Right glass wall climbing UP: nose (0, -1), belly (+1, 0) against right wall
+        val rUp = computeJanitorTransform(wallMode = 1, wallSide = 1, dir = 1, floorPitchRad = 0f)
+        val (nrux, nruy) = applyTransform(rUp, 1f, 0f)
+        val (brux, bruy) = applyTransform(rUp, 0f, 1f)
+        assertEquals(0f, nrux, 0.01f); assertEquals(-1f, nruy, 0.01f)
+        assertEquals(1f, brux, 0.01f); assertEquals(0f, bruy, 0.01f)
+
+        // 4) Right glass wall descending DOWN: nose (0, +1), belly (+1, 0) against right wall
+        val rDown = computeJanitorTransform(wallMode = 2, wallSide = 1, dir = 1, floorPitchRad = 0f)
+        val (nrdx, nrdy) = applyTransform(rDown, 1f, 0f)
+        val (brdx, brdy) = applyTransform(rDown, 0f, 1f)
+        assertEquals(0f, nrdx, 0.01f); assertEquals(1f, nrdy, 0.01f)
+        assertEquals(1f, brdx, 0.01f); assertEquals(0f, brdy, 0.01f)
+
+        // 5) Left glass wall climbing UP: nose (0, -1), belly (-1, 0) against left wall
+        val lUp = computeJanitorTransform(wallMode = 1, wallSide = -1, dir = -1, floorPitchRad = 0f)
+        val (nlux, nluy) = applyTransform(lUp, 1f, 0f)
+        val (blux, bluy) = applyTransform(lUp, 0f, 1f)
+        assertEquals(0f, nlux, 0.01f); assertEquals(-1f, nluy, 0.01f)
+        assertEquals(-1f, blux, 0.01f); assertEquals(0f, bluy, 0.01f)
+
+        // 6) Left glass wall descending DOWN: nose (0, +1), belly (-1, 0) against left wall
+        val lDown = computeJanitorTransform(wallMode = 2, wallSide = -1, dir = -1, floorPitchRad = 0f)
+        val (nldx, nldy) = applyTransform(lDown, 1f, 0f)
+        val (bldx, bldy) = applyTransform(lDown, 0f, 1f)
+        assertEquals(0f, nldx, 0.01f); assertEquals(1f, nldy, 0.01f)
+        assertEquals(-1f, bldx, 0.01f); assertEquals(0f, bldy, 0.01f)
+    }
 }

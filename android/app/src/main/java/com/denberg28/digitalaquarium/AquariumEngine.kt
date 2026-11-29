@@ -137,6 +137,7 @@ class CrawlerEntity {
     var pauseTimer: Float = 0f
     var boostTimer: Float = 0f
     var dir: Int = 1
+    var floorPitch: Float = 0f
     // Janitor fish glass-wall cleaning state (0 = floor, 1 = climbing up glass, 2 = descending glass)
     var wallMode: Int = 0
     var wallSide: Int = 1       // -1 left glass, +1 right glass
@@ -144,6 +145,13 @@ class CrawlerEntity {
     var hasClimbedWall: Boolean = false
     var bubbleCooldown: Float = 1.4f
 }
+
+// Simulation — Verified 2D transform for Janitor Fish so nose leads motion and flat suction belly hugs floor/glass
+data class JanitorTransform(
+    val rotateDeg: Float,
+    val scaleX: Float,
+    val scaleY: Float,
+)
 
 class PelletEntity {
     var active: Boolean = false
@@ -1263,7 +1271,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         crawler.kind = kind
         crawler.dir = if (randInt(0, 1) == 0) 1 else -1
         crawler.x = if (crawler.dir > 0) -28f else worldW + 28f
-        crawler.y = floorY(crawler.x.coerceIn(0f, worldW)) - 6f
+        crawler.y = floorY(crawler.x.coerceIn(0f, worldW)) - 4f
         crawler.vx = crawler.dir * when (kind) {
             CrawlerKind.JANITOR_FISH -> 19f
             CrawlerKind.CRAB -> 16f
@@ -1272,6 +1280,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         crawler.phase = 0f
         crawler.pauseTimer = 0f
         crawler.boostTimer = 0f
+        crawler.floorPitch = 0f
         crawler.wallMode = 0
         crawler.wallSide = if (crawler.dir > 0) 1 else -1
         crawler.wallPeakY = lerp(minSwimY() + 18f, maxSwimY() - 20f, randFloat(0.25f, 0.65f))
@@ -1284,7 +1293,6 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             crawlerCooldownTimer -= dt
             if (crawlerCooldownTimer <= 0f) {
                 crawlerCooldownTimer = randFloat(26f, 52f)
-                // Weight Janitor Fish slightly higher (45%) since users love watching it clean the floor & glass!
                 val roll = randInt(0, 99)
                 var nextIdx = when {
                     roll < 45 -> CrawlerKind.JANITOR_FISH.ordinal
@@ -1302,20 +1310,21 @@ class AquariumEngine(seed: Int = 0x51A92026) {
 
         if (crawler.boostTimer > 0f) crawler.boostTimer = max(0f, crawler.boostTimer - dt)
 
-        // Janitor Fish vertical glass-wall cleaning pass!
+        // Janitor Fish vertical glass-wall cleaning pass (belly flush against glass, nose leading travel)
         if (crawler.kind == CrawlerKind.JANITOR_FISH && crawler.wallMode != 0) {
             crawler.phase += dt * 4.8f
+            val wallX = if (crawler.wallSide > 0) worldW - 4.5f else 4.5f
+            crawler.x = wallX
             crawler.bubbleCooldown -= dt
             if (crawler.bubbleCooldown <= 0f) {
                 crawler.bubbleCooldown = randFloat(1.3f, 2.5f)
-                spawnBubble(crawler.x - crawler.wallSide * 5f, crawler.y - 6f, randFloat(1.4f, 2.2f))
+                val mouthY = crawler.y + if (crawler.wallMode == 1) -14f else 14f
+                spawnBubble(wallX - crawler.wallSide * 5f, mouthY, randFloat(1.4f, 2.2f))
             }
             if (crawler.pauseTimer > 0f) {
                 crawler.pauseTimer = max(0f, crawler.pauseTimer - dt)
                 return
             }
-            val wallX = if (crawler.wallSide > 0) worldW - 11f else 11f
-            crawler.x = wallX
             if (crawler.wallMode == 1) {
                 crawler.y -= 17f * dt
                 if (crawler.y <= crawler.wallPeakY) {
@@ -1325,11 +1334,12 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 }
             } else {
                 crawler.y += 19f * dt
-                val floorTarget = floorY(wallX) - 6f
+                val floorTarget = floorY(wallX) - 4f
                 if (crawler.y >= floorTarget) {
                     crawler.y = floorTarget
                     crawler.wallMode = 0
                     crawler.dir = -crawler.wallSide
+                    crawler.floorPitch = 0f
                 }
             }
             return
@@ -1342,7 +1352,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 crawler.bubbleCooldown -= dt
                 if (crawler.bubbleCooldown <= 0f) {
                     crawler.bubbleCooldown = randFloat(1.2f, 2.2f)
-                    spawnBubble(crawler.x + crawler.dir * 12f, crawler.y - 3f, randFloat(1.3f, 2.1f))
+                    spawnBubble(crawler.x + crawler.dir * 14f, crawler.y - 2f, randFloat(1.3f, 2.1f))
                 }
             }
         } else {
@@ -1353,21 +1363,30 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             }
             val mult = if (crawler.boostTimer > 0f) 2.2f else 1.0f
             crawler.x += crawler.dir * baseSpd * mult * dt
-            crawler.y = floorY(crawler.x.coerceIn(0f, worldW)) - 6f
+            val clampedX = crawler.x.coerceIn(0f, worldW)
+            val floorOffset = if (crawler.kind == CrawlerKind.JANITOR_FISH) 4f else 6f
+            crawler.y = floorY(clampedX) - floorOffset
+            if (crawler.kind == CrawlerKind.JANITOR_FISH) {
+                val yLeft = floorY((clampedX - 8f).coerceIn(0f, worldW))
+                val yRight = floorY((clampedX + 8f).coerceIn(0f, worldW))
+                val targetPitch = atan2(yRight - yLeft, 16f).coerceIn(-0.42f, 0.42f)
+                crawler.floorPitch += (targetPitch - crawler.floorPitch) * min(1f, dt * 8f)
+            }
             crawler.phase += dt * (6.2f * mult)
 
             if (randInt(0, 1000) < (if (crawler.kind == CrawlerKind.JANITOR_FISH) 7 else 4)) {
                 crawler.pauseTimer = randFloat(1.4f, 3.0f)
             }
 
-            // Trigger occasional glass-wall cleaning pass when Janitor Fish reaches the far glass wall!
+            // Trigger occasional glass-wall cleaning pass when Janitor Fish reaches the far glass wall
             if (crawler.kind == CrawlerKind.JANITOR_FISH && !crawler.hasClimbedWall) {
-                if ((crawler.dir > 0 && crawler.x >= worldW - 14f) || (crawler.dir < 0 && crawler.x <= 14f)) {
+                if ((crawler.dir > 0 && crawler.x >= worldW - 8f) || (crawler.dir < 0 && crawler.x <= 8f)) {
                     if (randInt(0, 99) < 60) {
                         crawler.hasClimbedWall = true
                         crawler.wallSide = if (crawler.dir > 0) 1 else -1
                         crawler.wallMode = 1
-                        crawler.pauseTimer = 0.7f
+                        crawler.x = if (crawler.wallSide > 0) worldW - 4.5f else 4.5f
+                        crawler.pauseTimer = 0.6f
                         return
                     } else {
                         crawler.hasClimbedWall = true
@@ -1376,7 +1395,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             }
         }
 
-        // All floor cleaners scavenge fallen pellets!
+        // All floor cleaners scavenge fallen pellets
         for (p in pellets) {
             if (!p.active || !p.onFloor) continue
             if (hypot(p.x - crawler.x, p.y - crawler.y) <= 22f) {
@@ -1384,7 +1403,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 pelletsEaten++
                 crawler.pauseTimer = 0.65f
                 if (crawler.kind == CrawlerKind.JANITOR_FISH) {
-                    spawnBubble(crawler.x + crawler.dir * 12f, crawler.y - 3f, 1.9f)
+                    spawnBubble(crawler.x + crawler.dir * 14f, crawler.y - 2f, 1.9f)
                 }
             }
         }
@@ -1395,4 +1414,38 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     }
 
     private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+}
+
+// Simulation — Pure orientation solver for Janitor Fish across floor slopes and left/right glass walls
+// Canvas applies rotate(rotateDeg) then scale(scaleX, scaleY) (so local coords are scaled first, then rotated).
+fun computeJanitorTransform(
+    wallMode: Int,
+    wallSide: Int,
+    dir: Int,
+    floorPitchRad: Float,
+): JanitorTransform {
+    return when (wallMode) {
+        1 -> { // Climbing UP: nose (+X) -> UP (0,-1); belly (+Y) -> glass wall (wallSide, 0)
+            JanitorTransform(
+                rotateDeg = -90f,
+                scaleX = 1f,
+                scaleY = if (wallSide >= 0) 1f else -1f,
+            )
+        }
+        2 -> { // Descending DOWN: nose (+X) -> DOWN (0,+1); belly (+Y) -> glass wall (wallSide, 0)
+            JanitorTransform(
+                rotateDeg = 90f,
+                scaleX = 1f,
+                scaleY = if (wallSide >= 0) -1f else 1f,
+            )
+        }
+        else -> { // Floor grazing: nose leads travel dir along floor slope, belly faces downward into seabed
+            val deg = (floorPitchRad * (180.0 / Math.PI)).toFloat()
+            JanitorTransform(
+                rotateDeg = deg,
+                scaleX = if (dir >= 0) 1f else -1f,
+                scaleY = 1f,
+            )
+        }
+    }
 }

@@ -54,6 +54,12 @@ pio run -e esp32_e32r40t
 
 ## 4. Recorded Evidence Log
 
+### `v0.2.0-rc.5` (2026-11-29 — Janitor Fish Orientation Fix & Ultra-Low-Power Live Wallpaper)
+- **Changes**: Fixed Janitor Fish left-wall orientation bug via mathematically verified `computeJanitorTransform()` (6 orientations unit-tested across floor slopes and both glass walls, flush glass attachment `4.5 u`, smooth seabed slope `floorPitch`); overhauled `AquariumWallpaperService.kt` for ultra-low battery consumption (sleep-between-frames VSync scheduler at `24 FPS` calm / `45 FPS` 3s tap boost / `15 FPS` automatic Battery Saver / `0 FPS` instant screen-off halt, Android 11+ `Surface.setFrameRate()` LTPO OLED refresh hint, and deeper pure-black `#000000` OLED wallpaper backdrop).
+- **ESP32-32E Native Unity (`pio test -e native`) & Firmware (`pio run -e esp32_e32r40t`)**: Unchanged / verified PASS (14/14 Unity, `9.2%` RAM, `35.2%` Flash).
+- **Android JUnit & APK build (`cd android && ./gradlew testDebugUnitTest assembleDebug assembleRelease`)**: **PASS** — 6/6 JUnit tests passed (`0.173 s`, zero Kotlin warnings, including 6-orientation Janitor Fish transform verification), R8-shrunk `app-release.apk` (`73 KB`, `versionCode 5`, `apksigner verify` **PASS**).
+- **Physical Device Validation (`v0.2.0-rc.5`)**: **NOT TESTED** yet on handset / E32R40T — Test Candidate / Prerelease.
+
 ### `v0.2.0-rc.4` (2026-11-29 — rc.2 Vivid Palette + rc.3 Minimal Settings, No Brightness, Living Guests & Perf Optimization)
 - **Changes**: Restored exact `v0.2.0-rc.2` vivid OLED colors across all 6 biomes & 14 fish species while retaining `v0.2.0-rc.3` minimal matte dark-slate Settings; removed brightness slider, left-edge drag, and HUD bar; added occasional living guests (**Janitor Fish** with substrate grazing + glass-wall climbing, **Seahorse**, **Sea Turtle**, pulsing **Moon Jellyfish**, **Minnows**, **Manta Ray**, **Crab**, **Shrimp**); optimized `AquariumCanvasRenderer.kt` with a 256-entry `sinLut`, pre-cached pebble/seabed/seaweed paths, and single-pass crisp strokes.
 - **ESP32-32E Native Unity (`pio test -e native`) & Firmware (`pio run -e esp32_e32r40t`)**: Unchanged / verified PASS (14/14 Unity, `9.2%` RAM, `35.2%` Flash).

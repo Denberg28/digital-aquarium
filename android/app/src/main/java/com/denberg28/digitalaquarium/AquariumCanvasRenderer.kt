@@ -44,10 +44,13 @@ class AquariumCanvasRenderer {
     private val tempRect = RectF()
     private val seaweedBaseY = FloatArray(AquariumEngine.MAX_SEAWEED)
 
+    var wallpaperPowerSave: Boolean = false
+
     private var cachedW: Int = -1
     private var cachedH: Int = -1
     private var cachedBiome: TankBiomeId? = null
     private var cachedUnitScale: Float = 1f
+    private var cachedWallpaperMode: Boolean = false
 
     private fun fastSin(rad: Float): Float {
         val idx = floor(rad * RAD_TO_LUT).toInt() and 255
@@ -105,7 +108,7 @@ class AquariumCanvasRenderer {
     ) {
         val biome = engine.activeTank
         if (cachedW == viewW && cachedH == viewH && cachedBiome == biome &&
-            abs(cachedUnitScale - unitScale) < 0.001f
+            cachedWallpaperMode == wallpaperPowerSave && abs(cachedUnitScale - unitScale) < 0.001f
         ) {
             return
         }
@@ -113,10 +116,13 @@ class AquariumCanvasRenderer {
         cachedH = viewH
         cachedBiome = biome
         cachedUnitScale = unitScale
+        cachedWallpaperMode = wallpaperPowerSave
 
         val theme = AquariumCatalog.getTank(biome)
+        // In Live Wallpaper mode, drop quickly to pure #000000 so >95% of OLED pixels stay powered off
+        val gradEnd = if (wallpaperPowerSave) viewH * 0.24f else viewH * 0.45f
         bgPaint.shader = LinearGradient(
-            0f, 0f, 0f, viewH * 0.45f,
+            0f, 0f, 0f, gradEnd,
             theme.bgTopColor, AquariumCatalog.COLOR_BG_BOTTOM,
             Shader.TileMode.CLAMP
         )
@@ -777,19 +783,9 @@ class AquariumCanvasRenderer {
 
                 canvas.save()
                 canvas.translate(cx, cy)
-                if (cr.wallMode != 0) {
-                    // Vertically hugging left (-1) or right (+1) aquarium glass wall!
-                    val rot = if (cr.wallSide > 0) {
-                        if (cr.wallMode == 1) -90f else 90f
-                    } else {
-                        if (cr.wallMode == 1) 90f else -90f
-                    }
-                    canvas.rotate(rot)
-                    if (cr.wallSide > 0 && cr.wallMode == 2) canvas.scale(1f, -1f)
-                    if (cr.wallSide < 0 && cr.wallMode == 1) canvas.scale(1f, -1f)
-                } else if (cr.dir < 0) {
-                    canvas.scale(-1f, 1f)
-                }
+                val xform = computeJanitorTransform(cr.wallMode, cr.wallSide, cr.dir, cr.floorPitch)
+                if (xform.rotateDeg != 0f) canvas.rotate(xform.rotateDeg)
+                if (xform.scaleX != 1f || xform.scaleY != 1f) canvas.scale(xform.scaleX, xform.scaleY)
 
                 // Flat suction belly along substrate/glass + arched armored dorsal ridge
                 drawCrispLine(canvas, -14f, 2f, 16f, 2f, 2.4f, col)
