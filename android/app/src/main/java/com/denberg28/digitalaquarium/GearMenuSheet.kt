@@ -49,6 +49,7 @@ class GearMenuSheet(
     }
 
     private val density = resources.displayMetrics.density
+    private val scrollPanel: ScrollView
     private val panelContainer: LinearLayout
     private val biomeCards = mutableMapOf<TankBiomeId, LinearLayout>()
     private val fish1Chips = mutableMapOf<SpeciesId, LinearLayout>()
@@ -66,8 +67,8 @@ class GearMenuSheet(
         setOnClickListener { callbacks.onCloseRequested() }
 
         val screenW = resources.displayMetrics.widthPixels
-        val panelWidth = min((348f * density).roundToInt(), (screenW - dp(28)).coerceAtLeast(dp(260)))
-        val scroll = ScrollView(context).apply {
+        val panelWidth = computePanelWidth(screenW)
+        scrollPanel = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             background = makeRoundedBg(COL_PANEL_BG, COL_PANEL_BORDER, 20f, 1f)
@@ -79,7 +80,7 @@ class GearMenuSheet(
             val pad = dp(18)
             setPadding(pad, pad, pad, pad)
         }
-        scroll.addView(
+        scrollPanel.addView(
             panelContainer,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
@@ -89,12 +90,30 @@ class GearMenuSheet(
             val m = dp(14)
             setMargins(m, m, m, m)
         }
-        addView(scroll, lp)
+        addView(scrollPanel, lp)
 
         buildHeader()
         buildEnvironmentSection()
         buildFishSection()
         buildDisplaySection()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && w != oldw) {
+            val lp = scrollPanel.layoutParams as? LayoutParams ?: return
+            val desired = computePanelWidth(w)
+            if (lp.width != desired) {
+                lp.width = desired
+                scrollPanel.layoutParams = lp
+            }
+        }
+    }
+
+    private fun computePanelWidth(containerW: Int): Int {
+        val maxW = (348f * density).roundToInt()
+        val availW = (containerW - dp(28)).coerceAtLeast(dp(240))
+        return min(maxW, availW)
     }
 
     fun showMenu(settings: AquariumSettings) {

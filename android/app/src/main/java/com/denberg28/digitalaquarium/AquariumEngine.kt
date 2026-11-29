@@ -302,6 +302,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     fun feedZoneMaxY(): Float = waterSurfaceY + (worldH - waterSurfaceY) * 0.40f
 
     fun setWorldSize(newW: Float, newH: Float, newSurfaceY: Float = 22f) {
+        if (!newW.isFinite() || !newH.isFinite() || !newSurfaceY.isFinite()) return
         val w = newW.coerceAtLeast(240f)
         val h = newH.coerceAtLeast(240f)
         val sy = newSurfaceY.coerceIn(14f, h * 0.25f)
@@ -496,6 +497,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     }
 
     fun dropFoodAt(xU: Float) {
+        if (!xU.isFinite()) return
         val clampedX = xU.coerceIn(28f, worldW - 28f)
         val count = randInt(3, 5)
         var spawned = 0
@@ -519,6 +521,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     }
 
     fun triggerRippleAt(xU: Float, yU: Float) {
+        if (!xU.isFinite() || !yU.isFinite()) return
         val cx = xU.coerceIn(16f, worldW - 16f)
         val cy = yU.coerceIn(waterSurfaceY + 8f, worldH - 22f)
         spawnRipple(cx, cy, 34f, false)
@@ -546,6 +549,10 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 s.vx += (if (s.x >= cx) 1f else -1f) * 8.5f
             }
         }
+    }
+
+    fun clearBanner() {
+        tankBannerTimer = 0f
     }
 
     fun tankBannerAlpha(): Float {
@@ -590,6 +597,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     fun triggerCrawler(kind: CrawlerKind) = spawnCrawler(kind)
 
     fun update(dtRawSec: Float) {
+        if (!dtRawSec.isFinite() || dtRawSec <= 0f) return
         val dt = dtRawSec.coerceIn(0.001f, 0.05f)
         elapsedSec += dt
         if (tankBannerTimer > 0f) tankBannerTimer = max(0f, tankBannerTimer - dt)

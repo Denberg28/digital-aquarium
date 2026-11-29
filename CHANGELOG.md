@@ -3,6 +3,27 @@
 All notable changes to **Digital Aquarium** are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.7] — 2026-11-29 (Test Candidate / Prerelease — Lockscreen Pause Fix & Full Feature Sanitization)
+
+### Fixed (Android Live Wallpaper Lockscreen Pause)
+- **Eliminated lockscreen "pause once" freeze (`AquariumWallpaperService.kt`)**:
+  - Removed the asynchronous `ACTION_SCREEN_OFF` broadcast receiver that could race with `WallpaperService.onVisibilityChanged(true)` on lock-screen wake and stall the render loop.
+  - Replaced plain `isVisible` cross-thread reads with `@Volatile visibleFlag` & `@Volatile running` synchronized strictly from `onVisibilityChanged()`, `onCreate()`, and `onDestroy()`.
+  - Removed `Surface.setFrameRate()` completely so OEM Keyguard / HyperOS / MIUI compositors never pause or stall the lockscreen surface during wake.
+  - Added `onSurfaceRedrawNeeded()`, SystemUI `"android.wallpaper.wakingup"` command wake handling, `holder.surfaceFrame` dimension fallback, and self-healing restarts in `onOffsetsChanged()`, `onTouchEvent()`, and `onCommand()`.
+  - Replaced absolute `postAtTime()` deadlines with bounded relative `postDelayed(this, sleepMs)` (`4..33 ms` normal / `4..50 ms` Battery Saver) so Doze/suspend clock jumps can never stall a frame, and cleared the biome title pill (`engine.clearBanner()`) so no HUD banner pops up over the lock-screen clock.
+
+### Sanitized & Hardened (Full Feature Review)
+- **Simulation & Input Hygiene (`AquariumEngine.kt`, `AquariumView.kt`)**:
+  - Added `isFinite()` guards across `setWorldSize()`, `dropFoodAt()`, `triggerRippleAt()`, and `update()` so `NaN`/infinite inputs can never corrupt simulation state (verified by new JUnit test `sanitizationGuardsRejectNonFiniteInputsAndClearBannerWorks`).
+  - Added zero-size view guard and strict single-finger `activePointerId` tracking in `AquariumView.kt` so accidental multi-touch / palm touches never misfire horizontal biome swipes.
+- **Storage, Manifest & Lifecycle Hygiene (`AndroidManifest.xml`, `AquariumPrefs.kt`, `GearMenuSheet.kt`, `MainActivity.kt`, `AquariumCanvasRenderer.kt`)**:
+  - Disabled cloud auto-backup (`android:allowBackup="false"`), replaced modulo biome loading with safe `entries.getOrElse`, and stripped legacy `rc.2`/`rc.3` SharedPreferences keys (`brightness_norm`, `crisp_glow`) automatically on save.
+  - Made `GearMenuSheet` dynamically recompute its centered width on `onSizeChanged()` across portrait ↔ landscape rotations, added `MainActivity.onDestroy()` cleanup of all pending `Handler` callbacks + render loop, and tracked `cachedSurfaceY` in `AquariumCanvasRenderer.ensureStaticCache()`.
+- **Documentation & Release Notes Hygiene**: Updated `README.md` and `.github/workflows/release.yml` to accurately reflect the current sanitized Android feature set (no Android brightness swipe or debug action buttons, minimal Settings, living guests, and lockscreen-safe Live Wallpaper).
+
+---
+
 ## [0.2.0-rc.6] — 2026-11-29 (Test Candidate / Prerelease — Zero-Delay Home/Lock Screen Live Wallpaper)
 
 ### Optimized (Android Live Wallpaper Responsiveness & Smoothness)

@@ -122,8 +122,9 @@ jobs:
           ### Android High-DPI Live Port (App + Live Wallpaper)
           1. Download \`digital-aquarium-${TAG}-android.apk\` (Android 7.0+ / API 24–35, universal high-DPI OLED).
           2. Install on your Android phone or tablet.
-          3. Tap the subtle top-right **⚙ Gear Menu** to choose from **6 themed aquariums**, **mix-and-match Fish 1 & Fish 2** across all **14 Bold Kinetic-Bone breeds**, adjust OLED brightness, or tap **Set as Live Wallpaper**.
-          4. Gestures: tap upper water to feed, tap lower tank for ripples, swipe left/right to switch aquariums, swipe vertically along the left edge for smooth anti-bleed screen brightness.
+          3. Tap the subtle top-right **⚙ Gear Menu** to choose from **6 themed aquariums**, **mix-and-match Fish 1 & Fish 2** across all **14 Bold Kinetic-Bone breeds**, toggle **Keep Screen On**, or tap **Set as Live Wallpaper**.
+          4. Living ecosystem: occasional guests naturally visit your tank — **Janitor Fish** (grazes seabed slopes & climbs both glass walls cleanly), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, Minnows, Manta Ray, Crab, and Shrimp.
+          5. Gestures & Live Wallpaper: tap upper water to drop food pellets, tap lower tank for water ripples, swipe left/right in the app to switch aquariums; Live Wallpaper runs lockscreen-safe at steady 30 FPS (20 FPS Battery Saver, 0 FPS hidden) on a dedicated render thread.
 
           ### ESP32-32E Quick Upload (Single Merged File)
           1. Download \`digital-aquarium-${TAG}-e32r40t-merged.bin\` and \`SHA256SUMS.txt\` below.

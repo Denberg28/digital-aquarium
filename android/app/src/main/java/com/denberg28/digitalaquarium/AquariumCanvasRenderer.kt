@@ -51,6 +51,7 @@ class AquariumCanvasRenderer {
     private var cachedBiome: TankBiomeId? = null
     private var cachedUnitScale: Float = 1f
     private var cachedWallpaperMode: Boolean = false
+    private var cachedSurfaceY: Float = -1f
 
     private fun fastSin(rad: Float): Float {
         val idx = floor(rad * RAD_TO_LUT).toInt() and 255
@@ -71,7 +72,7 @@ class AquariumCanvasRenderer {
         val surfaceY = max(22f, (topInsetPx / unitScale) + 18f)
 
         engine.setWorldSize(worldW, worldH, surfaceY)
-        ensureStaticCache(viewW, viewH, unitScale, engine, worldW, worldH)
+        ensureStaticCache(viewW, viewH, unitScale, engine, worldW, worldH, surfaceY)
 
         canvas.drawRect(0f, 0f, viewW.toFloat(), viewH.toFloat(), bgPaint)
 
@@ -105,10 +106,12 @@ class AquariumCanvasRenderer {
         engine: AquariumEngine,
         worldW: Float,
         worldH: Float,
+        surfaceY: Float,
     ) {
         val biome = engine.activeTank
         if (cachedW == viewW && cachedH == viewH && cachedBiome == biome &&
-            cachedWallpaperMode == wallpaperPowerSave && abs(cachedUnitScale - unitScale) < 0.001f
+            cachedWallpaperMode == wallpaperPowerSave && abs(cachedUnitScale - unitScale) < 0.001f &&
+            abs(cachedSurfaceY - surfaceY) < 0.5f
         ) {
             return
         }
@@ -117,6 +120,7 @@ class AquariumCanvasRenderer {
         cachedBiome = biome
         cachedUnitScale = unitScale
         cachedWallpaperMode = wallpaperPowerSave
+        cachedSurfaceY = surfaceY
 
         val theme = AquariumCatalog.getTank(biome)
         // In Live Wallpaper mode, drop quickly to pure #000000 so >95% of OLED pixels stay powered off

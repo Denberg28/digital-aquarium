@@ -3,7 +3,7 @@ package com.denberg28.digitalaquarium
 import android.content.Context
 import android.content.SharedPreferences
 
-// Storage — Minimal persistence synced between MainActivity Settings and Live WallpaperService
+// Storage — Sanitized local persistence synced between MainActivity Settings and Live WallpaperService
 data class AquariumSettings(
     val biome: TankBiomeId = TankBiomeId.IWAGUMI_NATURE,
     val fish1: SpeciesId = SpeciesId.NEON_DRIFT,
@@ -19,13 +19,16 @@ object AquariumPrefs {
     private const val KEY_FISH_2 = "fish_2_species_id"
     private const val KEY_CUSTOM_PAIR = "custom_pair"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val LEGACY_KEY_BRIGHTNESS = "brightness_norm"
+    private const val LEGACY_KEY_CRISP_GLOW = "crisp_glow"
 
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun load(context: Context): AquariumSettings {
         val sp = prefs(context)
-        val biome = TankBiomeId.fromId(sp.getInt(KEY_BIOME, TankBiomeId.IWAGUMI_NATURE.id))
+        val rawBiome = sp.getInt(KEY_BIOME, TankBiomeId.IWAGUMI_NATURE.id)
+        val biome = TankBiomeId.entries.getOrElse(rawBiome) { TankBiomeId.IWAGUMI_NATURE }
         val theme = AquariumCatalog.getTank(biome)
         val customPair = sp.getBoolean(KEY_CUSTOM_PAIR, false)
         val fish1 = if (customPair) {
@@ -54,6 +57,8 @@ object AquariumPrefs {
             .putInt(KEY_FISH_2, settings.fish2.id)
             .putBoolean(KEY_CUSTOM_PAIR, settings.customPair)
             .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .remove(LEGACY_KEY_BRIGHTNESS)
+            .remove(LEGACY_KEY_CRISP_GLOW)
             .apply()
     }
 }

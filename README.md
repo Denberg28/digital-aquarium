@@ -8,14 +8,15 @@ Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Cor
 
 ## Android High-DPI Live Port (`android/`)
 
-- **60–120 FPS VSync OLED vector rendering**: Pure `#000000` ink-black depth, anti-aliased high-DPI vector strokes scaled proportionally for both portrait and landscape displays, zero per-frame allocations in `onDraw()`.
-- **Auto-dimming `⚙` Gear Menu (top-right)**:
-  - **Aquarium Environment**: Switch live across all **6 themed biomes**.
-  - **Fish Breeds (Mix & Match)**: Choose **Fish 1 (Hero)** and **Fish 2 (Companion)** independently from all **14 Bold Kinetic-Bone breeds**, or tap **Reset Pair** to match the tank's native species.
-  - **Live Aquarium Actions**: Trigger `Feed`, `Reunion`, `Surface Kiss`, `Hatch Child`, `Tide Surge`, `Visitor`, or `Crawler`.
-  - **OLED Display & Live Wallpaper**: Perceptual brightness slider, `Keep Screen On`, optional `Subtle Neon Aura` (off by default = razor zero-fog), and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`, synced automatically with Gear Menu preferences).
+- **60–120 FPS VSync OLED vector rendering**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, `256`-entry sin LUT, cached seabed/pebble/seaweed geometry, and zero per-frame allocations in `onDraw()`.
+- **Living occasional guests**: **Janitor Fish** (grazes seabed slopes & climbs both glass walls flush), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, plus Minnows, Manta Ray, Crab, and Shrimp.
+- **Minimal auto-dimming `⚙` Gear Menu (top-right)**:
+  - **Environment**: Switch live across all **6 themed biomes**.
+  - **Fish 1 & Fish 2**: Mix-and-match independently across all **14 Bold Kinetic-Bone breeds**, with a subtle **Reset** link to restore the tank's native pair.
+  - **Display & Live Wallpaper**: **Keep Screen On** toggle and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`).
+- **Lockscreen-safe Live Wallpaper**: Runs on a dedicated display-priority `HandlerThread` at steady **30 FPS** (**20 FPS** Battery Saver, **0 FPS** when hidden) with deeper `#000000` OLED backdrop, SystemUI `wakingup` / `onSurfaceRedrawNeeded` self-healing, and synchronized preferences.
 - **Direct Touch Gestures**:
-  - Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right to switch biomes • Swipe vertically on left edge for anti-bleed screen brightness.
+  - Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right (single-finger) in the app to switch biomes.
 
 ### Build & Test Android Locally
 
@@ -70,16 +71,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.2.0-rc.2-e32r40t-merged.bin
+  0x0 digital-aquarium-v0.2.0-rc.7-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.2.0-rc.2-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.2.0-rc.2-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.2.0-rc.2-e32r40t-firmware.bin
+  0x1000 digital-aquarium-v0.2.0-rc.7-e32r40t-bootloader.bin \
+  0x8000 digital-aquarium-v0.2.0-rc.7-e32r40t-partitions.bin \
+  0x10000 digital-aquarium-v0.2.0-rc.7-e32r40t-firmware.bin
 ```
 
 ---

@@ -9,7 +9,7 @@ import android.view.View
 import kotlin.math.abs
 import kotlin.math.hypot
 
-// Input & UI — Hardware-accelerated 60-120 Hz VSync view (tap top to feed, tap bottom to ripple, swipe L/R for biome)
+// Input & UI — Hardware-accelerated VSync view with sanitized single-pointer gesture classification
 class AquariumView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -28,6 +28,7 @@ class AquariumView @JvmOverloads constructor(
     private enum class GestureMode { NONE, PENDING, SWIPE_LOCKED }
 
     private var gestureMode: GestureMode = GestureMode.NONE
+    private var activePointerId: Int = MotionEvent.INVALID_POINTER_ID
     private var downX: Float = 0f
     private var downY: Float = 0f
     private var lastFeedMs: Long = 0L
@@ -68,6 +69,7 @@ class AquariumView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (width <= 0 || height <= 0) return false
         val unitScale = renderer.computeUnitScale(width, height)
         val density = resources.displayMetrics.density
         val swipeThreshPx = 48f * density
@@ -75,6 +77,7 @@ class AquariumView @JvmOverloads constructor(
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                activePointerId = event.getPointerId(0)
                 downX = event.x
                 downY = event.y
                 gestureMode = GestureMode.PENDING
@@ -82,30 +85,39 @@ class AquariumView @JvmOverloads constructor(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (gestureMode == GestureMode.PENDING) {
-                    val dx = event.x - downX
-                    val dy = event.y - downY
-                    if (abs(dx) >= swipeThreshPx && abs(dx) > abs(dy) * 1.2f) {
-                        gestureMode = GestureMode.SWIPE_LOCKED
-                        val delta = if (dx < 0f) 1 else -1
-                        engine.switchTankDelta(delta, preserveCustomFish = engine.customPair)
-                        onBiomeSwiped?.invoke(engine.activeTank)
+                if (gestureMode == GestureMode.PENDING && activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                    val idx = event.findPointerIndex(activePointerId)
+                    if (idx >= 0) {
+                        val dx = event.getX(idx) - downX
+                        val dy = event.getY(idx) - downY
+                        if (abs(dx) >= swipeThreshPx && abs(dx) > abs(dy) * 1.2f) {
+                            gestureMode = GestureMode.SWIPE_LOCKED
+                            val delta = if (dx < 0f) 1 else -1
+                            engine.switchTankDelta(delta, preserveCustomFish = engine.customPair)
+                            onBiomeSwiped?.invoke(engine.activeTank)
+                        }
                     }
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (gestureMode == GestureMode.PENDING) {
-                    val move = hypot(event.x - downX, event.y - downY)
-                    if (move <= tapMaxMovePx) {
-                        handleTap(event.x / unitScale, event.y / unitScale)
+                if (gestureMode == GestureMode.PENDING && activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                    val idx = event.findPointerIndex(activePointerId)
+                    if (idx >= 0) {
+                        val upX = event.getX(idx)
+                        val upY = event.getY(idx)
+                        if (hypot(upX - downX, upY - downY) <= tapMaxMovePx) {
+                            handleTap(upX / unitScale, upY / unitScale)
+                        }
                     }
                 }
                 gestureMode = GestureMode.NONE
+                activePointerId = MotionEvent.INVALID_POINTER_ID
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 gestureMode = GestureMode.NONE
+                activePointerId = MotionEvent.INVALID_POINTER_ID
                 return true
             }
         }

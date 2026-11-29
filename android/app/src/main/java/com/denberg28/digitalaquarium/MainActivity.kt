@@ -138,6 +138,14 @@ class MainActivity : Activity(), GearMenuSheet.Callbacks {
         handler.removeCallbacks(autoDimRunnable)
     }
 
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (::aquariumView.isInitialized) {
+            aquariumView.stopLoop()
+        }
+        super.onDestroy()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) enterImmersiveMode()

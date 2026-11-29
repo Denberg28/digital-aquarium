@@ -178,4 +178,34 @@ class AquariumEngineTest {
         assertEquals(0f, nldx, 0.01f); assertEquals(1f, nldy, 0.01f)
         assertEquals(-1f, bldx, 0.01f); assertEquals(0f, bldy, 0.01f)
     }
+
+    @Test
+    fun sanitizationGuardsRejectNonFiniteInputsAndClearBannerWorks() {
+        val engine = AquariumEngine(seed = 2026)
+        val origW = engine.worldW
+        val origH = engine.worldH
+        engine.setWorldSize(Float.NaN, 500f, 22f)
+        engine.setWorldSize(400f, Float.POSITIVE_INFINITY, 22f)
+        engine.setWorldSize(400f, 500f, Float.NEGATIVE_INFINITY)
+        assertEquals(origW, engine.worldW, 0.01f)
+        assertEquals(origH, engine.worldH, 0.01f)
+
+        engine.dropFoodAt(Float.NaN)
+        engine.dropFoodAt(Float.POSITIVE_INFINITY)
+        assertEquals(0, engine.totalFeeds)
+
+        engine.triggerRippleAt(Float.NaN, 100f)
+        engine.triggerRippleAt(100f, Float.NEGATIVE_INFINITY)
+        assertFalse(engine.ripples.any { it.active })
+
+        engine.update(Float.NaN)
+        engine.update(Float.POSITIVE_INFINITY)
+        engine.update(-1f)
+        assertEquals(0f, engine.elapsedSec, 0.0001f)
+
+        engine.selectTank(TankBiomeId.CORAL_REEF_LAGOON, preserveCustomFish = false)
+        assertTrue(engine.tankBannerAlpha() > 0f)
+        engine.clearBanner()
+        assertEquals(0f, engine.tankBannerAlpha(), 0.0001f)
+    }
 }
