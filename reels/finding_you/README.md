@@ -1,6 +1,6 @@
 # Finding You — 20-Episode Vertical Mini-Series (`episode_01.mp4` – `episode_20.mp4`)
 
-A connected 20-episode vertical micro-cinema series (**`1080×1920`, 9:16, 30 FPS, H.264 `yuv420p` + 44.1 kHz stereo AAC**) set inside **Digital Aquarium's** pure `#000000` OLED world.
+A connected 20-episode vertical micro-cinema series (**`1080×1920`, 9:16, 30 FPS, H.264 `yuv420p` + 44.1 kHz stereo AAC**) set inside **Pixel Pond's** pure `#000000` OLED world.
 
 > **Theme**: A lone cyan fish (**Kai**) searches for his purpose across six calm ocean worlds, discovers his better half (**Sora**) along the way, builds quiet connections that shelter them through storms, realizes that being alive is sharing the present moment — and welcomes a brand-new life (**Little Lumi**) at dawn in Episode 20.
 
@@ -57,7 +57,7 @@ A connected 20-episode vertical micro-cinema series (**`1080×1920`, 9:16, 30 FP
 ## Posting Strategy (YouTube Shorts & Facebook Reels)
 - **Playlist / Series Name**: `Finding You (20-Part Ocean Story)`
 - **Suggested Posting Title Template**: `Finding You • Ep XX/20 — <Episode Title> 🐟✨ #shorts #findingyou`
-- **Hashtag Set**: `#FindingYou #DigitalAquarium #ShortFilm #AnimatedStory #LivingInThePresent #LoveStory #SleepMusic #CelloPiano #OLEDAesthetic`
+- **Hashtag Set**: `#PixelPond #FindingYou #ShortFilm #AnimatedStory #LivingInThePresent #LoveStory #SleepMusic #CelloPiano #OLEDAesthetic`
 - **Binge Hook**: Pin `"Watch the next episode (Ep XX+1) in the Finding You playlist 👇"` on every episode to chain retention across all 20 parts!
 
 ## Regenerating Episodes

@@ -1,8 +1,8 @@
-# Architecture & Specification — Digital Aquarium
+# Architecture & Specification — Pixel Pond
 
 ## 1. Product Specification & Scope
 
-**Goal**: Build a tranquil, lively, reliable desktop digital aquarium running on a **LAFVIN / LCDWIKI 4.0" 320x480 touchscreen ESP32-32E (E32R40T)** module.
+**Goal**: Build a tranquil, lively, reliable minimalist aquarium (**Pixel Pond**, formerly Digital Aquarium) running on Android High-DPI devices and the **LAFVIN / LCDWIKI 4.0" 320x480 touchscreen ESP32-32E (E32R40T)** module.
 
 ### MVP Essentials (Implemented in `v0.1.0-rc.1`)
 - **Minimalist luminous aquarium**: Deep obsidian-to-midnight water backdrop, gentle undulating surface shimmer, swaying neon-emerald kelp fronds, rising hollow cyan bubbles, and minimal starter fauna (2 species: **Neon Drift** cyan rib-fish + **Ember Tetra** warm coral companion).

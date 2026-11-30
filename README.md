@@ -1,8 +1,8 @@
-# Digital Aquarium (ESP32-32E 4.0" & Android High-DPI Live Port)
+# Pixel Pond (Android High-DPI Live Port & ESP32-32E 4.0")
 
-A calm, lively, glowing zero-fog minimalist aquarium for both the **LAFVIN / LCDWIKI 4.0" 320×480 ESP32-32E (E32R40T)** touchscreen display and **Android phones & tablets (Android 7.0+ / API 24–35)** as a fullscreen OLED app and native **Android Live Wallpaper**.
+A calm, lively, glowing zero-fog minimalist OLED aquarium for **Android phones & tablets (Android 7.0+ / API 24–35)** as a fullscreen app and native **Android Live Wallpaper**, plus the **LAFVIN / LCDWIKI 4.0" 320×480 ESP32-32E (E32R40T)** touchscreen display. *(Formerly Digital Aquarium — Android `applicationId` is preserved so existing installs upgrade seamlessly to **Pixel Pond**.)*
 
-Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Coral Reef Lagoon`, `Bamboo Sanctuary`, `Abyssal Trench`, `Amazon Blackwater`) and **14 Bold Kinetic-Bone fish species** across **6 distinct breed morphologies** (`SleekTetra`, `RoyalKoi`, `ReefClown`, `VeilBetta`, `DeepAngler`, `AmazonDiscus`).
+Features **6 complete calm worlds** (`Iwagumi Nature`, `Zen Koi Pond`, `Coral Reef Lagoon`, `Bamboo Sanctuary`, `Abyssal Trench`, `Amazon Blackwater`) and **14 Bold Kinetic-Bone fish species** across **6 distinct breed morphologies** (`SleekTetra`, `RoyalKoi`, `ReefClown`, `VeilBetta`, `DeepAngler`, `AmazonDiscus`).
 
 ---
 
@@ -19,6 +19,7 @@ Features **6 complete themed aquariums** (`Iwagumi Nature`, `Zen Koi Pond`, `Cor
 - **Lockscreen-safe Live Wallpaper**: Runs on a dedicated display-priority `HandlerThread` at steady **30 FPS** (**20 FPS** Battery Saver, **0 FPS** when hidden) with deeper `#000000` OLED backdrop, SystemUI `wakingup` / `onSurfaceRedrawNeeded` self-healing, and synchronized preferences.
 - **Direct Touch Gestures**:
   - Tap floating bottle to open note/art • Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right (single-finger) in the app to switch biomes.
+- **Vertical Reels & 20-Episode Mini-Series**: Browse [`reels/`](reels/README.md) and the 20-part *Finding You* mini-series inside [`reels/finding_you/`](reels/finding_you/README.md).
 
 ### Build & Test Android Locally
 
@@ -73,16 +74,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 digital-aquarium-v0.2.0-rc.13-e32r40t-merged.bin
+  0x0 pixel-pond-v0.2.0-rc.14-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 digital-aquarium-v0.2.0-rc.13-e32r40t-bootloader.bin \
-  0x8000 digital-aquarium-v0.2.0-rc.13-e32r40t-partitions.bin \
-  0x10000 digital-aquarium-v0.2.0-rc.13-e32r40t-firmware.bin
+  0x1000 pixel-pond-v0.2.0-rc.14-e32r40t-bootloader.bin \
+  0x8000 pixel-pond-v0.2.0-rc.14-e32r40t-partitions.bin \
+  0x10000 pixel-pond-v0.2.0-rc.14-e32r40t-firmware.bin
 ```
 
 ---

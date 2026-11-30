@@ -62,7 +62,7 @@ void SerialCli::poll(aquarium::AquariumSim& sim, const aquarium::TouchFilter& to
 }
 
 void SerialCli::printHelp() {
-  Serial.println(F("Digital Aquarium CLI commands:"));
+  Serial.println(F("Pixel Pond CLI commands:"));
   Serial.println(F("  status            - print firmware, tank, FPS, heap, fish, pellets, counters"));
   Serial.println(F("  tank <0-5>        - switch aquarium (0=iwagumi, 1=koi, 2=reef, 3=bamboo, 4=abyssal, 5=amazon)"));
   Serial.println(F("  next              - advance to next aquarium biome (same as horizontal swipe)"));

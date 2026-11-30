@@ -16,5 +16,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DigitalAquarium"
+rootProject.name = "PixelPond"
 include(":app")

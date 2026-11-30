@@ -1,7 +1,20 @@
 # Changelog
 
-All notable changes to **Digital Aquarium** are documented in this file.
+All notable changes to **Pixel Pond** (formerly Digital Aquarium) are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
+
+## [0.2.0-rc.14] — 2026-11-29 (Test Candidate / Prerelease — Rebranded to Pixel Pond)
+
+### Changed (Project & App Rebrand to **Pixel Pond**)
+- **Repository & Brand Identity**: Renamed repository to `https://github.com/Denberg28/pixel-pond` and updated project identity across Android, ESP32-32E, CI/Release pipelines, documentation, and Reels (`reels/` & `reels/finding_you/`) to **Pixel Pond**.
+- **Android App & Live Wallpaper (`strings.xml`, `settings.gradle.kts`, `build.gradle.kts`)**:
+  - Updated launcher name to **`Pixel Pond`** and Live Wallpaper label to **`Pixel Pond Live`** (`versionCode = 14`, `versionName = 0.2.0-rc.14`).
+  - Preserved `applicationId = com.denberg28.digitalaquarium` and `SharedPreferences` keys so existing phone installs upgrade smoothly to **Pixel Pond** without losing settings.
+- **ESP32-32E Firmware & Release Packaging (`src/main.cpp`, `src/serial_cli.cpp`, `.github/workflows/`)**:
+  - Updated Serial boot banner and CLI header to **Pixel Pond** while preserving NVS save schema (`SAVE_SCHEMA_VERSION`) and CRC32 compatibility.
+  - Updated GitHub Actions CI & Release workflows to publish `pixel-pond-v*-android.apk` and `pixel-pond-v*-e32r40t-*.bin` artifacts.
+
+---
 
 ## [0.2.0-rc.13] — 2026-11-29 (Test Candidate / Prerelease — Reel-Style Flowing Fish Animation & Full Feature Sanitization)
 

@@ -174,7 +174,7 @@ void setup() {
 
   Serial.begin(115200);
   delay(150);
-  Serial.printf("\n[boot] Digital Aquarium v%s (ESP32-32E / E32R40T)\n", AQUARIUM_VERSION);
+  Serial.printf("\n[boot] Pixel Pond v%s (ESP32-32E / E32R40T)\n", AQUARIUM_VERSION);
 
   // Storage — Mount NVS and hydrate saved state (with safe fallback on fresh/corrupt flash)
   const bool nvs_ok = g_storage.begin();

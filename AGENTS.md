@@ -1,10 +1,10 @@
-# AGENTS.md — Digital Aquarium (ESP32-32E / E32R40T)
+# AGENTS.md — Pixel Pond (ESP32-32E / E32R40T & Android High-DPI)
 
-Derived from `Denberg28/Agents_md/blob/main/AGENTS.md` (v1.4, 17 Nov 2026) with project-specific firmware rules for **Digital Aquarium**.
+Derived from `Denberg28/Agents_md/blob/main/AGENTS.md` (v1.4, 17 Nov 2026) with project-specific firmware and Android rules for **Pixel Pond** (formerly Digital Aquarium).
 
 ## Project context and boundaries
 
-- **Repository**: `https://github.com/Denberg28/digital-aquarium`
+- **Repository**: `https://github.com/Denberg28/pixel-pond`
 - **Target hardware**: LAFVIN / LCDWIKI 4.0" 320x480 resistive touch display with **ESP32-WROOM-32E** (E32R40T, ST7796S SPI LCD, XPT2046 SPI touch on shared HSPI, 4 MB Flash, 520 KB SRAM, no PSRAM).
 - **Primary architecture**:
   - `include/board_config.h`: Single authoritative source for GPIO pins, SPI frequencies, backlight PWM, and hardware timers.

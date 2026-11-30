@@ -1,4 +1,4 @@
-name: Release — Build and Publish ESP32-32E Firmware
+name: Release — Build and Publish Pixel Pond (Android + ESP32-32E)
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.1.0-rc.1)"
+        description: "Release tag (e.g. v0.2.0-rc.14)"
         required: true
-        default: "v0.1.0-rc.1"
+        default: "v0.2.0-rc.14"
 
 permissions:
   contents: write
@@ -86,16 +86,16 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           mkdir -p dist
-          cp .pio/build/esp32_e32r40t/bootloader.bin "dist/digital-aquarium-${TAG}-e32r40t-bootloader.bin"
-          cp .pio/build/esp32_e32r40t/partitions.bin "dist/digital-aquarium-${TAG}-e32r40t-partitions.bin"
-          cp .pio/build/esp32_e32r40t/firmware.bin "dist/digital-aquarium-${TAG}-e32r40t-firmware.bin"
+          cp .pio/build/esp32_e32r40t/bootloader.bin "dist/pixel-pond-${TAG}-e32r40t-bootloader.bin"
+          cp .pio/build/esp32_e32r40t/partitions.bin "dist/pixel-pond-${TAG}-e32r40t-partitions.bin"
+          cp .pio/build/esp32_e32r40t/firmware.bin "dist/pixel-pond-${TAG}-e32r40t-firmware.bin"
           python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin \
-            -o "dist/digital-aquarium-${TAG}-e32r40t-merged.bin" \
+            -o "dist/pixel-pond-${TAG}-e32r40t-merged.bin" \
             --flash_mode dio --flash_freq 80m --flash_size 4MB \
-            0x1000 "dist/digital-aquarium-${TAG}-e32r40t-bootloader.bin" \
-            0x8000 "dist/digital-aquarium-${TAG}-e32r40t-partitions.bin" \
-            0x10000 "dist/digital-aquarium-${TAG}-e32r40t-firmware.bin"
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/digital-aquarium-${TAG}-android.apk"
+            0x1000 "dist/pixel-pond-${TAG}-e32r40t-bootloader.bin" \
+            0x8000 "dist/pixel-pond-${TAG}-e32r40t-partitions.bin" \
+            0x10000 "dist/pixel-pond-${TAG}-e32r40t-firmware.bin"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/pixel-pond-${TAG}-android.apk"
           (cd dist && sha256sum *.bin *.apk > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
@@ -114,29 +114,29 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes.md
-          ## Digital Aquarium ${TAG} — ESP32-32E (E32R40T) & Android High-DPI Live Port
+          ## Pixel Pond ${TAG} — Android High-DPI Live Port & ESP32-32E (E32R40T)
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
 
           ### Android High-DPI Live Port (App + Live Wallpaper)
-          1. Download \`digital-aquarium-${TAG}-android.apk\` (Android 7.0+ / API 24–35, universal high-DPI OLED).
-          2. Install on your Android phone or tablet.
-          3. Tap the subtle top-right **⚙ Gear Menu** to use **↻ Landscape / Portrait** orientation toggle, **✦ Random** (instantly mixes a new environment + two distinct fish breeds), scroll horizontally across **6 themed aquariums** and **14 Bold Kinetic-Bone breeds** (Fish 1 & Fish 2), toggle **Deep Sleep Rhodes**, **Deep Sea Waves**, or **Keep Screen On**, or tap **Set as Live Wallpaper**.
-          4. **Harmonious Deep Sleep Rhodes + Deep Sea Ocean Waves** (App mode, silent in Live Wallpaper): seamless, never-rushed 4-bar harmonic chord progressions (~58–64 BPM resting-heartbeat pace) tuned per biome with damped room reverb, braided with rolling stereo deep-ocean swells (`45–150 Hz` deep sea rumble + `160–480 Hz` silky foam wash on an organic `11.5 s × 29 s` tide cycle), subtle in-key tap notes, and Android Audio Focus.
-          5. **Natural live fish & water physics**: smooth 3D horizontal turn foreshortening (`facingScale`) with spine C-curving, look-ahead glass-wall avoidance, burst-and-glide propulsion, multi-harmonic live water waves, and zero abrupt flip-snapping.
-          6. **Floating Message in a Bottle**: every half minute a glowing corked glass bottle bobs along the water surface — tap it to unfold one of **34 soul-safe short stories, awakening words, inspirations, motivations, comforting letters, or 8 minimalist vector Doodle Artworks** with a soft Rhodes chime.
-          7. Living ecosystem: occasional guests naturally visit your tank — **Janitor Fish** (grazes seabed slopes & climbs both glass walls cleanly), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, Minnows, Manta Ray, Crab, and Shrimp.
-          8. Gestures & Live Wallpaper: tap floating bottle to read, tap upper water to feed, tap lower tank for ripples, swipe left/right in the app to switch aquariums; Live Wallpaper runs lockscreen-safe at steady 30 FPS (20 FPS Battery Saver, 0 FPS hidden) on a dedicated render thread.
+          1. Download \`pixel-pond-${TAG}-android.apk\` (Android 7.0+ / API 24–35, universal high-DPI OLED; upgrades smoothly over earlier Digital Aquarium builds).
+          2. Install on your Android phone or tablet — app & Live Wallpaper now display as **Pixel Pond** / **Pixel Pond Live**.
+          3. Tap the subtle top-right **⚙ Gear Menu** to use **↻ Landscape / Portrait** orientation toggle, **✦ Random** (instantly mixes a new environment + two distinct fish breeds), scroll horizontally across **6 calm worlds** and **14 Bold Kinetic-Bone breeds** (Fish 1 & Fish 2), toggle **Deep Sleep Rhodes**, **Deep Sea Waves**, or **Keep Screen On**, or tap **Set as Live Wallpaper**.
+          4. **Harmonious Deep Sleep Rhodes + Deep Sea Ocean Waves** (App mode, silent in Live Wallpaper): seamless, never-rushed 4-bar harmonic chord progressions (~58–64 BPM resting-heartbeat pace) tuned per biome with damped room reverb, braided with rolling stereo deep-ocean swells, subtle in-key tap notes, and Android Audio Focus.
+          5. **Reel-adapted flowing harmonic fish physics**: continuous braided figure-8 flow ribbons with velocity-coupled \`tanh()\` 3D horizontal turning, spine C-curve \`turnBend\`, frame-rate independent exponential smoothing (30/60/90/120 Hz), multi-harmonic live water waves, and zero abrupt flip-snapping.
+          6. **Floating Message in a Bottle**: a glowing corked glass bottle periodically bobs along the water surface — tap it to unfold one of **34 soul-safe short stories, awakening words, inspirations, motivations, comforting letters, or 8 minimalist vector Doodle Artworks** with a soft Rhodes chime.
+          7. Living ecosystem: occasional guests naturally visit your pond — **Janitor Fish** (grazes seabed slopes & climbs both glass walls cleanly inside frame), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, Minnows, Manta Ray, Crab, and Shrimp.
+          8. Gestures & Live Wallpaper: tap floating bottle to read, tap upper water to feed, tap lower pond for ripples, swipe left/right in the app to switch biomes; Live Wallpaper runs lockscreen-safe at steady 30 FPS (20 FPS Battery Saver, 0 FPS hidden) on a dedicated render thread.
 
           ### ESP32-32E Quick Upload (Single Merged File)
-          1. Download \`digital-aquarium-${TAG}-e32r40t-merged.bin\` and \`SHA256SUMS.txt\` below.
+          1. Download \`pixel-pond-${TAG}-e32r40t-merged.bin\` and \`SHA256SUMS.txt\` below.
           2. Connect your LAFVIN 4.0" ESP32-32E board via USB-C.
           3. Flash to offset \`0x0\`:
 
           \`\`\`bash
           esptool.py --chip esp32 --baud 921600 write_flash -z \\
-            0x0 digital-aquarium-${TAG}-e32r40t-merged.bin
+            0x0 pixel-pond-${TAG}-e32r40t-merged.bin
           \`\`\`
 
           *(Or flash in Chrome/Edge using a WebSerial ESP flasher at offset \`0x0\` with the \`-merged.bin\` file.)*
@@ -144,7 +144,7 @@ jobs:
           ### Controls on ESP32-32E Hardware
           - **Tap upper 40% of screen**: Drop glowing amber food pellets
           - **Tap lower tank**: Gentle water ripple
-          - **Swipe left / right**: Switch across all 6 themed aquariums
+          - **Swipe left / right**: Switch across all 6 calm worlds
           - **Vertical swipe along left edge**: Smooth anti-bleed brightness bar
           - **Short press \`BOOT\` (GPIO 0)**: Drop food (fallback before calibration)
           - **Hold \`BOOT\` (GPIO 0) for 3 seconds**: Interactive 4-corner touch calibration (saved to NVS)
@@ -161,12 +161,12 @@ jobs:
           EOF
 
           gh release create "${TAG}" \
-            dist/digital-aquarium-${TAG}-android.apk \
-            dist/digital-aquarium-${TAG}-e32r40t-merged.bin \
-            dist/digital-aquarium-${TAG}-e32r40t-firmware.bin \
-            dist/digital-aquarium-${TAG}-e32r40t-bootloader.bin \
-            dist/digital-aquarium-${TAG}-e32r40t-partitions.bin \
+            dist/pixel-pond-${TAG}-android.apk \
+            dist/pixel-pond-${TAG}-e32r40t-merged.bin \
+            dist/pixel-pond-${TAG}-e32r40t-firmware.bin \
+            dist/pixel-pond-${TAG}-e32r40t-bootloader.bin \
+            dist/pixel-pond-${TAG}-e32r40t-partitions.bin \
             dist/SHA256SUMS.txt \
-            --title "Digital Aquarium ${TAG} (Android High-DPI + ESP32-32E)" \
+            --title "Pixel Pond ${TAG} (Android High-DPI + ESP32-32E)" \
             --notes-file release_notes.md \
             ${PRERELEASE_FLAG}
