@@ -78,51 +78,172 @@ def get_comic_stage(stage_id: str = "classic_pond"):
     if stage_id in _STAGE_CACHE:
         return _STAGE_CACHE[stage_id].copy()
 
+    is_night = stage_id in ("neighborhood_night",)
     arr = np.zeros((H, W, 3), dtype=np.uint8)
     grad_h = int(H * 0.26)
     g = np.linspace(0.0, 1.0, grad_h)[:, None]
-    top = np.array((10, 22, 34), dtype=np.float32)[None, :]
+    top_rgb = (7, 14, 28) if is_night else (10, 22, 34)
+    top = np.array(top_rgb, dtype=np.float32)[None, :]
     arr[:grad_h, :, :] = (top * (1.0 - g) ** 1.25).astype(np.uint8)[:, None, :]
 
     img = Image.fromarray(arr, mode="RGB")
     d = ImageDraw.Draw(img)
 
     # Subtle glass tank edge lines so glass-wall BONKs feel tactile and physical!
-    d.line([(px(5), px(WATER_Y)), (px(5), px(WORLD_H - 34))], fill=(30, 62, 84), width=3)
-    d.line([(px(WORLD_W - 5), px(WATER_Y)), (px(WORLD_W - 5), px(WORLD_H - 34))], fill=(30, 62, 84), width=3)
+    edge_col = (24, 48, 72) if is_night else (30, 62, 84)
+    d.line([(px(5), px(WATER_Y)), (px(5), px(WORLD_H - 34))], fill=edge_col, width=3)
+    d.line([(px(WORLD_W - 5), px(WATER_Y)), (px(WORLD_W - 5), px(WORLD_H - 34))], fill=edge_col, width=3)
 
-    # Cozy minimalist crab rock on lower-right seabed
-    rock = [
-        (px(210), px(WORLD_H - 24)),
-        (px(222), px(WORLD_H - 68)),
-        (px(262), px(WORLD_H - 76)),
-        (px(292), px(WORLD_H - 58)),
-        (px(302), px(WORLD_H - 24)),
-    ]
-    d.polygon(rock, fill=(18, 28, 38), outline=(66, 108, 134))
-    draw_round_line(d, px(222), px(WORLD_H - 68), px(262), px(WORLD_H - 76), 3.5, (104, 158, 188))
+    if stage_id == "classic_pond":
+        # Original Episode 01 stage
+        rock = [
+            (px(210), px(WORLD_H - 24)),
+            (px(222), px(WORLD_H - 68)),
+            (px(262), px(WORLD_H - 76)),
+            (px(292), px(WORLD_H - 58)),
+            (px(302), px(WORLD_H - 24)),
+        ]
+        d.polygon(rock, fill=(18, 28, 38), outline=(66, 108, 134))
+        draw_round_line(d, px(222), px(WORLD_H - 68), px(262), px(WORLD_H - 76), 3.5, (104, 158, 188))
+        rock_l = [
+            (px(22), px(WORLD_H - 22)),
+            (px(36), px(WORLD_H - 52)),
+            (px(74), px(WORLD_H - 48)),
+            (px(86), px(WORLD_H - 22)),
+        ]
+        d.polygon(rock_l, fill=(14, 24, 34), outline=(52, 92, 114))
 
-    # Small counterweight pebble on left
-    rock_l = [
-        (px(22), px(WORLD_H - 22)),
-        (px(36), px(WORLD_H - 52)),
-        (px(74), px(WORLD_H - 48)),
-        (px(86), px(WORLD_H - 22)),
-    ]
-    d.polygon(rock_l, fill=(14, 24, 34), outline=(52, 92, 114))
-
-    # Contoured seabed
+    # Contoured seabed (clean foundation for anchor houses!)
     pts = [(0, H)]
     for i in range(41):
         xu = WORLD_W * (i / 40.0)
-        yu = WORLD_H - 32.0 - 8.0 * math.sin((i / 40.0) * math.pi)
+        yu = WORLD_H - 32.0 - 7.0 * math.sin((i / 40.0) * math.pi)
         pts.append((px(xu), px(yu)))
     pts.append((W, H))
-    d.polygon(pts, fill=(8, 16, 22))
-    d.line(pts[1:-1], fill=(56, 116, 144), width=4)
+    d.polygon(pts, fill=(6, 12, 18) if is_night else (8, 16, 22))
+    d.line(pts[1:-1], fill=(48, 96, 126) if is_night else (56, 116, 144), width=4)
 
     _STAGE_CACHE[stage_id] = img
     return img.copy()
+
+
+# ---------------------------------------------------------------------------
+# Iconic Anchor Locations (SpongeBob Conch Street / Krusty Krab / Mr. Bean Flat)
+# ---------------------------------------------------------------------------
+def draw_teacup_house(d, od, cx_u: float = 62.0, base_y_u: float = WORLD_H - 34.0, scale: float = 1.0, light_on: bool = True, shake_x: float = 0.0, t: float = 0.0):
+    """PIP'S TEACUP HOUSE — cozy sunken porcelain mug home with curved handle, chimney & glowing porthole."""
+    cx = px(cx_u + shake_x)
+    by = px(base_y_u)
+    w = px(44.0 * scale)
+    h = px(48.0 * scale)
+
+    # Curved porcelain mug handle on left side
+    hx0, hy0 = cx - w - px(18 * scale), by - h + px(8 * scale)
+    hx1, hy1 = cx - w + px(8 * scale), by - px(10 * scale)
+    d.arc((hx0, hy0, hx1, hy1), 90, 270, fill=(116, 224, 246), width=max(4, int(7 * scale)))
+
+    # Chimney pipe on roof
+    ch_x = cx + w * 0.42
+    d.rectangle((ch_x - px(5 * scale), by - h - px(16 * scale), ch_x + px(5 * scale), by - h + px(2 * scale)), fill=(16, 30, 42), outline=(92, 194, 222), width=3)
+
+    # Main mug body (slightly tapered cozy cup silhouette)
+    cup = [
+        (cx - w, by - h),
+        (cx + w, by - h),
+        (cx + w * 0.88, by),
+        (cx - w * 0.88, by),
+    ]
+    d.polygon(cup, fill=(14, 28, 40), outline=(104, 218, 242))
+    draw_round_line(d, cx - w - px(3 * scale), by - h, cx + w + px(3 * scale), by - h, 5.5 * scale, (168, 244, 255))
+
+    # Cute arched front door
+    dw, dh = px(11 * scale), px(20 * scale)
+    d.rounded_rectangle((cx - w * 0.46 - dw * 0.5, by - dh, cx - w * 0.46 + dw * 0.5, by + 2), radius=px(6 * scale), fill=(10, 18, 28), outline=(92, 198, 228), width=3)
+    d.ellipse((cx - w * 0.46 + dw * 0.14, by - dh * 0.52, cx - w * 0.46 + dw * 0.34, by - dh * 0.36), fill=(255, 224, 134))
+
+    # Cozy round porthole window (toggles warm glow ON/OFF!)
+    wx, wy = cx + w * 0.30, by - h * 0.54
+    wr = px(10.5 * scale)
+    if light_on:
+        od.ellipse((wx - wr * 2.2, wy - wr * 2.2, wx + wr * 2.2, wy + wr * 2.2), fill=(255, 214, 118, 42))
+        d.ellipse((wx - wr, wy - wr, wx + wr, wy + wr), fill=(255, 226, 138), outline=(168, 244, 255), width=3)
+    else:
+        d.ellipse((wx - wr, wy - wr, wx + wr, wy + wr), fill=(10, 18, 28), outline=(72, 132, 158), width=3)
+    # Cross window mullions
+    d.line([(wx - wr, wy), (wx + wr, wy)], fill=(24, 42, 56), width=2)
+    d.line([(wx, wy - wr), (wx, wy + wr)], fill=(24, 42, 56), width=2)
+
+
+def draw_bubba_rock(d, cx_u: float = 156.0, base_y_u: float = WORLD_H - 36.0, scale: float = 1.0, shake_x: float = 0.0, plug_pebble: bool = False):
+    """BUBBA'S COZY DOME ROCK — Patrick-style smooth boulder home with tiny top vent & arched door."""
+    cx = px(cx_u + shake_x)
+    by = px(base_y_u)
+    rx = px(40.0 * scale)
+    ry = px(36.0 * scale)
+
+    # Smooth rounded dome boulder
+    pts = [
+        (cx - rx, by),
+        (cx - rx * 0.88, by - ry * 0.65),
+        (cx - rx * 0.44, by - ry),
+        (cx + rx * 0.44, by - ry),
+        (cx + rx * 0.88, by - ry * 0.65),
+        (cx + rx, by),
+    ]
+    d.polygon(pts, fill=(26, 22, 18), outline=(176, 138, 86))
+    draw_round_line(d, cx - rx * 0.44, by - ry, cx + rx * 0.44, by - ry, 4.5 * scale, (238, 194, 124))
+
+    # Tiny cozy arched door
+    dw, dh = px(13 * scale), px(18 * scale)
+    d.rounded_rectangle((cx - dw * 0.5, by - dh, cx + dw * 0.5, by + 2), radius=px(7 * scale), fill=(12, 10, 8), outline=(212, 166, 98), width=3)
+
+    # Top snore vent / optional cork pebble
+    if plug_pebble:
+        pr = px(8.5 * scale)
+        d.ellipse((cx - pr, by - ry - pr * 1.1, cx + pr, by - ry + pr * 0.5), fill=(72, 92, 108), outline=(168, 206, 228), width=3)
+
+
+def draw_shell_cafe(d, od, cx_u: float = 256.0, base_y_u: float = WORLD_H - 34.0, scale: float = 1.0, sign_lit: bool = True, t: float = 0.0):
+    """CLACK'S SHELL CAFE ('THE CRUSTY SHELL') — Krusty-Krab-style sunken diner with neon Shell Sign!"""
+    cx = px(cx_u)
+    by = px(base_y_u)
+    w = px(48.0 * scale)
+    h = px(52.0 * scale)
+
+    # Wooden sunken-chest diner frame (arched barrel roof)
+    d.rounded_rectangle((cx - w, by - h, cx + w, by + 2), radius=px(18 * scale), fill=(26, 16, 16), outline=(224, 104, 88), width=4)
+    # Horizontal timber plank slats
+    for frac in (0.34, 0.66):
+        py = by - h * frac
+        d.line([(cx - w + 4, py), (cx + w - 4, py)], fill=(96, 46, 42), width=2)
+
+    # Serving counter window (wide & warm!)
+    cw, ch = px(32 * scale), px(20 * scale)
+    wy0 = by - h * 0.62
+    if sign_lit:
+        od.rectangle((cx - cw, wy0 - 6, cx + cw, wy0 + ch + 6), fill=(255, 196, 106, 26))
+    d.rounded_rectangle((cx - cw, wy0, cx + cw, wy0 + ch), radius=px(6 * scale), fill=(44, 28, 18) if sign_lit else (14, 10, 12), outline=(255, 178, 108), width=3)
+    # Counter sill ledge
+    draw_round_line(d, cx - cw - px(6 * scale), wy0 + ch, cx + cw + px(6 * scale), wy0 + ch, 5.0 * scale, (255, 148, 118))
+
+    # Iconic glowing Scallop Shell Sign perched on the Café roof!
+    sx, sy = cx, by - h - px(16 * scale)
+    sr = px(15 * scale)
+    if sign_lit:
+        pulse = 0.85 + 0.15 * math.sin(t * 3.5)
+        od.ellipse((sx - sr * 2.1, sy - sr * 1.9, sx + sr * 2.1, sy + sr * 1.7), fill=(255, 186, 98, int(46 * pulse)))
+    shell_col = (255, 214, 124) if sign_lit else (106, 78, 62)
+    d.pieslice((sx - sr, sy - sr, sx + sr, sy + sr), 190, 350, fill=(38, 22, 16), outline=shell_col, width=4)
+    for ang_deg in (225, 270, 315):
+        ang = math.radians(ang_deg)
+        d.line([(sx, sy + sr * 0.05), (sx + math.cos(ang) * sr * 0.9, sy + math.sin(ang) * sr * 0.9)], fill=shell_col, width=2)
+
+
+def draw_neighborhood(d, od, t: float, tea_light: bool = True, cafe_lit: bool = True, tea_shake: float = 0.0, rock_shake: float = 0.0, plug_pebble: bool = False):
+    """Draw the full recurring 3-landmark neighborhood street (Teacup House + Bubba's Rock + Shell Café)."""
+    draw_teacup_house(d, od, cx_u=58.0, base_y_u=WORLD_H - 34.0, scale=0.92, light_on=tea_light, shake_x=tea_shake, t=t)
+    draw_bubba_rock(d, cx_u=156.0, base_y_u=WORLD_H - 37.0, scale=0.92, shake_x=rock_shake, plug_pebble=plug_pebble)
+    draw_shell_cafe(d, od, cx_u=258.0, base_y_u=WORLD_H - 34.0, scale=0.92, sign_lit=cafe_lit, t=t)
 
 
 def draw_stage_water(d, t: float, splash_x: float = -1.0, splash_age: float = 99.0):
@@ -351,6 +472,176 @@ def draw_comic_crab(
 # ---------------------------------------------------------------------------
 # Zero-Word Visual Beat Cues (Comic Symbols, Speed Lines, Glass Bonk Shock)
 # ---------------------------------------------------------------------------
+def draw_comic_jelly(d, od, x_u: float, y_u: float, t: float, squash: float = 1.0, zap_glow: bool = False):
+    """ZAP — bouncy neon-pink Moon Jellyfish friend (SpongeBob Jellyfish Fields energy!)."""
+    cx, cy = px(x_u), px(y_u)
+    rx = px(22.0 / max(0.65, squash))
+    ry = px(16.0 * squash)
+    col = (255, 134, 224) if not zap_glow else (255, 244, 152)
+    hi = (255, 224, 248)
+
+    # Soft bioluminescent aura
+    od.ellipse((cx - rx * 1.9, cy - ry * 1.9, cx + rx * 1.9, cy + ry * 1.7), fill=(*col, 48 if not zap_glow else 95))
+
+    # Trailing wiggly ribbons
+    for ti, off in enumerate([-0.55, -0.18, 0.18, 0.55]):
+        pts = []
+        for s in range(7):
+            u = s / 6.0
+            tx = cx + rx * off + math.sin(t * 5.2 + ti * 1.3 + u * 3.8) * px(5.0 * u)
+            ty = cy + ry * 0.35 + u * px(28.0)
+            pts.append((tx, ty))
+        d.line(pts, fill=col if ti % 2 == 0 else hi, width=4)
+
+    # Bouncy dome bell
+    d.pieslice((cx - rx, cy - ry, cx + rx, cy + ry), 180, 360, fill=(42, 16, 44), outline=col, width=5)
+    d.line([(cx - rx, cy), (cx + rx, cy)], fill=col, width=4)
+
+    # Cute big joyful eyes on the dome!
+    for side in (-1, 1):
+        ex = cx + side * rx * 0.34
+        ey = cy - ry * 0.34
+        er = px(3.8)
+        d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=(250, 252, 255))
+        d.ellipse((ex - er * 0.45, ey - er * 0.45, ex + er * 0.45, ey + er * 0.45), fill=(8, 10, 14))
+
+
+def draw_comic_janitor(d, x_u: float, y_u: float, angle_deg: float = -90.0, phase: float = 0.0, stare_viewer: bool = False):
+    """SWIPE — deadpan Squidward-energy wall-cleaning Janitor Fish with flat unimpressed eye."""
+    cx, cy = px(x_u), px(y_u)
+    ang = math.radians(angle_deg)
+    ca, sa = math.cos(ang), math.sin(ang)
+    col = hex_rgb(0x74E0C4)
+    hi = hex_rgb(0xD8FFF4)
+    wag = math.sin(phase) * 3.5
+
+    def xf(lx, ly):
+        return cx + px(lx * ca - ly * sa), cy + px(lx * sa + ly * ca)
+
+    # Streamlined suction-cup body & wagging squeegee tail
+    draw_round_line(d, *xf(18, 0), *xf(-14, 0), 9.0, col)
+    draw_round_line(d, *xf(18, -6), *xf(18, 6), 5.5, hi)  # Squeegee suction nose!
+    draw_round_line(d, *xf(-14, 0), *xf(-28, -8 + wag), 5.5, col)
+    draw_round_line(d, *xf(-14, 0), *xf(-28, 8 + wag), 5.5, col)
+    for rx in (6, -2, -9):
+        draw_round_line(d, *xf(rx, -6), *xf(rx, 6), 4.0, hi)
+
+    # Deadpan half-lidded Squidward eye
+    ex, ey = xf(9, -3.5)
+    er = px(4.6)
+    d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=(246, 252, 255), outline=(10, 16, 20), width=2)
+    px_o = 0.0 if stare_viewer else er * 0.28
+    d.ellipse((ex + px_o - er * 0.4, ey - er * 0.4, ex + px_o + er * 0.4, ey + er * 0.4), fill=(6, 10, 14))
+    # Heavy flat unimpressed half-eyelid!
+    d.rectangle((ex - er - 1, ey - er - 1, ex + er + 1, ey - er * 0.12), fill=(0, 0, 0))
+    d.line([(ex - er * 1.15, ey - er * 0.12), (ex + er * 1.15, ey - er * 0.12)], fill=hi, width=3)
+
+
+def draw_comic_turtle(d, x_u: float, y_u: float, facing: float = 1.0, phase: float = 0.0):
+    """SHELLY — calm giant Sea Turtle acting as the neighborhood underwater city bus!"""
+    cx, cy = px(x_u), px(y_u)
+    f = 1.0 if facing >= 0 else -1.0
+    col = hex_rgb(0x64E6A2)
+    accent = hex_rgb(0x36A888)
+    hi = hex_rgb(0xD8FFE8)
+
+    # Smooth gliding flippers
+    fl = math.sin(phase) * 9.0
+    draw_round_line(d, cx + f * px(12), cy + px(8), cx + f * px(26), cy + px(18 + fl), 7.0, accent)
+    draw_round_line(d, cx - f * px(20), cy + px(8), cx - f * px(32), cy + px(15 - fl * 0.6), 5.8, accent)
+
+    # Large dome bus shell (plenty of cozy roof space for Bubba & Pip!)
+    d.pieslice((cx - px(38), cy - px(24), cx + px(38), cy + px(22)), 180, 360, fill=(14, 34, 28), outline=col, width=6)
+    d.line([(cx - px(38), cy + px(1)), (cx + px(38), cy + px(1))], fill=hi, width=4)
+    # Minimalist hexagonal shell ribs
+    for sx in (-16, 0, 16):
+        draw_round_line(d, cx + px(sx), cy - px(20), cx + px(sx * 1.25), cy - px(2), 3.2, accent)
+    # Little tail
+    draw_round_line(d, cx - f * px(37), cy - px(1), cx - f * px(47), cy + px(3), 4.5, col)
+
+    # Wise calm head & warm smiling eye
+    hx, hy = cx + f * px(46), cy - px(4)
+    d.ellipse((hx - px(11), hy - px(9), hx + px(11), hy + px(9)), fill=(16, 36, 30), outline=col, width=5)
+    ex, ey = hx + f * px(3), hy - px(2)
+    er = px(3.8)
+    d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=(248, 255, 250))
+    d.ellipse((ex + f * er * 0.25 - er * 0.45, ey - er * 0.45, ex + f * er * 0.25 + er * 0.45, ey + er * 0.45), fill=(8, 12, 10))
+
+
+def draw_chef_hat(d, x_u: float, y_u: float, facing: float = 1.0, scale: float = 1.0):
+    """Tiny SpongeBob-inspired white minimalist fry-cook toque perched on Pip's head."""
+    cx, cy = px(x_u + facing * 3.0), px(y_u - 18.0 * scale)
+    r = px(7.5 * scale)
+    d.rectangle((cx - r * 1.1, cy - r * 0.2, cx + r * 1.1, cy + r * 0.75), fill=(246, 250, 255), outline=(140, 210, 232), width=2)
+    for dx, dy, rr in [(-0.7, -0.55, 0.72), (0.0, -0.82, 0.82), (0.7, -0.55, 0.72)]:
+        d.ellipse((cx + r * dx - r * rr, cy + r * dy - r * rr, cx + r * dx + r * rr, cy + r * dy + r * rr), fill=(246, 250, 255))
+
+
+def draw_kelp_patty(od, x_u: float, y_u: float, angle: float = 0.0):
+    """Glowing golden Shell-Café burger patty prop."""
+    cx, cy = px(x_u), px(y_u)
+    od.ellipse((cx - 32, cy - 22, cx + 32, cy + 22), fill=(255, 206, 98, 52))
+    od.rounded_rectangle((cx - 20, cy - 11, cx + 20, cy + 11), radius=10, fill=(244, 178, 72, 255), outline=(255, 240, 192, 255), width=3)
+    od.line([(cx - 17, cy), (cx + 17, cy)], fill=(86, 218, 148, 255), width=5)
+
+
+def draw_shiny_coin(od, x_u: float, y_u: float, spin: float = 0.0):
+    """Gleaming gold coin prop for Clack's greed chase!"""
+    cx, cy = px(x_u), px(y_u)
+    rx = max(4.0, abs(math.cos(spin)) * 18.0)
+    ry = 18.0
+    od.ellipse((cx - 34, cy - 34, cx + 34, cy + 34), fill=(255, 224, 96, 56))
+    od.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=(255, 214, 72, 255), outline=(255, 250, 214, 255), width=3)
+
+
+def draw_crooked_kelp(d, x_u: float, base_y_u: float, bend_u: float, height_u: float = 56.0, squashed: float = 0.0):
+    """Hero prop for Ep 02: one infuriatingly springy kelp blade outside Pip's Teacup House!"""
+    h = height_u * (1.0 - squashed * 0.78)
+    bx, by = px(x_u), px(base_y_u)
+    mx, my = px(x_u + bend_u * 0.45), px(base_y_u - h * 0.5)
+    tx, ty = px(x_u + bend_u), px(base_y_u - h)
+    draw_round_line(d, bx, by, mx, my, 6.2, (62, 218, 152))
+    draw_round_line(d, mx, my, tx, ty, 5.2, (164, 255, 208))
+    # Cute tiny leaf tip
+    d.ellipse((tx - 9, ty - 9, tx + 9, ty + 9), fill=(164, 255, 208))
+
+
+def draw_giant_bubble(od, x_u: float, y_u: float, r_u: float, wobble: float = 0.0, square: bool = False):
+    cx, cy = px(x_u), px(y_u)
+    rx = px(r_u * (1.0 + math.sin(wobble) * 0.06))
+    ry = px(r_u * (1.0 - math.sin(wobble) * 0.06))
+    if square:
+        od.rounded_rectangle((cx - rx, cy - ry, cx + rx, cy + ry), radius=10, fill=(140, 232, 255, 36), outline=(186, 246, 255, 235), width=4)
+    else:
+        od.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=(140, 232, 255, 34), outline=(188, 246, 255, 238), width=4)
+        od.arc((cx - rx * 0.72, cy - ry * 0.72, cx + rx * 0.72, cy + ry * 0.72), 205, 255, fill=(255, 255, 255, 235), width=4)
+
+
+def draw_fairy_lights(od, pts_u, lit: float = 1.0, flicker_t: float = 0.0):
+    """Festive neighborhood string-lights draping between Teacup House, Bubba's Rock & Shell Café!"""
+    colors = [(255, 224, 118), (118, 242, 255), (255, 146, 178), (146, 255, 194)]
+    for seg in range(len(pts_u) - 1):
+        x0, y0 = pts_u[seg]
+        x1, y1 = pts_u[seg + 1]
+        wire = []
+        for s in range(13):
+            u = s / 12.0
+            wx = x0 * (1.0 - u) + x1 * u
+            wy = y0 * (1.0 - u) + y1 * u + math.sin(u * math.pi) * 18.0
+            wire.append((px(wx), px(wy)))
+        od.line(wire, fill=(104, 148, 172, 190), width=3)
+        for bi in (2, 4, 6, 8, 10):
+            bx, by = wire[bi]
+            cr, cg, cb = colors[(seg * 5 + bi) % len(colors)]
+            flk = 0.85 + 0.15 * math.sin(flicker_t * 5.0 + bi + seg * 2.0)
+            a = clamp01(lit * flk)
+            if a > 0.04:
+                od.ellipse((bx - 24, by - 24, bx + 24, by + 24), fill=(cr, cg, cb, int(68 * a)))
+                od.ellipse((bx - 8, by - 8, bx + 8, by + 8), fill=(cr, cg, cb, int(250 * a)))
+            else:
+                od.ellipse((bx - 6, by - 6, bx + 6, by + 6), fill=(48, 62, 74, 210))
+
+
 def draw_emote(od, x_u: float, y_u: float, kind: str, scale: float, t: float = 0.0):
     """Draw pure non-verbal comic beat symbols (!, ?, sparkle, anger, zzz, stars)."""
     if scale <= 0.02:
@@ -752,6 +1043,61 @@ class FoleyTimeline:
         tt = np.arange(int(0.025 * SR), dtype=np.float64) / SR
         sig = np.sin(2.0 * math.pi * 920.0 * tt) * np.exp(-160.0 * tt) * amp
         self._mix(t0, sig, pan)
+
+    def boing_spring(self, t0: float, base_f: float = 190.0, pan: float = 0.0, amp: float = 0.34):
+        """Elastic cartoon spring BOING (kelp snap, trampoline bounce, belly bounce!)."""
+        tt = np.arange(int(0.52 * SR), dtype=np.float64) / SR
+        freq = base_f + 120.0 * np.exp(-3.6 * tt) * np.sin(2.0 * math.pi * 13.0 * tt)
+        ph = 2.0 * math.pi * np.cumsum(freq) / SR
+        sig = np.sin(ph) * np.minimum(1.0, tt / 0.01) * np.exp(-5.0 * tt)
+        self._mix(t0, sig * amp, pan)
+
+    def zap_buzz(self, t0: float, dur: float = 0.34, pan: float = 0.0, amp: float = 0.30):
+        """Playful cartoon static electric BZZZT! (Zap the Jellyfish)."""
+        tt = np.arange(int(dur * SR), dtype=np.float64) / SR
+        saw = np.sign(np.sin(2.0 * math.pi * (145.0 + 45.0 * np.sin(2.0 * math.pi * 22.0 * tt)) * tt))
+        crackle = self.rng.standard_normal(len(tt)) * 0.45
+        env = np.minimum(1.0, tt / 0.015) * np.minimum(1.0, (dur - tt) / 0.04)
+        self._mix(t0, (saw * 0.45 + crackle) * env * amp, pan)
+
+    def snore_blub(self, t0: float, dur: float = 0.85, pan: float = 0.0, amp: float = 0.30):
+        """Deep comical underwater bubble-snore rumble!"""
+        tt = np.arange(int(dur * SR), dtype=np.float64) / SR
+        u = tt / dur
+        mod = 0.55 + 0.45 * np.sin(2.0 * math.pi * 16.0 * tt)
+        freq = 92.0 + 38.0 * np.sin(u * math.pi)
+        ph = 2.0 * math.pi * np.cumsum(freq) / SR
+        env = np.sin(u * math.pi) ** 0.85
+        self._mix(t0, np.sin(ph) * mod * env * amp, pan)
+
+    def bell_ding(self, t0: float, pan: float = 0.4, amp: float = 0.28):
+        """Bright Shell Café service-counter bell TING!"""
+        tt = np.arange(int(0.55 * SR), dtype=np.float64) / SR
+        sig = (np.sin(2.0 * math.pi * 2093.0 * tt) * 0.7 + np.sin(2.0 * math.pi * 4186.0 * tt) * 0.3) * np.exp(-7.5 * tt)
+        self._mix(t0, sig * amp, pan)
+
+    def coin_clink(self, t0: float, pan: float = 0.0, amp: float = 0.28):
+        """Crisp shiny gold coin metallic clink-ring!"""
+        tt = np.arange(int(0.26 * SR), dtype=np.float64) / SR
+        sig = (np.sin(2.0 * math.pi * 2640.0 * tt) * 0.65 + np.sin(2.0 * math.pi * 3960.0 * tt) * 0.35) * np.exp(-19.0 * tt)
+        self._mix(t0, sig * amp, pan)
+
+    def squeak_wipe(self, t0: float, pan: float = 0.0, amp: float = 0.22):
+        """Rubber squeegee window-wipe SQUEAK-SQUEAK!"""
+        for si, f0 in enumerate([1120.0, 1420.0]):
+            tt = np.arange(int(0.11 * SR), dtype=np.float64) / SR
+            freq = f0 * (1.0 + 0.32 * np.sin(tt / 0.11 * math.pi))
+            ph = 2.0 * math.pi * np.cumsum(freq) / SR
+            env = np.sin(tt / 0.11 * math.pi)
+            self._mix(t0 + si * 0.15, np.sin(ph) * env * amp, pan)
+
+    def bubble_pop_big(self, t0: float, pan: float = 0.0, amp: float = 0.42):
+        """Big satisfying cartoon POP! (giant bubble burst / champagne cork)."""
+        tt = np.arange(int(0.11 * SR), dtype=np.float64) / SR
+        freq = 160.0 * np.exp(12.0 * tt)
+        ph = 2.0 * math.pi * np.cumsum(freq) / SR
+        sig = (np.sin(ph) * np.exp(-38.0 * tt) + self.rng.standard_normal(len(tt)) * np.exp(-90.0 * tt) * 0.4)
+        self._mix(t0, sig * amp, pan)
 
     def write_wav(self, wav_path: Path):
         fi, fo = int(0.25 * SR), int(0.65 * SR)
