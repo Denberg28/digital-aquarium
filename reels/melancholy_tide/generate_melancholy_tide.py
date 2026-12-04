@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Generate Pixel Pond — 10-Episode Sequential Nocturne Series: "The Melancholy Tide"
-Output: reels/melancholy_tide/episode_01.mp4 .. episode_10.mp4
+Output: reels/melancholy_tide/Melancholy Tide - Episode 01.mp4 .. Melancholy Tide - Episode 10.mp4
 Format: 1080x1920 (9:16), 30 FPS, H.264 (yuv420p) + 44.1 kHz stereo AAC
 
 Original Literary & Visual Direction (Distinct from "Finding You"):
@@ -920,9 +920,9 @@ def build_episode(ep_num: int):
 
 def render_episode(ep_num: int):
     dur, rain, drop_rate, sw_a, sw_b, preview_t, frame_fn = build_episode(ep_num)
-    fname = f"episode_{ep_num:02d}.mp4"
+    fname = f"Melancholy Tide - Episode {ep_num:02d}.mp4"
     mp4_path = OUT_DIR / fname
-    wav_path = OUT_DIR / f"episode_{ep_num:02d}.wav"
+    wav_path = OUT_DIR / f"melancholy_tide_ep_{ep_num:02d}.wav"
 
     synthesize_pure_ocean_waves(
         wav_path, dur, rain=rain, droplet_rate=drop_rate,
@@ -946,7 +946,7 @@ def render_episode(ep_num: int):
         t = fi / float(FPS)
         img = frame_fn(t, dur)
         if fi == preview_idx:
-            img.save(PREVIEW_DIR / f"episode_{ep_num:02d}.jpg", quality=88)
+            img.save(PREVIEW_DIR / f"Melancholy Tide - Episode {ep_num:02d}.jpg", quality=88)
         proc.stdin.write(img.tobytes())
 
     proc.stdin.close()
