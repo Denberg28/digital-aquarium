@@ -7,6 +7,8 @@ Ready-to-upload **9:16 vertical (`1080×1920`, 30 FPS, H.264 `yuv420p`, 44.1 kHz
 > **10-Episode Nocturne Series — *The Melancholy Tide* (Pure Ocean Waves & Fireflies, Zero Music)**: Browse all 10 sequential episodes (`Melancholy Tide - Episode 01.mp4` – `Melancholy Tide - Episode 10.mp4`) inside [`melancholy_tide/`](melancholy_tide/README.md).
 >
 > **5-Episode Micro-Adventure — *Be Gentle With Yourself* (Hectic → Calm, Short Micro-Text, Zero Music)**: Browse all 5 sequential episodes (`Gentle With Yourself - Episode 01.mp4` – `Gentle With Yourself - Episode 05.mp4`) inside [`gentle_with_yourself/`](gentle_with_yourself/README.md).
+>
+> **Silent Physical Comedy Template — *TANK MATES* (Mr. Bean / Chaplin Slapstick, Zero Text, Zero Music)**: Sample Pilot [`Tank Mates - Episode 01.mp4`](tank_mates/Tank%20Mates%20-%20Episode%2001.mp4) & reusable engine inside [`tank_mates/`](tank_mates/README.md).
 
 ## Samples Included
 
