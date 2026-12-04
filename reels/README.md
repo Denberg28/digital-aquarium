@@ -3,6 +3,8 @@
 Ready-to-upload **9:16 vertical (`1080×1920`, 30 FPS, H.264 `yuv420p`, 44.1 kHz stereo AAC 192 kbps)** promotional & ambient video samples matching **Pixel Pond's** pure `#000000` OLED aesthetic, smooth non-flipping fish physics, living guests, floating Message in a Bottle + Doodle Art, and original **Deep Sleep Rhodes + Stereo Deep Sea Ocean Waves** soundtrack.
 
 > **20-Episode Mini-Series — *Finding You***: Browse all 20 connected episodes (`episode_01.mp4` – `episode_20.mp4`) and full storyboard inside [`finding_you/`](finding_you/README.md).
+>
+> **10-Episode Nocturne Series — *The Melancholy Tide* (Pure Ocean Waves & Fireflies, Zero Music)**: Browse all 10 sequential episodes (`episode_01.mp4` – `episode_10.mp4`) inside [`melancholy_tide/`](melancholy_tide/README.md).
 
 ## Samples Included
 
