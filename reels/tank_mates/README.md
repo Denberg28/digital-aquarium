@@ -21,11 +21,13 @@ Inspired by *Mr. Bean*, *Charlie Chaplin*, *The Three Stooges*, and *Pixar's Lux
 
 ---
 
-### Sample Pilot Included
-- [`Tank Mates - Episode 01.mp4`](Tank%20Mates%20-%20Episode%2001.mp4) — **The Last Pellet** (`20s`, `1080×1920`, 30 FPS, zero text narration, zero music)
-- Reusable template engine: [`comic_engine.py`](comic_engine.py)
-- Pilot episode script: [`episode_01_the_last_pellet.py`](episode_01_the_last_pellet.py)
+### Sample Pilots Included
+- [`Tank Mates - Episode 01.mp4`](Tank%20Mates%20-%20Episode%2001.mp4) — **The Last Pellet** (`20s`, `1080×1920`, 30 FPS — pure silent slapstick, zero text, zero music)
+- [`Tank Mates - Episode 02.mp4`](Tank%20Mates%20-%20Episode%2002.mp4) — **Do Fish Get Thirsty?** (`19s`, `1080×1920`, 30 FPS — **Innocent Speech-Bubble Comedy**, Peanuts / Calvin & Hobbes / Mr. Bean style, character-pitched bubble pops, zero music)
+- Reusable template engine: [`comic_engine.py`](comic_engine.py) (`draw_comic_fish`, `draw_comic_crab`, `draw_speech_bubble`, `draw_emote`, `FoleyTimeline`)
+- Episode scripts: [`episode_01_the_last_pellet.py`](episode_01_the_last_pellet.py), [`episode_02_do_fish_get_thirsty.py`](episode_02_do_fish_get_thirsty.py)
 
 ```bash
 python3 reels/tank_mates/episode_01_the_last_pellet.py
+python3 reels/tank_mates/episode_02_do_fish_get_thirsty.py
 ```

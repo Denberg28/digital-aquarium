@@ -35,6 +35,7 @@ surface_wave_y = base.surface_wave_y
 draw_round_line = base.draw_round_line
 
 F_STAMP = base.load_font(base.SANS_BOLD, 24)
+F_BUBBLE = base.load_font(base.SANS_BOLD, 34)
 
 
 # ---------------------------------------------------------------------------
@@ -473,6 +474,92 @@ def draw_speed_lines(od, x_u: float, y_u: float, facing: float, alpha: float):
         od.line([(x0, yy), (x1, yy)], fill=(185, 246, 255, a), width=4)
 
 
+def draw_speech_bubble(
+    od,
+    anchor_x_u: float,
+    anchor_y_u: float,
+    text: str,
+    scale: float,
+    speaker: str = "pip",   # "pip" (cyan), "bubba" (warm gold), "clack" (coral red)
+    thought: bool = False,
+    offset_x_u: float = 0.0,
+    offset_y_u: float = -44.0,
+):
+    """Crisp minimalist OLED comic-strip speech (or thought) bubble with elastic pop."""
+    if scale <= 0.03 or not text:
+        return
+    a = int(248 * clamp01(scale))
+    s = clamp01(scale) if scale < 1.0 else (1.0 + (scale - 1.0) * 0.45)
+
+    palettes = {
+        "pip": ((14, 24, 34), (96, 232, 255), (242, 250, 255)),
+        "bubba": ((28, 22, 14), (255, 202, 102), (255, 248, 232)),
+        "clack": ((32, 16, 18), (255, 118, 108), (255, 238, 234)),
+    }
+    bg_rgb, edge_rgb, tx_rgb = palettes.get(speaker, palettes["pip"])
+
+    lines = base.wrap_lines(od, text, F_BUBBLE, 540)
+    line_widths = []
+    line_heights = []
+    for ln in lines:
+        bb = od.textbbox((0, 0), ln, font=F_BUBBLE)
+        line_widths.append(bb[2] - bb[0])
+        line_heights.append(bb[3] - bb[1])
+
+    pad_x, pad_y = 32.0, 22.0
+    line_gap = 12.0
+    box_w = (max(line_widths) + pad_x * 2.0) * s
+    box_h = (sum(line_heights) + line_gap * max(0, len(lines) - 1) + pad_y * 2.0) * s
+
+    ax = px(anchor_x_u)
+    ay = px(anchor_y_u)
+    cx = ax + px(offset_x_u)
+    cy = ay + px(offset_y_u) - box_h * 0.5
+
+    # Keep bubble cleanly inside frame margins!
+    margin = 44.0
+    cx = max(margin + box_w * 0.5, min(W - margin - box_w * 0.5, cx))
+    cy = max(px(WATER_Y + 12.0) + box_h * 0.5, min(H - 180.0 - box_h * 0.5, cy))
+
+    x0, y0 = cx - box_w * 0.5, cy - box_h * 0.5
+    x1, y1 = cx + box_w * 0.5, cy + box_h * 0.5
+
+    bg_col = (*bg_rgb, int(236 * clamp01(scale)))
+    edge_col = (*edge_rgb, a)
+    tx_col = (*tx_rgb, a)
+
+    # Tail pointing neatly from bubble bottom toward speaker!
+    tx_base = max(x0 + 34.0, min(x1 - 34.0, ax))
+    tip_x = max(x0 - 28.0, min(x1 + 28.0, ax))
+    tip_y = min(ay - px(12.0), y1 + 36.0 * s)
+
+    if thought:
+        # Soft trailing thought dots
+        for frac, rr in [(0.35, 9.5 * s), (0.72, 6.0 * s)]:
+            dx = tx_base * (1.0 - frac) + tip_x * frac
+            dy = (y1 + 6.0) * (1.0 - frac) + tip_y * frac
+            od.ellipse((dx - rr, dy - rr, dx + rr, dy + rr), fill=bg_col, outline=edge_col, width=3)
+    else:
+        tail_pts = [(tx_base - 15.0 * s, y1 - 3.0), (tx_base + 15.0 * s, y1 - 3.0), (tip_x, max(y1 + 14.0, tip_y))]
+        od.polygon(tail_pts, fill=bg_col, outline=edge_col)
+
+    # Main crisp rounded comic speech capsule
+    rad = min(30.0 * s, box_h * 0.45)
+    od.rounded_rectangle((x0, y0, x1, y1), radius=rad, fill=bg_col, outline=edge_col, width=4)
+    if not thought:
+        # Seamless clean join masking top seam of triangle inside bubble
+        od.line([(tx_base - 12.0 * s, y1 - 1.0), (tx_base + 12.0 * s, y1 - 1.0)], fill=bg_col, width=6)
+
+    # Crisp centered comic dialogue text (only draw once bubble opened past 0.55 scale)
+    if scale > 0.52:
+        t_alpha = int(252 * clamp01((scale - 0.52) / 0.35))
+        total_th = sum(line_heights) + line_gap * max(0, len(lines) - 1)
+        ty = cy - total_th * 0.5 - 3.0
+        for ln, lw, lh in zip(lines, line_widths, line_heights):
+            od.text((cx - lw * 0.5, ty), ln, font=F_BUBBLE, fill=(*tx_rgb, t_alpha))
+            ty += lh + line_gap
+
+
 # ---------------------------------------------------------------------------
 # Pure Non-Musical Cartoon Physical Foley Synthesizer (Chaplin / Tom & Jerry!)
 # ---------------------------------------------------------------------------
@@ -536,6 +623,22 @@ class FoleyTimeline:
         phase = 2.0 * math.pi * np.cumsum(freq) / SR
         env = np.minimum(1.0, tt / 0.005) * np.exp(-48.0 * tt)
         self._mix(t0, np.sin(phase) * env * amp, pan)
+
+    def speech_pop(self, t0: float, speaker: str = "pip", syllables: int = 2, pan: float = 0.0, amp: float = 0.24):
+        """Adorable character-pitched comic speech-bubble mumble-pop (ZERO music, Animal-Crossing style)."""
+        if speaker == "clack":
+            for si in range(max(1, min(syllables, 2))):
+                self.snap_clamp(t0 + si * 0.11, pan=pan, amp=amp * 1.15)
+            return
+        base_f = 640.0 if speaker == "pip" else 310.0
+        for si in range(max(1, min(syllables, 3))):
+            st = t0 + si * (0.095 if speaker == "pip" else 0.13)
+            tt = np.arange(int(0.072 * SR), dtype=np.float64) / SR
+            f0 = base_f * (1.0 + 0.14 * ((si % 2) * 2 - 1))
+            freq = f0 * (1.0 + 0.42 * (tt / 0.072))
+            phase = 2.0 * math.pi * np.cumsum(freq) / SR
+            env = np.minimum(1.0, tt / 0.006) * np.exp(-44.0 * tt)
+            self._mix(st, np.sin(phase) * env * amp, pan)
 
     def tiptoe(self, t0: float, pitch: float = 310.0, pan: float = -0.25, amp: float = 0.22):
         """Muted Mr. Bean stealth pluck/tap."""
