@@ -64,16 +64,17 @@ void SerialCli::poll(aquarium::AquariumSim& sim, const aquarium::TouchFilter& to
 void SerialCli::printHelp() {
   Serial.println(F("Pixel Pond CLI commands:"));
   Serial.println(F("  status            - print firmware, tank, FPS, heap, fish, pellets, counters"));
-  Serial.println(F("  tank <0-5>        - switch aquarium (0=iwagumi, 1=koi, 2=reef, 3=bamboo, 4=abyssal, 5=amazon)"));
+  Serial.println(F("  tank <0-9>        - switch aquarium (0..5 classic, 6=pier, 7=torii, 8=ruins, 9=cliffs)"));
   Serial.println(F("  next              - advance to next aquarium biome (same as horizontal swipe)"));
   Serial.println(F("  feed [x]          - drop food cluster at optional X (default 240)"));
   Serial.println(F("  tap <x> <y>       - simulate water tap at (x, y)"));
   Serial.println(F("  bright <8-255>    - set PWM backlight brightness (also left-edge swipe)"));
   Serial.println(F("  cal               - run interactive 4-corner touch calibration"));
-  Serial.println(F("  unlock <0-13>     - unlock species locally (marketplace hook test)"));
-  Serial.println(F("  add <0-13>        - add unlocked species fish to tank"));
+  Serial.println(F("  unlock <0-19>     - unlock species locally (marketplace hook test)"));
+  Serial.println(F("  add <0-19>        - add unlocked species fish to tank"));
   Serial.println(F("  visit [0-2]       - summon passing visitor (0=minnows, 1=jelly, 2=manta)"));
   Serial.println(F("  crawl [0-1]       - summon bottom crawler (0=crab, 1=shrimp)"));
+  Serial.println(F("  fireflies         - summon a random glowing nocturnal firefly drift"));
   Serial.println(F("  baby              - hatch a distinct-color child fish between the couple"));
   Serial.println(F("  surface           - send a couple fish up to kiss the water surface & bubble"));
   Serial.println(F("  dance             - trigger a graceful couple reunion carousel dance"));
@@ -86,8 +87,8 @@ void SerialCli::printStatus(const aquarium::AquariumSim& sim,
                             uint32_t free_heap) {
   const aquarium::TankThemeDef& theme = aquarium::getTankThemeDef(sim.activeTank());
   Serial.printf("[status] ver=%s tank=%u(%s) fps=%lu.%lu heap=%lu fish=%u baby=%u shells=%u "
-                "visitors=%u crawler=%u pellets=%u bubbles=%u feeds=%lu eaten=%lu bright=%u "
-                "mask=0x%lX rejected_touch=%lu\n",
+                "visitors=%u crawler=%u fireflies=%u pellets=%u bubbles=%u feeds=%lu eaten=%lu "
+                "bright=%u mask=0x%lX rejected_touch=%lu\n",
                 AQUARIUM_VERSION,
                 static_cast<unsigned>(sim.activeTank()),
                 theme.slug,
@@ -99,6 +100,7 @@ void SerialCli::printStatus(const aquarium::AquariumSim& sim,
                 static_cast<unsigned>(sim.activeShellCount()),
                 static_cast<unsigned>(sim.activeVisitorCount()),
                 static_cast<unsigned>(sim.crawler().active ? 1 : 0),
+                static_cast<unsigned>(sim.activeFireflyCount()),
                 static_cast<unsigned>(sim.activePelletCount()),
                 static_cast<unsigned>(sim.activeBubbleCount()),
                 static_cast<unsigned long>(sim.totalFeeds()),
@@ -135,8 +137,14 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
       const aquarium::TankThemeDef& theme = aquarium::getTankThemeDef(sim.activeTank());
       Serial.printf("[cli] switched to tank %d (%s)\n", id, theme.display_name);
     } else {
-      Serial.println(F("[cli] usage: tank <0-5>"));
+      Serial.println(F("[cli] usage: tank <0-9>"));
     }
+    return;
+  }
+  if (std::strcmp(line, "fireflies") == 0) {
+    const uint8_t spawned = sim.triggerFireflies(0);
+    Serial.printf("[cli] summoned %u fireflies (active=%u)\n", static_cast<unsigned>(spawned),
+                  static_cast<unsigned>(sim.activeFireflyCount()));
     return;
   }
   if (std::strcmp(line, "cal") == 0) {
@@ -262,7 +270,7 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
       out_actions.request_save_now = true;
       Serial.printf("[cli] unlocked species %d\n", id);
     } else {
-      Serial.println(F("[cli] invalid species id (0-13)"));
+      Serial.println(F("[cli] invalid species id (0-19)"));
     }
     return;
   }
@@ -278,7 +286,7 @@ void SerialCli::handleLine(const char* line, aquarium::AquariumSim& sim,
         Serial.println(F("[cli] cannot add (species locked or tank full)"));
       }
     } else {
-      Serial.println(F("[cli] invalid species id (0-13)"));
+      Serial.println(F("[cli] invalid species id (0-19)"));
     }
     return;
   }

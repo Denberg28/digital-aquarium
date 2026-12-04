@@ -8,9 +8,9 @@ import org.junit.Test
 class AquariumEngineTest {
 
     @Test
-    fun catalogHasAllSixBiomesAndFourteenSpecies() {
-        assertEquals(6, AquariumCatalog.tankList.size)
-        assertEquals(14, AquariumCatalog.speciesList.size)
+    fun catalogHasAllTenBiomesAndTwentySpecies() {
+        assertEquals(10, AquariumCatalog.tankList.size)
+        assertEquals(20, AquariumCatalog.speciesList.size)
         for (biome in TankBiomeId.entries) {
             val theme = AquariumCatalog.getTank(biome)
             assertEquals(biome, theme.id)
@@ -32,16 +32,16 @@ class AquariumEngineTest {
         assertEquals(SpeciesId.REEF_CLOWN, engine.fishes[0].species)
         assertEquals(SpeciesId.REGAL_TANG, engine.fishes[1].species)
 
-        engine.setFishSpecies(0, SpeciesId.KOHAKU_KOI)
-        engine.setFishSpecies(1, SpeciesId.ROSE_BETTA)
+        engine.setFishSpecies(0, SpeciesId.ROYAL_EMBER_ANGEL)
+        engine.setFishSpecies(1, SpeciesId.SAPPHIRE_SWORDTAIL)
         assertTrue(engine.customPair)
-        assertEquals(SpeciesId.KOHAKU_KOI, engine.fishes[0].species)
-        assertEquals(SpeciesId.ROSE_BETTA, engine.fishes[1].species)
+        assertEquals(SpeciesId.ROYAL_EMBER_ANGEL, engine.fishes[0].species)
+        assertEquals(SpeciesId.SAPPHIRE_SWORDTAIL, engine.fishes[1].species)
 
         engine.selectTank(TankBiomeId.ABYSSAL_TRENCH, preserveCustomFish = true)
         assertEquals(TankBiomeId.ABYSSAL_TRENCH, engine.activeTank)
-        assertEquals(SpeciesId.KOHAKU_KOI, engine.fishes[0].species)
-        assertEquals(SpeciesId.ROSE_BETTA, engine.fishes[1].species)
+        assertEquals(SpeciesId.ROYAL_EMBER_ANGEL, engine.fishes[0].species)
+        assertEquals(SpeciesId.SAPPHIRE_SWORDTAIL, engine.fishes[1].species)
 
         engine.useNativePair()
         assertFalse(engine.customPair)
@@ -50,14 +50,51 @@ class AquariumEngineTest {
     }
 
     @Test
-    fun biomeSwipeWrapsCleanlyAcrossAllSixTanks() {
+    fun biomeSwipeWrapsCleanlyAcrossAllTenTanks() {
         val engine = AquariumEngine(seed = 77)
         engine.switchTankDelta(-1)
-        assertEquals(TankBiomeId.AMAZON_BLACKWATER, engine.activeTank)
+        assertEquals(TankBiomeId.COASTAL_CLIFFS, engine.activeTank)
         engine.switchTankDelta(1)
         assertEquals(TankBiomeId.IWAGUMI_NATURE, engine.activeTank)
-        repeat(6) { engine.switchTankDelta(1) }
+        repeat(10) { engine.switchTankDelta(1) }
         assertEquals(TankBiomeId.IWAGUMI_NATURE, engine.activeTank)
+    }
+
+    @Test
+    fun newNocturnalEnvironmentsNewBreedsAndRandomFirefliesRunCleanly() {
+        val engine = AquariumEngine(seed = 5150)
+        val synth = RhodesSynthCore(sampleRate = 24_000, seed = 999)
+        val pcm = ShortArray(4096)
+
+        val newBiomes = listOf(
+            TankBiomeId.MIDNIGHT_PIER,
+            TankBiomeId.TORII_SHRINE,
+            TankBiomeId.SUNKEN_RUINS,
+            TankBiomeId.COASTAL_CLIFFS,
+        )
+        for (biome in newBiomes) {
+            engine.selectTank(biome, preserveCustomFish = false)
+            synth.setBiome(biome, bloomChord = true)
+            synth.renderStereoPcm16(pcm, 2048)
+            assertTrue("Synth must produce non-silent audio for $biome", pcm.any { it.toInt() != 0 })
+
+            val spawned = engine.triggerFireflies(6)
+            assertEquals(6, spawned)
+            repeat(180) { engine.update(1f / 60f) }
+            for (ff in engine.fireflies) {
+                if (!ff.active) continue
+                assertTrue(ff.x.isFinite() && ff.y.isFinite())
+                assertTrue(ff.x in 8f..engine.worldW)
+                assertTrue(ff.y in 4f..engine.worldH)
+            }
+        }
+
+        // Portrait <-> Landscape resize keeps fireflies bounded and finite
+        engine.setWorldSize(320f, 711f, 34f)
+        repeat(30) { engine.update(1f / 60f) }
+        for (ff in engine.fireflies) {
+            if (ff.active) assertTrue(ff.x in 8f..312f && ff.y in 4f..700f)
+        }
     }
 
     @Test

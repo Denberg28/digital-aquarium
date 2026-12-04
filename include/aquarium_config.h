@@ -49,11 +49,13 @@ constexpr uint32_t COLOR_VISITOR_MANTA = 0x38D6FF;   // Crisp electric-aqua pass
 constexpr uint32_t COLOR_CRAWLER_CRAB = 0xFF6E7E;    // Vivid coral-pink floor crab
 constexpr uint32_t COLOR_CRAWLER_SHRIMP = 0xFFD466;  // Crisp golden glass shrimp
 constexpr uint32_t COLOR_MOTE = 0x286E8C;            // Subtle crisp floating water dust motes
+constexpr uint32_t COLOR_FIREFLY_GOLD = 0xFFDA78;    // Warm golden nocturnal firefly core
+constexpr uint32_t COLOR_FIREFLY_SILVER = 0xAFE8FF;  // Pale moonlit silver-aqua firefly core
 constexpr uint32_t COLOR_HUD_TRACK = 0x06131D;       // Subtle dark recessed brightness track
 constexpr uint32_t COLOR_HUD_BORDER = 0x1F5673;      // Crisp thin anti-bleed track outline
 constexpr uint32_t COLOR_HUD_FILL = 0x26D8FF;        // Crisp neon cyan brightness level bar
 
-// UI — Natural per-aquarium substrate contour (6 unique seabed profiles; precomputed to LUT in renderer)
+// UI — Natural per-aquarium substrate contour (10 unique seabed profiles; precomputed to LUT in renderer)
 inline int16_t floorSurfaceY(int16_t x, uint8_t tank_id = 0) {
   if (x < 0) x = 0;
   if (x >= TANK_WIDTH) x = TANK_WIDTH - 1;
@@ -86,6 +88,27 @@ inline int16_t floorSurfaceY(int16_t x, uint8_t tank_id = 0) {
       const float dl = (fx - 86.0f) * 0.0095f;
       const float rootbank = 10.0f / (1.0f + dl * dl);
       return static_cast<int16_t>(SUBSTRATE_TOP_Y + 2.0f - rootbank);
+    }
+    case 6: {  // Midnight Pier — gently sloped harbor seabed deeper away from wooden pilings
+      const float dl = (fx - 92.0f) * 0.010f;
+      const float pier_bank = 8.0f / (1.0f + dl * dl);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 2.0f - pier_bank);
+    }
+    case 7: {  // Torii Shrine — tranquil symmetrical mirror-pond basin
+      const float gentle = 6.0f * std::cos((fx - 240.0f) * 0.012f);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 2.0f + gentle * 0.5f);
+    }
+    case 8: {  // Sunken Ruins — stepped ancient temple stone floor
+      const float dl = (fx - 108.0f) * 0.013f;
+      const float dr = (fx - 372.0f) * 0.013f;
+      const float plinth = 10.0f / (1.0f + dl * dl) + 10.0f / (1.0f + dr * dr);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 3.0f - plinth);
+    }
+    case 9: {  // Coastal Cliffs — steep left cliff shelf sloping toward deep night sea
+      const float dl = (fx - 64.0f) * 0.011f;
+      const float dr = (fx - 420.0f) * 0.014f;
+      const float ledge = 15.0f / (1.0f + dl * dl) + 10.0f / (1.0f + dr * dr);
+      return static_cast<int16_t>(SUBSTRATE_TOP_Y + 5.0f - ledge);
     }
     case 0:
     default: {  // Iwagumi Nature — gentle mounds under stone clusters, open sandy center valley
@@ -163,6 +186,13 @@ constexpr uint8_t MAX_SEAWEED = 5;
 constexpr uint8_t MAX_VISITORS = 3;               // Up to 3 minnows in a tiny school, or 1 jelly/manta
 constexpr uint8_t MAX_SHELLS = 5;                 // Subtle neon seashells along tank floor
 constexpr uint8_t MAX_MOTES = 10;                 // Crisp floating plankton motes drifting with current
+constexpr uint8_t MAX_FIREFLIES = 8;              // Random nocturnal glowing fireflies (sky + water)
+
+// Simulation — Random nocturnal firefly drift waves (zero heap, soft fade-in/out bioluminescent sparks)
+constexpr float FIREFLY_WAVE_MIN_SEC = 16.0f;     // Min quiet gap between random firefly waves (sec)
+constexpr float FIREFLY_WAVE_MAX_SEC = 34.0f;     // Max quiet gap between random firefly waves (sec)
+constexpr float FIREFLY_STRAY_MIN_SEC = 6.0f;     // Occasional lone stray firefly between waves (sec)
+constexpr float FIREFLY_STRAY_MAX_SEC = 14.0f;
 
 // Simulation — Balanced couple independence, reunion carousels, growing child, and natural swim paces
 // Couple explores independently most of the time (~70%) and genuinely reconnects via carousels & parallel glides.

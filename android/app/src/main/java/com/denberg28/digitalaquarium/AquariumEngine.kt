@@ -236,6 +236,21 @@ class MoteEntity {
     var bright: Boolean = true
 }
 
+// Simulation — Random nocturnal bioluminescent firefly drifting softly across sky and water
+class FireflyEntity {
+    var active: Boolean = false
+    var warmGold: Boolean = true
+    var x: Float = 240f
+    var y: Float = 90f
+    var vx: Float = 4f
+    var vy: Float = -1.5f
+    var age: Float = 0f
+    var lifetime: Float = 10f
+    var blinkPhase: Float = 0f
+    var blinkSpeed: Float = 2f
+    var radius: Float = 2.0f
+}
+
 // Simulation — Pure-Kotlin high-DPI adaptive aquarium engine (zero per-frame heap allocations)
 class AquariumEngine(seed: Int = 0x51A92026) {
 
@@ -248,6 +263,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         const val MAX_VISITORS = 3
         const val MAX_SHELLS = 5
         const val MAX_MOTES = 14
+        const val MAX_FIREFLIES = 14
 
         const val FISH_PERSONAL_SPACE_U = 30f
         const val FISH_EAT_RADIUS_U = 19f
@@ -290,6 +306,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     val ripples: Array<RippleEntity> = Array(MAX_RIPPLES) { RippleEntity() }
     val seaweeds: Array<SeaweedEntity> = Array(MAX_SEAWEED) { SeaweedEntity() }
     val motes: Array<MoteEntity> = Array(MAX_MOTES) { MoteEntity() }
+    val fireflies: Array<FireflyEntity> = Array(MAX_FIREFLIES) { FireflyEntity() }
     val bottle: BottleEntity = BottleEntity()
 
     private var rngState: Int = if (seed == 0) 0x51A92026 else seed
@@ -303,6 +320,8 @@ class AquariumEngine(seed: Int = 0x51A92026) {
     private var visitorCooldownTimer: Float = 12f
     private var crawlerCooldownTimer: Float = 18f
     private var bottleCooldownTimer: Float = 8.5f
+    private var fireflyWaveTimer: Float = 2.4f
+    private var strayFireflyTimer: Float = 6.5f
     private var lastVisitorKindIdx: Int = -1
     private var lastCrawlerKindIdx: Int = -1
     private var shellRespawnTimer: Float = 14f
@@ -395,6 +414,11 @@ class AquariumEngine(seed: Int = 0x51A92026) {
             m.x = (m.x * sx).coerceIn(4f, worldW - 4f)
             m.y = (m.y * ry).coerceIn(waterSurfaceY + 12f, worldH - 36f)
         }
+        for (ff in fireflies) {
+            if (!ff.active) continue
+            ff.x = (ff.x * sx).coerceIn(10f, worldW - 10f)
+            ff.y = (ff.y * ry).coerceIn(6f, (worldH - 42f).coerceAtLeast(36f))
+        }
         for (v in visitors) {
             if (!v.active) continue
             v.x = (v.x * sx).coerceIn(-40f, worldW + 40f)
@@ -431,6 +455,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         for (b in bubbles) b.active = false
         for (r in ripples) r.active = false
         for (v in visitors) v.active = false
+        for (ff in fireflies) ff.active = false
         crawler.active = false
         bottle.active = false
         baby.active = false
@@ -445,6 +470,8 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         visitorCooldownTimer = randFloat(10f, 18f)
         crawlerCooldownTimer = randFloat(15f, 24f)
         bottleCooldownTimer = randFloat(7.5f, 12.5f)
+        fireflyWaveTimer = randFloat(1.8f, 3.6f)
+        strayFireflyTimer = randFloat(4.5f, 9.5f)
         tankBannerTimer = TANK_BANNER_HOLD_SEC + TANK_BANNER_FADE_SEC
     }
 
@@ -545,6 +572,9 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         for (p in pellets) {
             if (p.active && p.onFloor) p.y = floorY(p.x) - p.radius
         }
+        for (ff in fireflies) ff.active = false
+        fireflyWaveTimer = randFloat(1.5f, 3.0f)
+        strayFireflyTimer = randFloat(4.5f, 9.0f)
         tankBannerTimer = TANK_BANNER_HOLD_SEC + TANK_BANNER_FADE_SEC
     }
 
@@ -713,6 +743,36 @@ class AquariumEngine(seed: Int = 0x51A92026) {
 
     fun triggerCrawler(kind: CrawlerKind) = spawnCrawler(kind)
 
+    fun triggerFireflies(count: Int = 0): Int {
+        val target = if (count > 0) min(count, MAX_FIREFLIES) else randInt(5, MAX_FIREFLIES)
+        var spawned = 0
+        for (i in 0 until target) {
+            if (spawnFirefly()) spawned++
+        }
+        return spawned
+    }
+
+    private fun spawnFirefly(): Boolean {
+        for (ff in fireflies) {
+            if (ff.active) continue
+            ff.active = true
+            ff.warmGold = randFloat(0f, 1f) < 0.72f
+            ff.radius = randFloat(1.5f, 2.4f)
+            ff.x = randFloat(18f, (worldW - 18f).coerceAtLeast(24f))
+            ff.y = randFloat(8f, (worldH - 44f).coerceAtLeast(36f))
+            var vx = randFloat(-7.5f, 7.5f)
+            if (abs(vx) < 2.2f) vx = if (vx >= 0f) 2.5f else -2.5f
+            ff.vx = vx
+            ff.vy = randFloat(-3.2f, 2.2f)
+            ff.age = 0f
+            ff.lifetime = randFloat(6.5f, 14.0f)
+            ff.blinkPhase = randFloat(0f, 6.283f)
+            ff.blinkSpeed = randFloat(1.4f, 2.8f)
+            return true
+        }
+        return false
+    }
+
     fun update(dtRawSec: Float) {
         if (!dtRawSec.isFinite() || dtRawSec <= 0f) return
         val dt = dtRawSec.coerceIn(0.001f, 0.05f)
@@ -721,6 +781,7 @@ class AquariumEngine(seed: Int = 0x51A92026) {
 
         updateFloorCurrent(dt)
         updateMotes(dt)
+        updateFireflies(dt)
         updatePellets(dt)
         updateAmbientBubbles(dt)
         updateBubbles(dt)
@@ -732,6 +793,62 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         updateShells(dt)
         updateVisitors(dt)
         updateCrawler(dt)
+    }
+
+    private fun updateFireflies(dt: Float) {
+        val nocturnalWorld = activeTank == TankBiomeId.MIDNIGHT_PIER ||
+            activeTank == TankBiomeId.TORII_SHRINE ||
+            activeTank == TankBiomeId.SUNKEN_RUINS ||
+            activeTank == TankBiomeId.COASTAL_CLIFFS ||
+            activeTank == TankBiomeId.ZEN_KOI_POND ||
+            activeTank == TankBiomeId.BAMBOO_SANCTUARY
+        val cadenceMult = if (nocturnalWorld) 0.72f else 1.0f
+
+        fireflyWaveTimer -= dt
+        if (fireflyWaveTimer <= 0f) {
+            fireflyWaveTimer = randFloat(16f, 34f) * cadenceMult
+            triggerFireflies(randInt(5, MAX_FIREFLIES))
+        }
+
+        strayFireflyTimer -= dt
+        if (strayFireflyTimer <= 0f) {
+            strayFireflyTimer = randFloat(5.5f, 13.5f) * cadenceMult
+            var activeCount = 0
+            for (ff in fireflies) if (ff.active) activeCount++
+            if (activeCount < 4) spawnFirefly()
+        }
+
+        val maxY = (worldH - 38f).coerceAtLeast(36f)
+        for (ff in fireflies) {
+            if (!ff.active) continue
+            ff.age += dt
+            if (ff.age >= ff.lifetime) {
+                ff.active = false
+                continue
+            }
+            ff.blinkPhase += dt * ff.blinkSpeed
+            if (ff.blinkPhase > 6.2831855f) ff.blinkPhase -= 6.2831855f
+
+            val swayX = sin(ff.blinkPhase * 0.75f + ff.age * 0.45f) * 3.4f
+            val swayY = cos(ff.blinkPhase * 0.65f + ff.age * 0.55f) * 2.8f
+            ff.x += (ff.vx + swayX + floorCurrent * 2.5f) * dt
+            ff.y += (ff.vy + swayY) * dt
+
+            if (ff.x < 10f) {
+                ff.x = 10f
+                ff.vx = abs(ff.vx)
+            } else if (ff.x > worldW - 10f) {
+                ff.x = worldW - 10f
+                ff.vx = -abs(ff.vx)
+            }
+            if (ff.y < 6f) {
+                ff.y = 6f
+                ff.vy = abs(ff.vy)
+            } else if (ff.y > maxY) {
+                ff.y = maxY
+                ff.vy = -abs(ff.vy)
+            }
+        }
     }
 
     private fun spawnBottle() {
@@ -1326,8 +1443,9 @@ class AquariumEngine(seed: Int = 0x51A92026) {
                 tanh((f.vx / turnSoftness).toDouble()).toFloat()
             }
             val facingFollowRate = if (f.state == FishState.SEEK_FOOD || f.state == FishState.STARTLED) 8.2f else 6.0f
-            f.facingScale += (targetFacingScale - f.facingScale) * expSmooth(dt, facingFollowRate)
-            f.facingScale = f.facingScale.coerceIn(-1f, 1f)
+            val rawScaleDelta = (targetFacingScale - f.facingScale) * expSmooth(dt, facingFollowRate)
+            val maxScaleDelta = 7.5f * dt
+            f.facingScale = (f.facingScale + rawScaleDelta.coerceIn(-maxScaleDelta, maxScaleDelta)).coerceIn(-1f, 1f)
             if (f.facingScale > 0.35f) {
                 f.facing = 1
             } else if (f.facingScale < -0.35f) {
@@ -1466,7 +1584,9 @@ class AquariumEngine(seed: Int = 0x51A92026) {
         baby.y = (baby.y + baby.vy * dt).coerceIn(minSwimY(), maxSwimY())
 
         val bTargetScale = tanh((baby.vx / 11.5f).toDouble()).toFloat()
-        baby.facingScale = (baby.facingScale + (bTargetScale - baby.facingScale) * expSmooth(dt, 6.8f)).coerceIn(-1f, 1f)
+        val bRawScaleDelta = (bTargetScale - baby.facingScale) * expSmooth(dt, 6.8f)
+        val bMaxScaleDelta = 7.5f * dt
+        baby.facingScale = (baby.facingScale + bRawScaleDelta.coerceIn(-bMaxScaleDelta, bMaxScaleDelta)).coerceIn(-1f, 1f)
         if (baby.facingScale > 0.35f) baby.facing = 1 else if (baby.facingScale < -0.35f) baby.facing = -1
 
         val bMidTurn = (1f - abs(baby.facingScale)).coerceIn(0f, 1f)

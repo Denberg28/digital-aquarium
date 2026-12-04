@@ -95,6 +95,7 @@ class AquariumCanvasRenderer {
         drawPellets(canvas, engine)
         drawFishes(canvas, engine)
         drawBabyFish(canvas, engine)
+        drawFireflies(canvas, engine)
         drawTankBanner(canvas, engine, theme)
 
         canvas.restore()
@@ -373,7 +374,214 @@ class AquariumCanvasRenderer {
                 drawWoodBranch(canvas, rx - 62f, sy + 116f, rx - 86f, sy + 150f, 1.6f, rootCol, hiCol)
                 drawWoodBranch(canvas, rx - 24f, sy + 60f, rx + 6f, sy + 126f, 1.6f, rootCol, hiCol)
             }
+            TankBiomeId.MIDNIGHT_PIER -> {
+                // Sunken wooden harbor pier pilings, cross-bracing, swaying hanging lantern & crescent moon
+                val pilFill = 0xFF0B101E.toInt()
+                val pilEdge = theme.accentAColor
+                val pilHi = 0xFF7898C6.toInt()
+                val lanternCol = theme.accentBColor
+                val deckY = sy - 7f
+                val pierRight = min(w * 0.34f, 152f)
+                val p1 = pierRight * 0.20f
+                val p2 = pierRight * 0.52f
+                val p3 = pierRight * 0.84f
+                for (px in floatArrayOf(p1, p2, p3)) {
+                    val botY = engine.floorY(px) + 2f
+                    tempRect.set(px - 4.2f, deckY, px + 4.2f, botY)
+                    fillPaint.color = pilFill
+                    canvas.drawRect(tempRect, fillPaint)
+                    drawCrispLine(canvas, px - 4.2f, deckY, px - 4.2f, botY, 1.3f, pilHi)
+                    drawCrispLine(canvas, px + 4.2f, deckY, px + 4.2f, botY, 1.1f, pilEdge)
+                }
+                tempRect.set(0f, deckY - 3.5f, pierRight + 10f, deckY + 1.5f)
+                fillPaint.color = pilEdge
+                canvas.drawRect(tempRect, fillPaint)
+                drawCrispLine(canvas, 0f, deckY - 3.5f, pierRight + 10f, deckY - 3.5f, 1.35f, pilHi)
+                drawCrispLine(canvas, p1, sy + 24f, p2, sy + 62f, 1.4f, pilEdge)
+                drawCrispLine(canvas, p2, sy + 62f, p3, sy + 24f, 1.4f, pilEdge)
+
+                // Gently swaying hanging pier lantern + warm shimmer reflection
+                val sway = fastSin(engine.elapsedSec * 1.1f) * 1.6f
+                val lx = pierRight + 6f + sway
+                val ly = sy - 9f
+                drawCrispLine(canvas, p3, deckY - 3.5f, p3, deckY - 14f, 1.4f, pilHi)
+                drawCrispLine(canvas, p3, deckY - 14f, pierRight + 6f, deckY - 14f, 1.4f, pilHi)
+                drawCrispLine(canvas, pierRight + 6f, deckY - 14f, lx, ly - 4f, 1.0f, pilHi)
+                fillPaint.color = AquariumCatalog.withAlpha(lanternCol, 0.22f)
+                canvas.drawCircle(lx, ly, 16f, fillPaint)
+                fillPaint.color = AquariumCatalog.withAlpha(lanternCol, 0.42f)
+                canvas.drawCircle(lx, ly, 8.5f, fillPaint)
+                tempRect.set(lx - 3.6f, ly - 4.2f, lx + 3.6f, ly + 4.2f)
+                fillPaint.color = lanternCol
+                canvas.drawRoundRect(tempRect, 1.8f, 1.8f, fillPaint)
+                for (rIdx in 0..4) {
+                    val rw = 8.5f - rIdx * 1.3f
+                    val ry = sy + 5.5f + rIdx * 5.2f
+                    drawCrispLine(canvas, lx - rw, ry, lx + rw, ry, 1.15f, AquariumCatalog.withAlpha(lanternCol, 0.48f - rIdx * 0.08f))
+                }
+                drawCrescentMoon(canvas, w * 0.84f, max(9f, sy * 0.48f), 7.5f, 0xFFECE6D4.toInt(), theme.bgTopColor)
+            }
+            TankBiomeId.TORII_SHRINE -> {
+                // Iconic floating crimson Torii shrine gate standing in mirror water + drifting paper lantern
+                val gateFill = 0xFF4A1B20.toInt()
+                val gateHi = theme.accentAColor
+                val lanCol = theme.accentBColor
+                val cx = w * 0.50f
+                val span = min(w * 0.28f, 96f)
+                val topY = max(4f, sy - 26f)
+                for (tx in floatArrayOf(cx - span * 0.45f, cx + span * 0.45f)) {
+                    tempRect.set(tx - 3.6f, topY + 2f, tx + 3.6f, sy + 1f)
+                    fillPaint.color = gateFill
+                    canvas.drawRect(tempRect, fillPaint)
+                    strokePaint.color = gateHi
+                    strokePaint.strokeWidth = 1.1f
+                    canvas.drawRect(tempRect, strokePaint)
+                    // Submerged mirror-water pillar shadow
+                    tempRect.set(tx - 3.0f, sy + 2f, tx + 3.0f, sy + 36f)
+                    fillPaint.color = 0x552A1115.toInt()
+                    canvas.drawRect(tempRect, fillPaint)
+                }
+                tempRect.set(cx - span * 0.68f, topY, cx + span * 0.68f, topY + 4.2f)
+                fillPaint.color = gateFill
+                canvas.drawRect(tempRect, fillPaint)
+                strokePaint.color = gateHi
+                canvas.drawRect(tempRect, strokePaint)
+                tempRect.set(cx - span * 0.56f, topY + 9.5f, cx + span * 0.56f, topY + 12.6f)
+                fillPaint.color = gateHi
+                canvas.drawRect(tempRect, fillPaint)
+
+                // Warm floating paper lantern bobbing gently beneath Torii beams
+                val lx = cx + fastSin(engine.elapsedSec * 0.45f) * (span * 0.16f)
+                val ly = engine.surfaceWaveY(lx) - 3.8f
+                fillPaint.color = AquariumCatalog.withAlpha(lanCol, 0.24f)
+                canvas.drawCircle(lx, ly, 16f, fillPaint)
+                fillPaint.color = AquariumCatalog.withAlpha(lanCol, 0.48f)
+                canvas.drawCircle(lx, ly, 8f, fillPaint)
+                tempRect.set(lx - 4.4f, ly - 4.8f, lx + 4.4f, ly + 3.8f)
+                fillPaint.color = lanCol
+                canvas.drawRoundRect(tempRect, 2.0f, 2.0f, fillPaint)
+                for (rIdx in 0..4) {
+                    val rw = 9.5f - rIdx * 1.4f
+                    val ry = sy + 6f + rIdx * 5.2f
+                    drawCrispLine(canvas, lx - rw, ry, lx + rw, ry, 1.2f, AquariumCatalog.withAlpha(lanCol, 0.46f - rIdx * 0.08f))
+                }
+                drawCrescentMoon(canvas, w * 0.84f, max(9f, sy * 0.48f), 7.5f, 0xFFF6E6C6.toInt(), theme.bgTopColor)
+            }
+            TankBiomeId.SUNKEN_RUINS -> {
+                // Submerged ancient fluted temple columns & broken lintel architrave
+                val colFill = 0xFF0A1B18.toInt()
+                val colEdge = theme.accentAColor
+                val colHi = theme.accentBColor
+                val cols = arrayOf(
+                    floatArrayOf(0.14f, 0.44f, 1f),
+                    floatArrayOf(0.25f, 0.30f, 0f),
+                    floatArrayOf(0.75f, 0.32f, 0f),
+                    floatArrayOf(0.86f, 0.46f, 1f),
+                )
+                var firstTopY = 0f
+                for ((idx, c) in cols.withIndex()) {
+                    val cx = c[0] * w
+                    val botY = engine.floorY(cx) + 2f
+                    val topY = botY - (h - sy) * c[1]
+                    if (idx == 0) firstTopY = topY
+                    tempRect.set(cx - 8f, topY, cx + 8f, botY)
+                    fillPaint.color = colFill
+                    canvas.drawRect(tempRect, fillPaint)
+                    strokePaint.color = colEdge
+                    strokePaint.strokeWidth = 1.2f
+                    canvas.drawRect(tempRect, strokePaint)
+                    drawCrispLine(canvas, cx - 3f, topY + 4f, cx - 3f, botY - 4f, 0.9f, colHi)
+                    drawCrispLine(canvas, cx + 3f, topY + 4f, cx + 3f, botY - 4f, 0.9f, colHi)
+                    if (c[2] > 0.5f) {
+                        tempRect.set(cx - 12f, topY - 5f, cx + 12f, topY + 1f)
+                        fillPaint.color = colEdge
+                        canvas.drawRect(tempRect, fillPaint)
+                        drawCrispLine(canvas, cx - 12f, topY - 5f, cx + 12f, topY - 5f, 1.3f, colHi)
+                    }
+                }
+                drawCrispLine(canvas, w * 0.11f, firstTopY - 6f, w * 0.28f, firstTopY - 6f, 2.0f, colHi)
+                drawCrescentMoon(canvas, w * 0.82f, max(9f, sy * 0.48f), 7.2f, 0xFFE6F5EC.toInt(), theme.bgTopColor)
+            }
+            TankBiomeId.COASTAL_CLIFFS -> {
+                // Terraced basalt coastal stone cliffs on left + lonely lighthouse beacon on right + constellation sky
+                val cliffFill = 0xFF0B1222.toInt()
+                val cliffEdge = theme.accentAColor
+                val cliffHi = 0xFF7EA4D6.toInt()
+                val lightCol = theme.accentBColor
+
+                val cW = min(w * 0.22f, 92f)
+                tempPath.reset()
+                tempPath.moveTo(0f, sy + 1f)
+                tempPath.lineTo(0f, max(2f, sy - 20f))
+                tempPath.lineTo(cW * 0.56f, max(2f, sy - 20f))
+                tempPath.lineTo(cW * 0.64f, max(6f, sy - 11f))
+                tempPath.lineTo(cW * 0.94f, max(6f, sy - 11f))
+                tempPath.lineTo(cW, sy + 1f)
+                tempPath.lineTo(cW * 0.52f, h * 0.72f)
+                tempPath.lineTo(0f, h * 0.82f)
+                tempPath.close()
+                fillPaint.color = cliffFill
+                canvas.drawPath(tempPath, fillPaint)
+                drawCrispLine(canvas, 0f, max(2f, sy - 20f), cW * 0.56f, max(2f, sy - 20f), 1.4f, cliffHi)
+                drawCrispLine(canvas, cW * 0.64f, max(6f, sy - 11f), cW * 0.94f, max(6f, sy - 11f), 1.4f, cliffHi)
+                drawCrispLine(canvas, cW, sy + 1f, cW * 0.52f, h * 0.72f, 1.2f, cliffEdge)
+
+                // Lonely lighthouse silhouette on right cliff with slow breathing amber beam
+                val lhX = w * 0.88f
+                val pulse = 0.45f + 0.55f * (0.5f + 0.5f * fastSin(engine.elapsedSec * 0.85f))
+                tempPath.reset()
+                tempPath.moveTo(w * 0.78f, sy + 1f)
+                tempPath.lineTo(lhX - 10f, sy - 8f)
+                tempPath.lineTo(w, sy - 6f)
+                tempPath.lineTo(w, sy + 1f)
+                tempPath.close()
+                fillPaint.color = cliffEdge
+                canvas.drawPath(tempPath, fillPaint)
+                val lhTop = max(3f, sy - 24f)
+                tempRect.set(lhX - 3.2f, lhTop + 4f, lhX + 3.2f, sy - 7f)
+                fillPaint.color = cliffHi
+                canvas.drawRect(tempRect, fillPaint)
+                tempRect.set(lhX - 2.6f, lhTop, lhX + 2.6f, lhTop + 4.5f)
+                fillPaint.color = lightCol
+                canvas.drawRect(tempRect, fillPaint)
+                fillPaint.color = AquariumCatalog.withAlpha(lightCol, 0.25f * pulse)
+                canvas.drawCircle(lhX, lhTop + 2f, 14f, fillPaint)
+                tempPath.reset()
+                tempPath.moveTo(lhX - 2f, lhTop + 1f)
+                tempPath.lineTo(w * 0.24f, max(0f, lhTop - 10f))
+                tempPath.lineTo(w * 0.24f, lhTop + 14f)
+                tempPath.lineTo(lhX - 2f, lhTop + 4f)
+                tempPath.close()
+                fillPaint.color = AquariumCatalog.withAlpha(lightCol, 0.11f * pulse)
+                canvas.drawPath(tempPath, fillPaint)
+
+                // Subtle constellation stars connected by whisper lines across the midnight sky
+                val sx = floatArrayOf(w * 0.30f, w * 0.39f, w * 0.48f, w * 0.58f, w * 0.67f)
+                val syPts = floatArrayOf(sy * 0.42f, sy * 0.24f, sy * 0.50f, sy * 0.28f, sy * 0.46f)
+                strokePaint.color = AquariumCatalog.withAlpha(cliffHi, 0.35f)
+                strokePaint.strokeWidth = 0.75f
+                for (i in 0 until sx.lastIndex) {
+                    canvas.drawLine(sx[i], syPts[i], sx[i + 1], syPts[i + 1], strokePaint)
+                }
+                fillPaint.color = lightCol
+                for (i in sx.indices) {
+                    canvas.drawCircle(sx[i], syPts[i], 1.15f, fillPaint)
+                }
+            }
         }
+    }
+
+    private fun drawCrescentMoon(
+        canvas: Canvas,
+        cx: Float, cy: Float, r: Float,
+        moonCol: Int, skyBg: Int,
+    ) {
+        fillPaint.color = AquariumCatalog.withAlpha(moonCol, 0.14f)
+        canvas.drawCircle(cx, cy, r * 2.1f, fillPaint)
+        fillPaint.color = moonCol
+        canvas.drawCircle(cx, cy, r, fillPaint)
+        fillPaint.color = skyBg
+        canvas.drawCircle(cx + r * 0.40f, cy - r * 0.15f, r * 0.86f, fillPaint)
     }
 
     private fun drawWoodBranch(
@@ -609,6 +817,26 @@ class AquariumCanvasRenderer {
                     drawCrispLine(canvas, bx, by, bx - 4f, by - 22f, 1.5f, leafCol)
                     drawCrispLine(canvas, bx, by, bx + 5f, by - 20f, 1.5f, leafCol)
                     drawCrispLine(canvas, bx, by, bx + 13f, by - 14f, 1.5f, leafCol)
+                }
+            }
+            TankBiomeId.MIDNIGHT_PIER,
+            TankBiomeId.TORII_SHRINE,
+            TankBiomeId.SUNKEN_RUINS,
+            TankBiomeId.COASTAL_CLIFFS -> {
+                // Subtle low harbor stones / mossy plinth accents framing the seabed foreground
+                val edgeCol = theme.pebbleColor
+                val hiCol = theme.floraCoreColor
+                val stones = floatArrayOf(0.18f, 0.82f)
+                for (sf in stones) {
+                    val sx = sf * w
+                    val sy = engine.floorY(sx) + 2f
+                    tempRect.set(sx - 20f, sy - 7f, sx + 20f, sy + 7f)
+                    fillPaint.color = theme.substrateColor
+                    canvas.drawOval(tempRect, fillPaint)
+                    strokePaint.color = edgeCol
+                    strokePaint.strokeWidth = 1.2f
+                    canvas.drawOval(tempRect, strokePaint)
+                    drawCrispLine(canvas, sx - 9f, sy - 6f, sx + 7f, sy - 6f, 1.15f, AquariumCatalog.withAlpha(hiCol, 0.72f))
                 }
             }
         }
@@ -983,7 +1211,7 @@ class AquariumCanvasRenderer {
         if (!baby.active) return
         val parentDef = AquariumCatalog.getSpecies(engine.fishes[0].species)
         val bodyLen = 58f * baby.scale
-        val bodyH = (if (parentDef.breedStyle == FishBreedStyle.AMAZON_DISCUS) 28f else 22f) * baby.scale
+        val bodyH = (if (parentDef.breedStyle == FishBreedStyle.AMAZON_DISCUS || parentDef.breedStyle == FishBreedStyle.ROYAL_ANGEL) 28f else 22f) * baby.scale
         val pal = AquariumCatalog.babyPalettes[baby.colorIndex % AquariumCatalog.babyPalettes.size]
         val ribs = if (baby.scale < 0.50f) 2 else 3
         val strokeR = max(AquariumCatalog.STROKE_FINE_U, min(AquariumCatalog.STROKE_MEDIUM_U, baby.scale * AquariumCatalog.STROKE_HERO_U))
@@ -992,6 +1220,33 @@ class AquariumCanvasRenderer {
             bodyLen, bodyH, ribs, strokeR, parentDef.breedStyle,
             pal.coreColor, pal.accentColor, pal.accentColor, baby.glowBoost
         )
+    }
+
+    // UI — Random nocturnal bioluminescent fireflies drifting softly above and beneath the water
+    private fun drawFireflies(canvas: Canvas, engine: AquariumEngine) {
+        val haloScale = if (wallpaperPowerSave) 0.72f else 1.0f
+        for (ff in engine.fireflies) {
+            if (!ff.active) continue
+            val env = when {
+                ff.age < 1.4f -> ff.age / 1.4f
+                ff.age > ff.lifetime - 1.8f -> max(0f, (ff.lifetime - ff.age) / 1.8f)
+                else -> 1f
+            }
+            val s = 0.5f + 0.5f * fastSin(ff.blinkPhase)
+            val glow = env * (0.28f + 0.72f * s * s)
+            if (glow <= 0.03f) continue
+
+            val baseRgb = if (ff.warmGold) AquariumCatalog.COLOR_FIREFLY_GOLD else AquariumCatalog.COLOR_FIREFLY_SILVER
+            val r = ff.radius
+            fillPaint.color = AquariumCatalog.withAlpha(baseRgb, glow * 0.14f * haloScale)
+            canvas.drawCircle(ff.x, ff.y, r * 4.6f, fillPaint)
+            fillPaint.color = AquariumCatalog.withAlpha(baseRgb, glow * 0.34f * haloScale)
+            canvas.drawCircle(ff.x, ff.y, r * 2.3f, fillPaint)
+            fillPaint.color = AquariumCatalog.withAlpha(baseRgb, glow * 0.88f)
+            canvas.drawCircle(ff.x, ff.y, r * 1.05f, fillPaint)
+            fillPaint.color = AquariumCatalog.withAlpha(0xFFFFFFFF.toInt(), glow * 0.92f)
+            canvas.drawCircle(ff.x, ff.y, r * 0.48f, fillPaint)
+        }
     }
 
     private fun drawStandardBoneFish(
@@ -1028,6 +1283,43 @@ class AquariumCanvasRenderer {
             return swim + cArc
         }
 
+        // Regal diamond silhouette: Royal Angelfish with sweeping dorsal & ventral crescent streamers
+        if (breed == FishBreedStyle.ROYAL_ANGEL) {
+            val sway = fastSin(swimPhase) * 3.4f * scale + turnBend * 0.35f * scale
+            val sway2 = fastSin(swimPhase - 1.2f) * 5.2f * scale + turnBend * 0.65f * scale
+            val nx = halfLen * 0.96f
+            val tx = -halfLen * 0.86f
+            val topY = -halfH * 0.95f
+            val botY = halfH * 0.95f
+            boneStroke(nx, 0f, halfLen * 0.08f, topY, strokeW, coreCol)
+            boneStroke(halfLen * 0.08f, topY, tx, 0f, strokeW, coreCol)
+            boneStroke(nx, 0f, halfLen * 0.08f, botY, strokeW, coreCol)
+            boneStroke(halfLen * 0.08f, botY, tx, 0f, strokeW, coreCol)
+            // Vertical zebra-gold body stripes
+            boneStroke(halfLen * 0.26f, -halfH * 0.68f, halfLen * 0.26f, halfH * 0.68f, fineW, secCol)
+            boneStroke(-halfLen * 0.14f, -halfH * 0.72f, -halfLen * 0.14f, halfH * 0.72f, fineW, accentArgb)
+            boneStroke(-halfLen * 0.48f, -halfH * 0.44f, -halfLen * 0.48f, halfH * 0.44f, fineW, secCol)
+            // Sweeping crescent dorsal & ventral streamers
+            boneStroke(halfLen * 0.08f, topY, -halfLen * 0.68f, -halfH * 1.75f + sway * 0.5f, strokeW * 0.82f, secCol)
+            boneStroke(-halfLen * 0.68f, -halfH * 1.75f + sway * 0.5f, -halfLen * 1.22f, -halfH * 1.98f + sway2, fineW, accentArgb)
+            boneStroke(halfLen * 0.08f, botY, -halfLen * 0.68f, halfH * 1.75f - sway * 0.5f, strokeW * 0.82f, secCol)
+            boneStroke(-halfLen * 0.68f, halfH * 1.75f - sway * 0.5f, -halfLen * 1.22f, halfH * 1.98f - sway2, fineW, accentArgb)
+            // Flowing veil tail
+            boneStroke(tx, 0f, -halfLen * 1.42f, -halfH * 0.52f + sway, fineW, coreCol)
+            boneStroke(tx, 0f, -halfLen * 1.32f, sway * 0.6f, fineW * 0.85f, accentArgb)
+            boneStroke(tx, 0f, -halfLen * 1.42f, halfH * 0.52f + sway, fineW, coreCol)
+            val ex = toX(halfLen * 0.52f, -halfH * 0.16f)
+            val ey = toY(halfLen * 0.52f, -halfH * 0.16f)
+            val er = if (bodyHeightU >= 20f) 3.4f else 2.2f
+            fillPaint.color = accentArgb
+            canvas.drawCircle(ex, ey, er, fillPaint)
+            if (er >= 2.6f) {
+                fillPaint.color = AquariumCatalog.COLOR_BG_BOTTOM
+                canvas.drawCircle(ex, ey, er - 1.6f, fillPaint)
+            }
+            return
+        }
+
         val noseY = spineWave(0f)
         val noseX = halfLen
         val browX = halfLen * if (breed == FishBreedStyle.AMAZON_DISCUS) 0.54f else 0.60f
@@ -1049,6 +1341,10 @@ class AquariumCanvasRenderer {
             boneStroke(stemMidX, stemMidY, lureX, lureY, fineW, secCol)
             fillPaint.color = accentArgb
             canvas.drawCircle(toX(lureX, lureY), toY(lureX, lureY), 2.8f * scale, fillPaint)
+        } else if (breed == FishBreedStyle.SWORDTAIL) {
+            val bannerSway = fastSin(swimPhase - 1.1f) * 2.0f * scale
+            boneStroke(halfLen * 0.16f, spineWave(0.28f) - halfH * 0.88f, -halfLen * 0.34f, spineWave(0.54f) - halfH * 1.75f + bannerSway, fineW, secCol)
+            boneStroke(-halfLen * 0.34f, spineWave(0.54f) - halfH * 1.75f + bannerSway, -halfLen * 0.62f, spineWave(0.70f) - halfH * 0.72f, fineW * 0.9f, accentArgb)
         }
 
         val ribFrontX = halfLen * 0.12f
@@ -1069,6 +1365,7 @@ class AquariumCanvasRenderer {
             val ribCol = if (
                 (breed == FishBreedStyle.ROYAL_KOI && r == 1) ||
                 (breed == FishBreedStyle.REEF_CLOWN && r == 1) ||
+                (breed == FishBreedStyle.SWORDTAIL && r == 1) ||
                 (breed == FishBreedStyle.AMAZON_DISCUS && (r and 1) == 1)
             ) secCol else coreCol
             boneStroke(rx - curveDx + tiltDx, wy - rh, rx, wy, strokeW, ribCol)
@@ -1086,6 +1383,13 @@ class AquariumCanvasRenderer {
             boneStroke(collarX, collarY, veilX - 3.0f * scale, forkTipY + silkWave * 0.6f, fineW, secCol)
             boneStroke(collarX, collarY, veilX, forkTipY + veilH - silkWave, strokeW * 0.88f, coreCol)
             boneStroke(halfLen * 0.05f, spineWave(0.32f) - halfH * 1.05f, -halfLen * 0.62f, collarY - halfH * 1.15f, fineW, secCol)
+        } else if (breed == FishBreedStyle.SWORDTAIL) {
+            val swordWave = fastSin(swimPhase - 3.8f) * 4.5f * scale
+            val forkX = -halfLen * 1.12f
+            val forkH = halfH * 0.85f
+            boneStroke(collarX, collarY, forkX, forkTipY - forkH, strokeW, coreCol)
+            boneStroke(collarX, collarY, forkX, forkTipY + forkH * 0.85f, strokeW, secCol)
+            boneStroke(forkX, forkTipY + forkH * 0.85f, -halfLen * 1.82f, forkTipY + forkH + swordWave, fineW, accentArgb)
         } else {
             val forkTipX = -halfLen * if (breed == FishBreedStyle.ROYAL_KOI) 1.16f else 1.08f
             val forkH = halfH * if (breed == FishBreedStyle.AMAZON_DISCUS) 0.72f else 0.88f
@@ -1130,7 +1434,7 @@ class AquariumCanvasRenderer {
         canvas.drawText(theme.displayName.uppercase(), cx, top + 14.5f, textPaint)
 
         val activeIdx = engine.activeTank.id
-        val dotSpacing = 11f
+        val dotSpacing = 9.5f
         val startX = cx - (AquariumCatalog.tankList.size - 1) * dotSpacing * 0.5f
         val dotY = top + 24.5f
         for (i in AquariumCatalog.tankList.indices) {

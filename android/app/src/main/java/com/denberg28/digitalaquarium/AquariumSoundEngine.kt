@@ -108,6 +108,50 @@ class RhodesSynthCore(
             ),
             chimeHz = floatArrayOf(523.25f, 659.25f, 783.99f),
         ),
+        // Midnight Pier — Em9 -> Cmaj9 -> Am9 -> Bsus4 (quiet lantern-lit harbor nocturne)
+        TankBiomeId.MIDNIGHT_PIER to BiomeMusic(
+            beatSec = 1.04f,
+            bars = arrayOf(
+                ChordBar(164.81f, 123.47f, floatArrayOf(246.94f, 293.66f, 329.63f, 369.99f, 493.88f, 587.33f)),
+                ChordBar(130.81f, 196.00f, floatArrayOf(246.94f, 293.66f, 329.63f, 392.00f, 493.88f, 523.25f)),
+                ChordBar(110.00f, 164.81f, floatArrayOf(246.94f, 261.63f, 329.63f, 392.00f, 440.00f, 493.88f)),
+                ChordBar(123.47f, 185.00f, floatArrayOf(246.94f, 293.66f, 329.63f, 369.99f, 493.88f, 587.33f)),
+            ),
+            chimeHz = floatArrayOf(493.88f, 587.33f, 739.99f),
+        ),
+        // Torii Shrine — Bm9 -> Gmaj9 -> Dmaj9 -> Asus4 (serene crimson mirror-water meditation)
+        TankBiomeId.TORII_SHRINE to BiomeMusic(
+            beatSec = 1.02f,
+            bars = arrayOf(
+                ChordBar(123.47f, 185.00f, floatArrayOf(246.94f, 277.18f, 293.66f, 369.99f, 440.00f, 554.37f)),
+                ChordBar(196.00f, 146.83f, floatArrayOf(246.94f, 293.66f, 369.99f, 440.00f, 493.88f, 587.33f)),
+                ChordBar(146.83f, 220.00f, floatArrayOf(277.18f, 293.66f, 369.99f, 440.00f, 554.37f, 659.25f)),
+                ChordBar(110.00f, 164.81f, floatArrayOf(246.94f, 293.66f, 329.63f, 440.00f, 493.88f, 587.33f)),
+            ),
+            chimeHz = floatArrayOf(554.37f, 659.25f, 880.00f),
+        ),
+        // Sunken Ruins — Dm9 -> Bbmaj9 -> Gm9 -> Asus4 (ancient emerald stillness)
+        TankBiomeId.SUNKEN_RUINS to BiomeMusic(
+            beatSec = 1.03f,
+            bars = arrayOf(
+                ChordBar(146.83f, 220.00f, floatArrayOf(261.63f, 293.66f, 329.63f, 349.23f, 440.00f, 523.25f)),
+                ChordBar(116.54f, 174.61f, floatArrayOf(261.63f, 293.66f, 349.23f, 440.00f, 466.16f, 587.33f)),
+                ChordBar(196.00f, 146.83f, floatArrayOf(233.08f, 293.66f, 349.23f, 392.00f, 440.00f, 523.25f)),
+                ChordBar(110.00f, 164.81f, floatArrayOf(261.63f, 293.66f, 329.63f, 440.00f, 523.25f, 587.33f)),
+            ),
+            chimeHz = floatArrayOf(523.25f, 587.33f, 698.46f),
+        ),
+        // Coastal Cliffs — F#m9 -> Dmaj9 -> Bm9 -> C#m7 (wide starry ocean horizon)
+        TankBiomeId.COASTAL_CLIFFS to BiomeMusic(
+            beatSec = 1.05f,
+            bars = arrayOf(
+                ChordBar(185.00f, 138.59f, floatArrayOf(246.94f, 277.18f, 329.63f, 369.99f, 440.00f, 554.37f)),
+                ChordBar(146.83f, 220.00f, floatArrayOf(277.18f, 293.66f, 329.63f, 369.99f, 440.00f, 554.37f)),
+                ChordBar(123.47f, 185.00f, floatArrayOf(246.94f, 277.18f, 293.66f, 369.99f, 440.00f, 493.88f)),
+                ChordBar(138.59f, 207.65f, floatArrayOf(246.94f, 277.18f, 329.63f, 415.30f, 493.88f, 554.37f)),
+            ),
+            chimeHz = floatArrayOf(554.37f, 659.25f, 739.99f),
+        ),
     )
 
     // 4 gentle melodic phrasing contours (indices into each bar's 6 consonant melody tones)

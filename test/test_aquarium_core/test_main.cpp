@@ -707,6 +707,77 @@ void test_security_v1_migration_and_touch_cal_crc() {
   TEST_ASSERT_FALSE(isTouchCalRecordValid(makeTouchCalRecord(overflow_cal)));
 }
 
+// Behavior — 10 biomes, 20 species (RoyalAngel & Swordtail), v2 upgrade compatibility & random fireflies
+void test_new_biomes_new_breeds_and_random_fireflies() {
+  TEST_ASSERT_EQUAL_UINT32(10u, static_cast<uint32_t>(kTankCount));
+  TEST_ASSERT_EQUAL_UINT32(20u, static_cast<uint32_t>(kSpeciesCount));
+
+  AquariumSim sim;
+  sim.init(778899u, 150);
+
+  // Verify the 4 new Melancholy Tide environments and their native pairs
+  TEST_ASSERT_TRUE(sim.setTank(TankBiomeId::MidnightPier, true));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(SpeciesId::RoyalEmberAngel),
+                          static_cast<uint8_t>(sim.fishes()[0].species));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(FishBreedStyle::RoyalAngel),
+                          static_cast<uint8_t>(getSpeciesDef(sim.fishes()[0].species).breed_style));
+
+  TEST_ASSERT_TRUE(sim.setTank(TankBiomeId::SunkenRuins, true));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(SpeciesId::SapphireSwordtail),
+                          static_cast<uint8_t>(sim.fishes()[0].species));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(FishBreedStyle::Swordtail),
+                          static_cast<uint8_t>(getSpeciesDef(sim.fishes()[0].species).breed_style));
+
+  TEST_ASSERT_TRUE(sim.setTank(TankBiomeId::ToriiShrine, true));
+  TEST_ASSERT_TRUE(sim.setTank(TankBiomeId::CoastalCliffs, true));
+
+  // Verify manual + organic random firefly effect spawns, stays bounded, marks dirty tiles, and fades out
+  TEST_ASSERT_EQUAL_UINT8(0u, sim.activeFireflyCount());
+  const uint8_t spawned = sim.triggerFireflies(5);
+  TEST_ASSERT_EQUAL_UINT8(5u, spawned);
+  TEST_ASSERT_EQUAL_UINT8(5u, sim.activeFireflyCount());
+
+  uint16_t tiles[config::TILE_ROWS]{};
+  sim.computeDirtyTiles(tiles, false, false);
+  bool any_dirty = false;
+  for (uint8_t r = 0; r < config::TILE_ROWS; ++r) {
+    if (tiles[r] != 0u) any_dirty = true;
+  }
+  TEST_ASSERT_TRUE(any_dirty);
+
+  // Step 16 seconds: fireflies move inside tank bounds and new random waves/strays keep arriving safely
+  for (int f = 0; f < 480; ++f) {
+    sim.step(33);
+    for (uint8_t i = 0; i < config::MAX_FIREFLIES; ++i) {
+      const Firefly& ff = sim.fireflies()[i];
+      if (!ff.active) continue;
+      TEST_ASSERT_TRUE(ff.x >= 8.0f && ff.x <= static_cast<float>(config::TANK_WIDTH - 8));
+      TEST_ASSERT_TRUE(ff.y >= 4.0f && ff.y <= static_cast<float>(config::SUBSTRATE_TOP_Y));
+    }
+  }
+  TEST_ASSERT_TRUE(sim.activeFireflyCount() <= config::MAX_FIREFLIES);
+
+  // Verify pre-rc.15 legacy v2 save (with only old starter bits) loads cleanly without losing progress
+  AquariumSaveData legacy_v2{};
+  legacy_v2.schema_version = config::SAVE_SCHEMA_VERSION;
+  legacy_v2.backlight_level = 142;
+  legacy_v2.active_fish_count = 2;
+  legacy_v2.active_tank_id = static_cast<uint8_t>(TankBiomeId::ZenKoiPond);
+  legacy_v2.total_feeds = 19;
+  legacy_v2.pellets_eaten = 57;
+  legacy_v2.unlocked_species_mask = 0x3FF3u;  // rc.14 starter mask (bits 0,1,4..13)
+  legacy_v2.active_species[0] = static_cast<uint8_t>(SpeciesId::KohakuKoi);
+  legacy_v2.active_species[1] = static_cast<uint8_t>(SpeciesId::YamabukiKoi);
+  legacy_v2.crc32 = computeSaveCrc32(legacy_v2);
+  TEST_ASSERT_TRUE(isSaveDataValid(legacy_v2));
+
+  AquariumSim upgraded;
+  TEST_ASSERT_TRUE(upgraded.initFromSave(legacy_v2, 321u, 150));
+  TEST_ASSERT_EQUAL_UINT32(19u, upgraded.totalFeeds());
+  TEST_ASSERT_TRUE(upgraded.isSpeciesUnlocked(SpeciesId::RoyalEmberAngel));
+  TEST_ASSERT_TRUE(upgraded.isSpeciesUnlocked(SpeciesId::SapphireSwordtail));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_initializes_starter_fauna);
@@ -722,6 +793,7 @@ int main() {
   RUN_TEST(test_left_edge_brightness_swipe_and_hud_fade);
   RUN_TEST(test_six_aquariums_breeds_horizontal_swipe_and_banner_fade);
   RUN_TEST(test_security_v1_migration_and_touch_cal_crc);
+  RUN_TEST(test_new_biomes_new_breeds_and_random_fireflies);
   RUN_TEST(test_endurance_and_large_dt_clamping);
   return UNITY_END();
 }

@@ -2,24 +2,24 @@
 
 A calm, lively, glowing zero-fog minimalist OLED aquarium for **Android phones & tablets (Android 7.0+ / API 24–35)** as a fullscreen app and native **Android Live Wallpaper**, plus the **LAFVIN / LCDWIKI 4.0" 320×480 ESP32-32E (E32R40T)** touchscreen display. *(Formerly Digital Aquarium — Android `applicationId` is preserved so existing installs upgrade seamlessly to **Pixel Pond**.)*
 
-Features **6 complete calm worlds** (`Iwagumi Nature`, `Zen Koi Pond`, `Coral Reef Lagoon`, `Bamboo Sanctuary`, `Abyssal Trench`, `Amazon Blackwater`) and **14 Bold Kinetic-Bone fish species** across **6 distinct breed morphologies** (`SleekTetra`, `RoyalKoi`, `ReefClown`, `VeilBetta`, `DeepAngler`, `AmazonDiscus`).
+Features **10 complete calm worlds** (`Iwagumi Nature`, `Zen Koi Pond`, `Coral Reef Lagoon`, `Bamboo Sanctuary`, `Abyssal Trench`, `Amazon Blackwater`, `Midnight Pier`, `Torii Shrine`, `Sunken Ruins`, `Coastal Cliffs`), **20 Bold Kinetic-Bone fish species** across **8 distinct breed morphologies** (`SleekTetra`, `RoyalKoi`, `ReefClown`, `VeilBetta`, `DeepAngler`, `AmazonDiscus`, `RoyalAngel`, `Swordtail`), and **organic random nocturnal fireflies**.
 
 ---
 
 ## Android High-DPI Live Port (`android/`)
 
-- **60–120 FPS VSync OLED vector rendering & living harmonic fish flow**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, Reel-adapted continuous harmonic figure-8 swimming with velocity-coupled `tanh()` 3D turning, spine C-curve `turnBend`, frame-rate independent exponential smoothing, multi-harmonic live water waves, and zero per-frame allocations in `onDraw()`.
+- **60–120 FPS VSync OLED vector rendering & living harmonic fish flow**: Pure `#000000` ink-black depth, vivid high-contrast vector strokes scaled proportionally for both portrait and landscape displays, Reel-adapted continuous harmonic figure-8 swimming with velocity-coupled `tanh()` 3D turning, spine C-curve `turnBend`, frame-rate independent exponential smoothing, multi-harmonic live water waves, **random nocturnal warm-gold & moonlit-silver fireflies**, and zero per-frame allocations in `onDraw()`.
 - **Floating Message in a Bottle**: A glowing corked glass bottle periodically bobs along the water surface — tap it to unfold one of **34 soul-safe short stories, awakening words, inspirations, motivations, comforting letters, or 8 minimalist vector Doodle Artworks** with a soft Rhodes bloom.
 - **Living occasional guests**: **Janitor Fish** (grazes seabed slopes & climbs both glass walls flush), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, plus Minnows, Manta Ray, Crab, and Shrimp.
 - **Minimal auto-dimming `⚙` Gear Menu (top-right)**:
   - **Quick Controls**: **↻ Landscape / Portrait** orientation toggle (persisted across launches) and **✦ Random** mix button (instantly rolls a new biome + two distinct fish breeds and syncs to Live Wallpaper).
-  - **Environment**: Horizontal scrolling chip strip across all **6 themed biomes** (matching Fish 1 & Fish 2).
-  - **Fish 1 & Fish 2**: Horizontal scrolling mix-and-match strips across all **14 Bold Kinetic-Bone breeds**, with a subtle **Reset** link to restore the tank's native pair.
-  - **Display, Sound & Live Wallpaper**: Independent **Deep Sleep Rhodes** (seamless 4-bar harmonious ~58–64 BPM biome progressions + damped room reverb + subtle in-key tap notes) and **Deep Sea Waves** (calming rolling stereo deep-ocean swells) toggles in app (silent in Live Wallpaper), **Keep Screen On** toggle, and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`).
+  - **Environment**: Horizontal scrolling chip strip across all **10 themed biomes** (matching Fish 1 & Fish 2).
+  - **Fish 1 & Fish 2**: Horizontal scrolling mix-and-match strips across all **20 Bold Kinetic-Bone breeds**, with a subtle **Reset** link to restore the tank's native pair.
+  - **Display, Sound & Live Wallpaper**: Independent **Deep Sleep Rhodes** (seamless 4-bar harmonious ~58–64 BPM progressions across all 10 biomes + damped room reverb + subtle in-key tap notes) and **Deep Sea Waves** (calming rolling stereo deep-ocean swells) toggles in app (silent in Live Wallpaper), **Keep Screen On** toggle, and one-tap **Set as Live Wallpaper** (`AquariumWallpaperService`).
 - **Lockscreen-safe Live Wallpaper**: Runs on a dedicated display-priority `HandlerThread` at steady **30 FPS** (**20 FPS** Battery Saver, **0 FPS** when hidden) with deeper `#000000` OLED backdrop, SystemUI `wakingup` / `onSurfaceRedrawNeeded` self-healing, and synchronized preferences.
 - **Direct Touch Gestures**:
   - Tap floating bottle to open note/art • Tap upper 40% to feed • Tap lower tank for ripples • Swipe left/right (single-finger) in the app to switch biomes.
-- **Vertical Reels & 20-Episode Mini-Series**: Browse [`reels/`](reels/README.md) and the 20-part *Finding You* mini-series inside [`reels/finding_you/`](reels/finding_you/README.md).
+- **Vertical Reels & Mini-Series**: Browse [`reels/`](reels/README.md), the 20-part *Finding You* series in [`reels/finding_you/`](reels/finding_you/README.md), and the 10-part *Melancholy Tide* ocean-wave series in [`reels/melancholy_tide/`](reels/melancholy_tide/README.md).
 
 ### Build & Test Android Locally
 
@@ -74,16 +74,16 @@ If you downloaded a packaged release candidate, verify `SHA256SUMS.txt` first, t
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x0 pixel-pond-v0.2.0-rc.14-e32r40t-merged.bin
+  0x0 pixel-pond-v0.2.0-rc.15-e32r40t-merged.bin
 ```
 
 Or flash individual images:
 
 ```bash
 esptool.py --chip esp32 --baud 921600 write_flash -z \
-  0x1000 pixel-pond-v0.2.0-rc.14-e32r40t-bootloader.bin \
-  0x8000 pixel-pond-v0.2.0-rc.14-e32r40t-partitions.bin \
-  0x10000 pixel-pond-v0.2.0-rc.14-e32r40t-firmware.bin
+  0x1000 pixel-pond-v0.2.0-rc.15-e32r40t-bootloader.bin \
+  0x8000 pixel-pond-v0.2.0-rc.15-e32r40t-partitions.bin \
+  0x10000 pixel-pond-v0.2.0-rc.15-e32r40t-firmware.bin
 ```
 
 ---
@@ -92,12 +92,12 @@ esptool.py --chip esp32 --baud 921600 write_flash -z \
 
 - **Feed fish**: Tap anywhere in the **upper 40% of the screen** (`y <= 128 px`). A warm surface ripple appears and 3–5 amber pellets drift down; nearby fish swim over and eat them.
 - **Gentle water ripple**: Tap anywhere in the **lower tank** (`y > 128 px`) to make a soft cyan ripple and nudge nearby fish.
-- **Switch aquariums**: Swipe horizontally **left or right** (`|dx| >= 48 px`) to cycle across all 6 themed aquariums.
+- **Switch aquariums**: Swipe horizontally **left or right** (`|dx| >= 48 px`) to cycle across all 10 themed aquariums.
 - **Adjust brightness**: Swipe vertically along the **left edge** (`x <= 64 px`) to dim or brighten with anti-bleed gamma control.
 - **Physical `BOOT` button fallback (GPIO 0)**:
   - **Short press**: Drops a cluster of food from the top center (useful even before touch calibration).
   - **Long press (3 seconds)**: Starts interactive **4-corner resistive touch calibration** and saves the result to NVS flash.
-- **Serial CLI (`115200` baud)**: Type `help`, `status`, `tank <0-5>`, `next`, `feed [x]`, `tap <x> <y>`, `bright <8-255>`, `dance`, `surface`, `baby`, `current`, `visit`, `crawl`, `cal`, or `reset_save`.
+- **Serial CLI (`115200` baud)**: Type `help`, `status`, `tank <0-9>`, `next`, `feed [x]`, `tap <x> <y>`, `bright <8-255>`, `fireflies`, `dance`, `surface`, `baby`, `current`, `visit`, `crawl`, `cal`, or `reset_save`.
 
 ---
 

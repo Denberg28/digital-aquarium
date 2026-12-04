@@ -195,6 +195,21 @@ struct Mote {
   uint8_t bright = 1;          // 0 = dim deep mote, 1 = crisp mid-water glint
 };
 
+// Environment — Random nocturnal bioluminescent firefly drifting softly across sky and water
+struct Firefly {
+  bool active = false;
+  uint8_t warm_gold = 1;       // 1 = warm golden amber, 0 = pale moonlit silver-aqua
+  uint8_t radius = 2;          // Visual core radius in px (1..2)
+  float x = 240.0f;
+  float y = 80.0f;
+  float vx = 4.0f;
+  float vy = -1.5f;
+  float age = 0.0f;
+  float lifetime = 10.0f;
+  float blink_phase = 0.0f;
+  float blink_speed = 2.0f;
+};
+
 // Storage — Legacy v1 save record preserved strictly for automatic v1 -> v2 NVS migration
 struct AquariumSaveDataV1 {
   uint16_t schema_version = 1;
@@ -275,14 +290,15 @@ inline bool isSaveDataValid(const AquariumSaveData& data) {
   if (data.active_fish_count == 0 || data.active_fish_count > config::MAX_FISH) {
     return false;
   }
-  if ((data.unlocked_species_mask & kStarterUnlockedMask) != kStarterUnlockedMask) {
+  if ((data.unlocked_species_mask & kCoreStarterMask) != kCoreStarterMask) {
     return false;
   }
+  const uint32_t effective_mask = data.unlocked_species_mask | kStarterUnlockedMask;
   for (uint8_t i = 0; i < data.active_fish_count; ++i) {
     if (!isValidSpeciesId(data.active_species[i])) {
       return false;
     }
-    if ((data.unlocked_species_mask & (1u << data.active_species[i])) == 0u) {
+    if ((effective_mask & (1u << data.active_species[i])) == 0u) {
       return false;
     }
   }

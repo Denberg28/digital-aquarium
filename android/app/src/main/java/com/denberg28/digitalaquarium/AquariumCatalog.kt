@@ -2,21 +2,25 @@ package com.denberg28.digitalaquarium
 
 import kotlin.math.sin
 
-// Environment — Six complete themed aquariums (exact v0.2.0-rc.2 high-contrast OLED palette)
+// Environment — Ten complete themed aquariums (6 classic + 4 Melancholy Tide nocturnal worlds)
 enum class TankBiomeId(val id: Int) {
     IWAGUMI_NATURE(0),
     ZEN_KOI_POND(1),
     CORAL_REEF_LAGOON(2),
     BAMBOO_SANCTUARY(3),
     ABYSSAL_TRENCH(4),
-    AMAZON_BLACKWATER(5);
+    AMAZON_BLACKWATER(5),
+    MIDNIGHT_PIER(6),
+    TORII_SHRINE(7),
+    SUNKEN_RUINS(8),
+    COASTAL_CLIFFS(9);
 
     companion object {
         fun fromId(raw: Int): TankBiomeId = entries.getOrElse(raw.mod(entries.size)) { IWAGUMI_NATURE }
     }
 }
 
-// Fauna — Six distinct Bold Kinetic-Bone breed morphologies
+// Fauna — Eight distinct Bold Kinetic-Bone breed morphologies
 enum class FishBreedStyle {
     SLEEK_TETRA,
     ROYAL_KOI,
@@ -24,9 +28,11 @@ enum class FishBreedStyle {
     VEIL_BETTA,
     DEEP_ANGLER,
     AMAZON_DISCUS,
+    ROYAL_ANGEL,
+    SWORDTAIL,
 }
 
-// Fauna — All 14 Bold Kinetic-Bone fish species (mix-and-matchable in Settings)
+// Fauna — All 20 Bold Kinetic-Bone fish species (mix-and-matchable in Settings)
 enum class SpeciesId(val id: Int) {
     NEON_DRIFT(0),
     EMBER_TETRA(1),
@@ -41,7 +47,13 @@ enum class SpeciesId(val id: Int) {
     LANTERN_ANGLER(10),
     GHOST_DRAGONET(11),
     TURQUOISE_DISCUS(12),
-    PIGEON_DISCUS(13);
+    PIGEON_DISCUS(13),
+    ROYAL_EMBER_ANGEL(14),
+    SILVER_MOON_ANGEL(15),
+    SAPPHIRE_SWORDTAIL(16),
+    SUNSET_SWORDTAIL(17),
+    CELESTIAL_BETTA(18),
+    OPAL_CLOWN(19);
 
     companion object {
         fun fromId(raw: Int): SpeciesId = entries.getOrElse(raw) { NEON_DRIFT }
@@ -99,6 +111,8 @@ object AquariumCatalog {
 
     const val COLOR_BG_BOTTOM: Int = 0xFF000000.toInt()
     const val COLOR_PELLET_CORE: Int = 0xFFFFC832.toInt()
+    const val COLOR_FIREFLY_GOLD: Int = 0xFFFFDA78.toInt()
+    const val COLOR_FIREFLY_SILVER: Int = 0xFFAFE8FF.toInt()
     const val COLOR_VISITOR_MINNOW: Int = 0xFF6EFFD8.toInt()
     const val COLOR_VISITOR_JELLY: Int = 0xFFD28EFF.toInt()
     const val COLOR_VISITOR_MANTA: Int = 0xFF38D6FF.toInt()
@@ -186,6 +200,36 @@ object AquariumCatalog {
             0xFFFF8C3B.toInt(), 0xFFFFD166.toInt(), 0xFFFFF3D6.toInt(),
             45f, 28f, 4, 1.45f, 22f, 68f, 0.28f, 0.84f
         ),
+        SpeciesDef(
+            SpeciesId.ROYAL_EMBER_ANGEL, "royal_ember_angel", "Ember Angelfish", FishBreedStyle.ROYAL_ANGEL,
+            0xFFFF9C5E.toInt(), 0xFFFFD88A.toInt(), 0xFFFFF6E8.toInt(),
+            46f, 32f, 3, 1.50f, 21f, 66f, 0.18f, 0.76f
+        ),
+        SpeciesDef(
+            SpeciesId.SILVER_MOON_ANGEL, "silver_moon_angel", "Silver Angelfish", FishBreedStyle.ROYAL_ANGEL,
+            0xFFB8DCFF.toInt(), 0xFFF6D292.toInt(), 0xFFFFFFFF.toInt(),
+            44f, 30f, 3, 1.45f, 22f, 68f, 0.26f, 0.84f
+        ),
+        SpeciesDef(
+            SpeciesId.SAPPHIRE_SWORDTAIL, "sapphire_swordtail", "Sapphire Swordtail", FishBreedStyle.SWORDTAIL,
+            0xFF5CB8FF.toInt(), 0xFFA6F0FF.toInt(), 0xFFF4FAFF.toInt(),
+            54f, 19f, 3, 1.50f, 31f, 84f, 0.16f, 0.74f
+        ),
+        SpeciesDef(
+            SpeciesId.SUNSET_SWORDTAIL, "sunset_swordtail", "Sunset Swordtail", FishBreedStyle.SWORDTAIL,
+            0xFFFF6E8A.toInt(), 0xFFFFD670.toInt(), 0xFFFFF5E8.toInt(),
+            50f, 18f, 3, 1.45f, 33f, 86f, 0.28f, 0.84f
+        ),
+        SpeciesDef(
+            SpeciesId.CELESTIAL_BETTA, "celestial_betta", "Celestial Betta", FishBreedStyle.VEIL_BETTA,
+            0xFFA8CEFF.toInt(), 0xFFF6D292.toInt(), 0xFFFFFFFF.toInt(),
+            54f, 21f, 3, 1.50f, 22f, 72f, 0.18f, 0.76f
+        ),
+        SpeciesDef(
+            SpeciesId.OPAL_CLOWN, "opal_clown", "Opal Ghost Clown", FishBreedStyle.REEF_CLOWN,
+            0xFFD8A8FF.toInt(), 0xFFFFF4E4.toInt(), 0xFFFFFFFF.toInt(),
+            46f, 22f, 3, 1.50f, 29f, 82f, 0.28f, 0.84f
+        ),
     )
 
     val tankList: List<TankThemeDef> = listOf(
@@ -261,6 +305,54 @@ object AquariumCatalog {
             floatArrayOf(0.29f, 0.49f, 0.72f, 0.61f),
             floatArrayOf(0.46f, 0.40f, 0.58f, 0.66f)
         ),
+        TankThemeDef(
+            TankBiomeId.MIDNIGHT_PIER, "midnight_pier", "Midnight Pier",
+            SpeciesId.ROYAL_EMBER_ANGEL, SpeciesId.SILVER_MOON_ANGEL,
+            0xFF050916.toInt(), 0xFF84B8E8.toInt(), 0xFF1A2E4D.toInt(),
+            0xFF04060D.toInt(), 0xFF263B59.toInt(), 0xFF489CB8.toInt(),
+            0xFF5A84B0.toInt(), 0xFFA6D8FF.toInt(), 0xFF344666.toInt(), 0xFFFFCE78.toInt(),
+            floatArrayOf(0.11f, 0.19f, 0.78f, 0.86f, 0.92f),
+            floatArrayOf(60f, 48f, 52f, 66f, 50f),
+            floatArrayOf(0.30f, 0.54f, 0.76f),
+            floatArrayOf(0.28f, 0.54f, 0.72f, 0.44f),
+            floatArrayOf(0.42f, 0.52f, 0.60f, 0.36f)
+        ),
+        TankThemeDef(
+            TankBiomeId.TORII_SHRINE, "torii_shrine", "Torii Shrine",
+            SpeciesId.CELESTIAL_BETTA, SpeciesId.YAMABUKI_KOI,
+            0xFF100A10.toInt(), 0xFFE4B09A.toInt(), 0xFF45262B.toInt(),
+            0xFF090609.toInt(), 0xFF4E3238.toInt(), 0xFF5EC08A.toInt(),
+            0xFFA6787E.toInt(), 0xFFFFDCC8.toInt(), 0xFF9C343A.toInt(), 0xFFFFCE78.toInt(),
+            floatArrayOf(0.10f, 0.16f, 0.83f, 0.89f, 0.94f),
+            floatArrayOf(64f, 52f, 56f, 68f, 54f),
+            floatArrayOf(0.24f, 0.50f, 0.76f),
+            floatArrayOf(0.34f, 0.66f, 0.50f, 0.44f),
+            floatArrayOf(0.36f, 0.38f, 0.56f, 0.68f)
+        ),
+        TankThemeDef(
+            TankBiomeId.SUNKEN_RUINS, "sunken_ruins", "Sunken Ruins",
+            SpeciesId.SAPPHIRE_SWORDTAIL, SpeciesId.SUNSET_SWORDTAIL,
+            0xFF030E0D.toInt(), 0xFF7CE0C0.toInt(), 0xFF16443A.toInt(),
+            0xFF030A09.toInt(), 0xFF24564A.toInt(), 0xFF56D896.toInt(),
+            0xFF4C9884.toInt(), 0xFF9CF5DC.toInt(), 0xFF28544A.toInt(), 0xFF6EB49C.toInt(),
+            floatArrayOf(0.09f, 0.27f, 0.73f, 0.86f, 0.93f),
+            floatArrayOf(58f, 46f, 50f, 62f, 48f),
+            floatArrayOf(0.23f, 0.50f, 0.77f),
+            floatArrayOf(0.24f, 0.76f, 0.50f, 0.40f),
+            floatArrayOf(0.56f, 0.54f, 0.42f, 0.66f)
+        ),
+        TankThemeDef(
+            TankBiomeId.COASTAL_CLIFFS, "coastal_cliffs", "Coastal Cliffs",
+            SpeciesId.TURQUOISE_DISCUS, SpeciesId.OPAL_CLOWN,
+            0xFF060A18.toInt(), 0xFF7ECCF2.toInt(), 0xFF1A365A.toInt(),
+            0xFF040710.toInt(), 0xFF2A4668.toInt(), 0xFF62A8D6.toInt(),
+            0xFF6C96C2.toInt(), 0xFFBCE4FF.toInt(), 0xFF2C3E5E.toInt(), 0xFFFFE098.toInt(),
+            floatArrayOf(0.26f, 0.34f, 0.70f, 0.80f, 0.90f),
+            floatArrayOf(54f, 44f, 48f, 60f, 48f),
+            floatArrayOf(0.32f, 0.52f, 0.74f),
+            floatArrayOf(0.29f, 0.72f, 0.50f, 0.41f),
+            floatArrayOf(0.45f, 0.48f, 0.62f, 0.38f)
+        ),
     )
 
     val babyPalettes: List<BabyPalette> = listOf(
@@ -312,6 +404,27 @@ object AquariumCatalog {
                 val dl = (nx - 86f) * 0.0095f
                 val rootbank = 10f / (1f + dl * dl)
                 baseSubY + 2f - rootbank
+            }
+            TankBiomeId.MIDNIGHT_PIER -> {
+                val dl = (nx - 92f) * 0.010f
+                val pierBank = 8f / (1f + dl * dl)
+                baseSubY + 2f - pierBank
+            }
+            TankBiomeId.TORII_SHRINE -> {
+                val gentle = 6f * kotlin.math.cos((nx - 240f) * 0.012f)
+                baseSubY + 2f + gentle * 0.5f
+            }
+            TankBiomeId.SUNKEN_RUINS -> {
+                val dl = (nx - 108f) * 0.013f
+                val dr = (nx - 372f) * 0.013f
+                val plinth = 10f / (1f + dl * dl) + 10f / (1f + dr * dr)
+                baseSubY + 3f - plinth
+            }
+            TankBiomeId.COASTAL_CLIFFS -> {
+                val dl = (nx - 64f) * 0.011f
+                val dr = (nx - 420f) * 0.014f
+                val ledge = 15f / (1f + dl * dl) + 10f / (1f + dr * dr)
+                baseSubY + 5f - ledge
             }
             TankBiomeId.IWAGUMI_NATURE -> {
                 val dLeft = (nx - 120f) * 0.0115f

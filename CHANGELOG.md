@@ -3,6 +3,30 @@
 All notable changes to **Pixel Pond** (formerly Digital Aquarium) are documented in this file.
 This project follows semantic versioning (`MAJOR.MINOR.PATCH[-rc.N]`).
 
+## [0.2.0-rc.15] — 2026-12-04 (Test Candidate / Prerelease — 4 Nocturnal Worlds, 6 New Fish Species & Random Fireflies)
+
+### Added (Both ESP32-32E Firmware & Android High-DPI App / Live Wallpaper)
+- **4 New Nocturnal Environments (6 → 10 Worlds)**:
+  - **Midnight Pier** (`6`): Moonlit timber pilings, cross-bracing, hanging warm-amber dock lantern, and crescent moon glow.
+  - **Torii Shrine** (`7`): Calm crimson lakeside Torii shrine gate, drifting paper lantern reflection, and moonlit water.
+  - **Sunken Ruins** (`8`): Ancient fluted limestone columns, fractured lintel arch, and quiet emerald ruins silhouette.
+  - **Coastal Cliffs** (`9`): Terraced coastal stone cliffs, sweeping lighthouse beacon beam, and subtle nocturnal constellation stars.
+  - Added bespoke seabed floor contours (`floorSurfaceY()`) on both platforms and dynamically centered 10-dot tank banner indicators (`drawTankBanner()`).
+- **6 New Bold Kinetic-Bone Fish Species & 2 New Morphologies (14 → 20 Species, 6 → 8 Breeds)**:
+  - **RoyalAngel** (*Royal Ember Angel*, *Silver Moon Angel*): Tall diamond-crested angelfish silhouette with flowing dorsal & ventral filament streamers.
+  - **Swordtail** (*Sapphire Swordtail*, *Sunset Swordtail*): Streamlined body with an elongated lower caudal needle sword extension.
+  - Plus **Celestial Betta** (celestial gold/sapphire veil-tail) and **Opal Clown** (moonlit pearl/coral bands).
+  - Preserved full backward compatibility with pre-`rc.15` ESP32 NVS v2 saves via `kCoreStarterMask` + automatic starter-mask union on load.
+- **Random Nocturnal Firefly Effect (`aquarium_sim.cpp`, `aquarium_renderer.cpp`, `AquariumEngine.kt`, `AquariumCanvasRenderer.kt`)**:
+  - Organic random drifting waves (`18–36 s`) plus quiet stray sparks (`7–15 s`) with soft sinusoidal breath pulsing in warm-gold (`#FFE082`) and moonlit-silver (`#D8F2FF`), slightly livelier in nocturnal/sanctuary worlds and welcoming softly ~2 s after boot or biome change.
+  - Strictly bounded zero-allocation pools (`MAX_FIREFLIES = 8` with dirty-tile tracking on ESP32-32E; `MAX_FIREFLIES = 14` with power-save-aware halos on Android).
+  - Added ESP32 Serial CLI `fireflies` command, `tank <0-9>`, `unlock/add <0-19>`, and live `fireflies=` count in `status`.
+- **Android Soundscape & Testing (`AquariumSoundEngine.kt`, `AquariumEngineTest.kt`, `test_main.cpp`)**:
+  - Added 4 custom 4-bar nocturnal Deep Sleep Rhodes progressions tailored to `MIDNIGHT_PIER`, `TORII_SHRINE`, `SUNKEN_RUINS`, and `COASTAL_CLIFFS`.
+  - Added native Unity test `test_new_biomes_new_breeds_and_random_fireflies` (15/15 PASS) and Android JUnit test `newNocturnalEnvironmentsNewBreedsAndRandomFirefliesRunCleanly` (13/13 PASS).
+
+---
+
 ## [0.2.0-rc.14] — 2026-11-29 (Test Candidate / Prerelease — Rebranded to Pixel Pond)
 
 ### Changed (Project & App Rebrand to **Pixel Pond**)

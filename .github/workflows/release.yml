@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.2.0-rc.14)"
+        description: "Release tag (e.g. v0.2.0-rc.15)"
         required: true
-        default: "v0.2.0-rc.14"
+        default: "v0.2.0-rc.15"
 
 permissions:
   contents: write
@@ -119,15 +119,21 @@ jobs:
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
 
+          ### What's New in ${TAG}
+          - **4 New Nocturnal Environments (10 Worlds Total)**: Added **Midnight Pier** (moonlit timber pilings & hanging dock lantern), **Torii Shrine** (crimson shrine gate & floating paper lantern), **Sunken Ruins** (fluted limestone colonnade & fractured arch), and **Coastal Cliffs** (terraced stone cliffs, lighthouse beam & starfield) across both ESP32-32E and Android.
+          - **6 New Fish Species & 2 New Morphologies (20 Breeds Total)**: Added **RoyalAngel** (*Royal Ember Angel*, *Silver Moon Angel*) with sweeping crest/ventral streamers, **Swordtail** (*Sapphire Swordtail*, *Sunset Swordtail*) with needle tail-sword extensions, plus **Celestial Betta** and **Opal Clown**.
+          - **Random Nocturnal Firefly Effect**: Organic drifting warm-gold and moonlit-silver firefly waves + stray sparks with sinusoidal breath pulsing, slightly livelier in nocturnal/sanctuary worlds, zero-allocation bounded pools on both ESP32-32E (`MAX_FIREFLIES = 8`, dirty-tile optimized, Serial `fireflies` trigger) and Android (`MAX_FIREFLIES = 14`, layered halos respecting wallpaper power-save).
+          - **4 New Biome Rhodes Progressions (Android)**: Custom 4-bar harmonic chord cycles tailored to Midnight Pier, Torii Shrine, Sunken Ruins, and Coastal Cliffs.
+
           ### Android High-DPI Live Port (App + Live Wallpaper)
-          1. Download \`pixel-pond-${TAG}-android.apk\` (Android 7.0+ / API 24–35, universal high-DPI OLED; upgrades smoothly over earlier Digital Aquarium builds).
-          2. Install on your Android phone or tablet — app & Live Wallpaper now display as **Pixel Pond** / **Pixel Pond Live**.
-          3. Tap the subtle top-right **⚙ Gear Menu** to use **↻ Landscape / Portrait** orientation toggle, **✦ Random** (instantly mixes a new environment + two distinct fish breeds), scroll horizontally across **6 calm worlds** and **14 Bold Kinetic-Bone breeds** (Fish 1 & Fish 2), toggle **Deep Sleep Rhodes**, **Deep Sea Waves**, or **Keep Screen On**, or tap **Set as Live Wallpaper**.
-          4. **Harmonious Deep Sleep Rhodes + Deep Sea Ocean Waves** (App mode, silent in Live Wallpaper): seamless, never-rushed 4-bar harmonic chord progressions (~58–64 BPM resting-heartbeat pace) tuned per biome with damped room reverb, braided with rolling stereo deep-ocean swells, subtle in-key tap notes, and Android Audio Focus.
-          5. **Reel-adapted flowing harmonic fish physics**: continuous braided figure-8 flow ribbons with velocity-coupled \`tanh()\` 3D horizontal turning, spine C-curve \`turnBend\`, frame-rate independent exponential smoothing (30/60/90/120 Hz), multi-harmonic live water waves, and zero abrupt flip-snapping.
-          6. **Floating Message in a Bottle**: a glowing corked glass bottle periodically bobs along the water surface — tap it to unfold one of **34 soul-safe short stories, awakening words, inspirations, motivations, comforting letters, or 8 minimalist vector Doodle Artworks** with a soft Rhodes chime.
-          7. Living ecosystem: occasional guests naturally visit your pond — **Janitor Fish** (grazes seabed slopes & climbs both glass walls cleanly inside frame), **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, Minnows, Manta Ray, Crab, and Shrimp.
-          8. Gestures & Live Wallpaper: tap floating bottle to read, tap upper water to feed, tap lower pond for ripples, swipe left/right in the app to switch biomes; Live Wallpaper runs lockscreen-safe at steady 30 FPS (20 FPS Battery Saver, 0 FPS hidden) on a dedicated render thread.
+          1. Download \`pixel-pond-${TAG}-android.apk\` (Android 7.0+ / API 24–35, universal high-DPI OLED; upgrades smoothly over earlier builds).
+          2. Install on your Android phone or tablet — displays as **Pixel Pond** / **Pixel Pond Live**.
+          3. Tap the subtle top-right **⚙ Gear Menu** to use **↻ Landscape / Portrait** orientation toggle, **✦ Random** (instantly mixes a new environment + two distinct fish breeds), scroll horizontally across **10 calm worlds** and **20 Bold Kinetic-Bone breeds** (Fish 1 & Fish 2), toggle **Deep Sleep Rhodes**, **Deep Sea Waves**, or **Keep Screen On**, or tap **Set as Live Wallpaper**.
+          4. **Harmonious Deep Sleep Rhodes + Deep Sea Ocean Waves** (App mode, silent in Live Wallpaper): seamless 4-bar harmonic chord progressions (~58–64 BPM) tuned across all 10 biomes with damped room reverb, rolling stereo deep-ocean swells, subtle in-key tap notes, and Android Audio Focus.
+          5. **Reel-adapted flowing harmonic fish physics**: continuous braided figure-8 flow ribbons with velocity-coupled \`tanh()\` 3D horizontal turning, spine C-curve \`turnBend\`, frame-rate independent exponential smoothing (30/60/90/120 Hz), multi-harmonic live water waves, and random nocturnal fireflies.
+          6. **Floating Message in a Bottle**: tap the drifting glass bottle to unfold one of **34 soul-safe notes or 8 minimalist vector Doodle Artworks** with a soft Rhodes chime.
+          7. Living ecosystem: **Janitor Fish**, **Seahorse**, pulsing **Moon Jellyfish**, **Sea Turtle**, Minnows, Manta Ray, Crab, and Shrimp.
+          8. Gestures & Live Wallpaper: tap bottle to read, tap upper water to feed, tap lower pond for ripples, swipe left/right in the app to switch biomes; Live Wallpaper runs lockscreen-safe at steady 30 FPS (20 FPS Battery Saver, 0 FPS hidden).
 
           ### ESP32-32E Quick Upload (Single Merged File)
           1. Download \`pixel-pond-${TAG}-e32r40t-merged.bin\` and \`SHA256SUMS.txt\` below.
@@ -144,11 +150,11 @@ jobs:
           ### Controls on ESP32-32E Hardware
           - **Tap upper 40% of screen**: Drop glowing amber food pellets
           - **Tap lower tank**: Gentle water ripple
-          - **Swipe left / right**: Switch across all 6 calm worlds
+          - **Swipe left / right**: Switch across all 10 calm worlds
           - **Vertical swipe along left edge**: Smooth anti-bleed brightness bar
           - **Short press \`BOOT\` (GPIO 0)**: Drop food (fallback before calibration)
           - **Hold \`BOOT\` (GPIO 0) for 3 seconds**: Interactive 4-corner touch calibration (saved to NVS)
-          - **Serial monitor (\`115200\` baud)**: Type \`help\` or \`status\` for live FPS, heap, and diagnostics
+          - **Serial monitor (\`115200\` baud)**: Type \`help\`, \`status\`, \`tank <0-9>\`, \`fireflies\`, \`dance\`, \`surface\`, \`baby\`, \`visit\`, or \`crawl\`
 
           ### SHA-256 Checksums
           \`\`\`

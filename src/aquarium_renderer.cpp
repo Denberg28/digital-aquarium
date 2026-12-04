@@ -180,6 +180,7 @@ void AquariumRenderer::renderRegion(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   drawPellets(dst, origin_x, origin_y, width, sim);
   drawFishes(dst, origin_x, origin_y, width, sim);
   drawBabyFish(dst, origin_x, origin_y, width, sim);
+  drawFireflies(dst, origin_x, origin_y, width, sim);
   drawBrightnessBar(dst, origin_x, origin_y, width, sim);
   drawTankBanner(dst, origin_x, origin_y, width, sim);
 }
@@ -354,6 +355,129 @@ void AquariumRenderer::drawWaterBackdrop(LGFX_Sprite& dst, int16_t origin_x, int
         root(404, 82, 366, 138, config::STROKE_MEDIUM_PX);
         root(366, 138, 342, 172, config::STROKE_FINE_PX);
         root(404, 82, 434, 148, config::STROKE_FINE_PX);
+      }
+    }
+  } else if (tank == aquarium::TankBiomeId::MidnightPier) {
+    // Sunken wooden harbor pier pilings, cross-bracing, hanging warm lantern & crescent moon!
+    const uint16_t pil_fill = rgb888To565(0x0B101Eu);
+    const uint16_t pil_edge = rgb888To565(theme.accent_a_rgb);
+    const uint16_t pil_hi = rgb888To565(0x7898C6u);
+    const uint16_t lantern_col = rgb888To565(theme.accent_b_rgb);
+    const uint16_t moon_col = rgb888To565(0xECE6D4u);
+
+    if (origin_x <= 156) {
+      constexpr int16_t kPilings[3] = {28, 72, 116};
+      for (int16_t px_u : kPilings) {
+        if (px_u + 8 < origin_x || px_u - 8 > region_right) continue;
+        const int16_t top_y = config::WATER_SURFACE_Y - 6;
+        const int16_t bot_y = floor_y_lut_[px_u] + 2;
+        dst.fillRect(px_u - 4 - origin_x, top_y - origin_y, 9, bot_y - top_y, pil_fill);
+        dst.drawFastVLine(px_u - 4 - origin_x, top_y - origin_y, bot_y - top_y, pil_hi);
+        dst.drawFastVLine(px_u + 4 - origin_x, top_y - origin_y, bot_y - top_y, pil_edge);
+      }
+      if (origin_y <= config::WATER_SURFACE_Y + 60) {
+        dst.fillRect(0 - origin_x, config::WATER_SURFACE_Y - 9 - origin_y, 142, 4, pil_edge);
+        dst.drawFastHLine(0 - origin_x, config::WATER_SURFACE_Y - 9 - origin_y, 142, pil_hi);
+        dst.drawLine(28 - origin_x, 42 - origin_y, 72 - origin_x, 78 - origin_y, pil_edge);
+        dst.drawLine(72 - origin_x, 78 - origin_y, 116 - origin_x, 42 - origin_y, pil_edge);
+        // Hanging warm pier lantern at x=138 + soft reflection ripples
+        dst.drawFastVLine(138 - origin_x, 4 - origin_y, 9, pil_hi);
+        dst.fillRoundRect(134 - origin_x, 11 - origin_y, 9, 8, 2, lantern_col);
+        dst.drawFastHLine(132 - origin_x, 26 - origin_y, 13, blendRgb888To565(0x000000u, theme.accent_b_rgb, 0.55f));
+        dst.drawFastHLine(134 - origin_x, 32 - origin_y, 9, blendRgb888To565(0x000000u, theme.accent_b_rgb, 0.35f));
+      }
+    }
+    // Crisp crescent moon in upper-right night sky
+    if (origin_y <= 22 && region_right >= 412 && origin_x <= 448) {
+      dst.fillCircle(428 - origin_x, 10 - origin_y, 7, moon_col);
+      dst.fillCircle(431 - origin_x, 9 - origin_y, 6, bg_row_colors_[10]);
+    }
+  } else if (tank == aquarium::TankBiomeId::ToriiShrine) {
+    // Floating crimson Torii shrine gate standing in still water + warm paper lantern + moon!
+    const uint16_t gate_fill = rgb888To565(0x4A1B20u);
+    const uint16_t gate_hi = rgb888To565(theme.accent_a_rgb);
+    const uint16_t lan_col = rgb888To565(theme.accent_b_rgb);
+    const uint16_t moon_col = rgb888To565(0xF6E6C6u);
+
+    if (origin_y <= 68 && region_right >= 166 && origin_x <= 314) {
+      // Twin Torii pillars emerging from the water + faint submerged reflections
+      for (int16_t tx : {198, 282}) {
+        dst.fillRect(tx - 4 - origin_x, 4 - origin_y, 9, 20, gate_fill);
+        dst.drawRect(tx - 4 - origin_x, 4 - origin_y, 9, 20, gate_hi);
+        dst.fillRect(tx - 3 - origin_x, 24 - origin_y, 7, 36, rgb888To565(0x1A0B0Eu));
+      }
+      // Upper curved kasagi lintel & lower nuki beam
+      dst.fillRect(172 - origin_x, 3 - origin_y, 136, 4, gate_fill);
+      dst.drawRect(172 - origin_x, 3 - origin_y, 136, 4, gate_hi);
+      dst.fillRect(184 - origin_x, 11 - origin_y, 112, 3, gate_hi);
+      // Warm floating paper lantern centered between Torii pillars + shimmer reflection
+      dst.fillRoundRect(235 - origin_x, 13 - origin_y, 10, 9, 2, lan_col);
+      dst.drawFastHLine(232 - origin_x, 26 - origin_y, 16, blendRgb888To565(0x000000u, theme.accent_b_rgb, 0.55f));
+      dst.drawFastHLine(234 - origin_x, 32 - origin_y, 12, blendRgb888To565(0x000000u, theme.accent_b_rgb, 0.35f));
+      dst.drawFastHLine(236 - origin_x, 38 - origin_y, 8, blendRgb888To565(0x000000u, theme.accent_b_rgb, 0.22f));
+    }
+    if (origin_y <= 22 && region_right >= 406 && origin_x <= 442) {
+      dst.fillCircle(422 - origin_x, 10 - origin_y, 7, moon_col);
+      dst.fillCircle(425 - origin_x, 9 - origin_y, 6, bg_row_colors_[10]);
+    }
+  } else if (tank == aquarium::TankBiomeId::SunkenRuins) {
+    // Submerged ancient fluted stone temple columns & broken lintel architrave
+    if (region_bottom >= 152) {
+      const uint16_t col_fill = rgb888To565(0x0A1B18u);
+      const uint16_t col_edge = rgb888To565(theme.accent_a_rgb);
+      const uint16_t col_hi = rgb888To565(theme.accent_b_rgb);
+      constexpr int16_t kCols[4][3] = {{64, 162, 1}, {116, 204, 0}, {364, 198, 0}, {416, 158, 1}};
+      for (int i = 0; i < 4; ++i) {
+        const int16_t cx = kCols[i][0];
+        const int16_t ty = kCols[i][1];
+        const bool has_cap = (kCols[i][2] != 0);
+        if (cx + 16 < origin_x || cx - 16 > region_right) continue;
+        const int16_t by = floor_y_lut_[cx] + 2;
+        dst.fillRect(cx - 8 - origin_x, ty - origin_y, 17, by - ty, col_fill);
+        dst.drawRect(cx - 8 - origin_x, ty - origin_y, 17, by - ty, col_edge);
+        dst.drawFastVLine(cx - 3 - origin_x, ty + 4 - origin_y, by - ty - 8, col_hi);
+        dst.drawFastVLine(cx + 3 - origin_x, ty + 4 - origin_y, by - ty - 8, col_hi);
+        if (has_cap) {
+          dst.fillRect(cx - 12 - origin_x, ty - 5 - origin_y, 25, 6, col_edge);
+          dst.drawFastHLine(cx - 12 - origin_x, ty - 5 - origin_y, 25, col_hi);
+        }
+      }
+      if (origin_y <= 162 && region_bottom >= 150 && origin_x <= 132) {
+        dst.drawWideLine(52 - origin_x, 155 - origin_y, 128 - origin_x, 155 - origin_y, 1.8f, col_hi);
+      }
+    }
+  } else if (tank == aquarium::TankBiomeId::CoastalCliffs) {
+    // Terraced basalt coastal stone cliffs on left + lonely lighthouse on right + constellation stars
+    const uint16_t cliff_fill = rgb888To565(0x0B1222u);
+    const uint16_t cliff_edge = rgb888To565(theme.accent_a_rgb);
+    const uint16_t cliff_hi = rgb888To565(0x7EA4D6u);
+    const uint16_t light_col = rgb888To565(theme.accent_b_rgb);
+
+    if (origin_x <= 122) {
+      // Stepped submerged cliff ledges descending from surface into deep sea
+      dst.fillRect(0 - origin_x, 6 - origin_y, 44, 240, cliff_fill);
+      dst.fillRect(44 - origin_x, 14 - origin_y, 32, 165, cliff_fill);
+      dst.drawFastHLine(0 - origin_x, 6 - origin_y, 44, cliff_hi);
+      dst.drawFastHLine(44 - origin_x, 14 - origin_y, 32, cliff_hi);
+      dst.drawLine(76 - origin_x, 14 - origin_y, 44 - origin_x, 246 - origin_y, cliff_edge);
+    }
+    if (origin_y <= 24 && region_right >= 390) {
+      // Lonely lighthouse silhouette on right cliff
+      dst.fillTriangle(396 - origin_x, 20 - origin_y, 434 - origin_x, 13 - origin_y,
+                       479 - origin_x, 20 - origin_y, cliff_edge);
+      dst.fillRect(429 - origin_x, 4 - origin_y, 7, 12, cliff_hi);
+      dst.fillRect(430 - origin_x, 2 - origin_y, 5, 4, light_col);
+      // Soft horizontal lighthouse beacon glint
+      dst.drawFastHLine(368 - origin_x, 4 - origin_y, 60, blendRgb888To565(0x000000u, theme.accent_b_rgb, 0.36f));
+    }
+    if (origin_y <= 16) {
+      // Subtle constellation star dots across midnight sky
+      constexpr int16_t kStars[5][2] = {{142, 7}, {178, 4}, {216, 9}, {258, 5}, {296, 10}};
+      for (int i = 0; i < 5; ++i) {
+        if (kStars[i][0] >= origin_x && kStars[i][0] < region_right &&
+            kStars[i][1] >= origin_y && kStars[i][1] < region_bottom) {
+          dst.drawPixel(kStars[i][0] - origin_x, kStars[i][1] - origin_y, light_col);
+        }
       }
     }
   }
@@ -572,6 +696,52 @@ void AquariumRenderer::drawMotes(LGFX_Sprite& dst, int16_t origin_x, int16_t ori
       continue;
     }
     dst.drawPixel(mx - origin_x, my - origin_y, (m.bright != 0u) ? bright_col : dim_col);
+  }
+}
+
+// UI — Random nocturnal bioluminescent fireflies (warm amber-gold & pale silver-aqua)
+void AquariumRenderer::drawFireflies(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
+                                     int16_t width, const aquarium::AquariumSim& sim) {
+  const int16_t region_bottom = origin_y + config::TILE_HEIGHT;
+  const int16_t region_right = origin_x + width;
+
+  for (uint8_t i = 0; i < config::MAX_FIREFLIES; ++i) {
+    const aquarium::Firefly& ff = sim.fireflies()[i];
+    if (!ff.active) {
+      continue;
+    }
+    const int16_t fx = static_cast<int16_t>(ff.x);
+    const int16_t fy = static_cast<int16_t>(ff.y);
+    if (fy + 6 < origin_y || fy - 6 > region_bottom ||
+        fx + 6 < origin_x || fx - 6 > region_right) {
+      continue;
+    }
+
+    // Smooth fade-in (1.4s), gentle breathing blink, and soft fade-out (1.8s)
+    float env = 1.0f;
+    if (ff.age < 1.4f) {
+      env = ff.age / 1.4f;
+    } else if (ff.age > ff.lifetime - 1.8f) {
+      env = std::max(0.0f, (ff.lifetime - ff.age) / 1.8f);
+    }
+    const float s = 0.5f + 0.5f * fastSin(ff.blink_phase);
+    const float glow = env * (0.28f + 0.72f * s * s);
+    if (glow <= 0.04f) {
+      continue;
+    }
+
+    const uint32_t base_rgb =
+        (ff.warm_gold != 0u) ? config::COLOR_FIREFLY_GOLD : config::COLOR_FIREFLY_SILVER;
+    const uint16_t halo_col = blendRgb888To565(config::COLOR_BG_BOTTOM, base_rgb, glow * 0.28f);
+    const uint16_t mid_col = blendRgb888To565(config::COLOR_BG_BOTTOM, base_rgb, glow * 0.85f);
+    const uint16_t core_col = blendRgb888To565(base_rgb, 0xFFFFFFu, glow * 0.75f);
+
+    const int16_t lx = fx - origin_x;
+    const int16_t ly = fy - origin_y;
+    const int16_t r = static_cast<int16_t>(ff.radius);
+    dst.drawCircle(lx, ly, r + 2, halo_col);
+    dst.fillCircle(lx, ly, r, mid_col);
+    dst.drawPixel(lx, ly, core_col);
   }
 }
 
@@ -908,9 +1078,11 @@ void AquariumRenderer::drawFishes(LGFX_Sprite& dst, int16_t origin_x, int16_t or
     const aquarium::Fish& fish = sim.fishes()[i];
     if (!fish.active) continue;
     const aquarium::SpeciesDef& def = aquarium::getSpeciesDef(fish.species);
-    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.68f + 18.0f);
-    const int16_t pad_y =
-        static_cast<int16_t>(def.body_height_px * 0.78f + def.body_length_px * 0.28f + 12.0f);
+    const float extra_x = (def.breed_style == aquarium::FishBreedStyle::Swordtail) ? 28.0f : 18.0f;
+    const float extra_y = (def.breed_style == aquarium::FishBreedStyle::RoyalAngel) ? 24.0f : 12.0f;
+    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.72f + extra_x);
+    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.85f +
+                                               def.body_length_px * 0.28f + extra_y);
     const int16_t fx = static_cast<int16_t>(fish.x);
     const int16_t fy = static_cast<int16_t>(fish.y);
 
@@ -951,9 +1123,11 @@ void AquariumRenderer::drawBabyFish(LGFX_Sprite& dst, int16_t origin_x, int16_t 
   const aquarium::SpeciesDef& parent_def = aquarium::getSpeciesDef(theme.species_a);
 
   const float body_len = 58.0f * baby.scale;
-  const float body_h = (parent_def.breed_style == aquarium::FishBreedStyle::AmazonDiscus ? 28.0f : 22.0f) * baby.scale;
-  const int16_t pad_x = static_cast<int16_t>(body_len * 0.68f + 14.0f);
-  const int16_t pad_y = static_cast<int16_t>(body_h * 0.78f + body_len * 0.28f + 10.0f);
+  const bool tall_breed = (parent_def.breed_style == aquarium::FishBreedStyle::AmazonDiscus ||
+                           parent_def.breed_style == aquarium::FishBreedStyle::RoyalAngel);
+  const float body_h = (tall_breed ? 28.0f : 22.0f) * baby.scale;
+  const int16_t pad_x = static_cast<int16_t>(body_len * 0.85f + 16.0f);
+  const int16_t pad_y = static_cast<int16_t>(body_h * 1.15f + body_len * 0.28f + 14.0f);
   const int16_t bx = static_cast<int16_t>(baby.x);
   const int16_t by = static_cast<int16_t>(baby.y);
   if (by + pad_y < origin_y || by - pad_y > origin_y + config::TILE_HEIGHT ||
@@ -971,7 +1145,7 @@ void AquariumRenderer::drawBabyFish(LGFX_Sprite& dst, int16_t origin_x, int16_t 
                        pal.accent_color, baby.glow_boost);
 }
 
-// UI — Unified Bold Kinetic-Bone Fish (`> o ((( >`) with 6 authentic breed silhouettes
+// UI — Unified Bold Kinetic-Bone Fish (`> o ((( >`) with 8 authentic breed silhouettes
 void AquariumRenderer::drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                             float world_x, float world_y, int8_t facing,
                                             float pitch, float swim_phase, float body_length_px,
@@ -1009,6 +1183,41 @@ void AquariumRenderer::drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, 
     return fastSin(swim_phase - u * 3.1f) * (1.0f + u * 4.8f) * scale;
   };
 
+  // Special regal silhouette: tall diamond Royal Angelfish with sweeping dorsal & ventral streamers
+  if (breed == aquarium::FishBreedStyle::RoyalAngel) {
+    const float sway = fastSin(swim_phase) * 3.2f * scale;
+    const float sway2 = fastSin(swim_phase - 1.2f) * 5.0f * scale;
+    const float nx = half_len * 0.96f;
+    const float tx = -half_len * 0.86f;
+    const float top_y = -half_h * 0.95f;
+    const float bot_y = half_h * 0.95f;
+    // Crisp regal diamond body outline
+    strokeCol(nx, 0.0f, half_len * 0.08f, top_y, stroke_r, core_col);
+    strokeCol(half_len * 0.08f, top_y, tx, 0.0f, stroke_r, core_col);
+    strokeCol(nx, 0.0f, half_len * 0.08f, bot_y, stroke_r, core_col);
+    strokeCol(half_len * 0.08f, bot_y, tx, 0.0f, stroke_r, core_col);
+    // Vertical zebra-gold body stripes
+    strokeCol(half_len * 0.26f, -half_h * 0.68f, half_len * 0.26f, half_h * 0.68f, config::STROKE_FINE_PX, sec_col);
+    strokeCol(-half_len * 0.14f, -half_h * 0.72f, -half_len * 0.14f, half_h * 0.72f, config::STROKE_FINE_PX, accent_col);
+    strokeCol(-half_len * 0.48f, -half_h * 0.44f, -half_len * 0.48f, half_h * 0.44f, config::STROKE_FINE_PX, sec_col);
+    // Sweeping crescent dorsal & ventral angel streamers
+    strokeCol(half_len * 0.08f, top_y, -half_len * 0.68f, -half_h * 1.75f + sway * 0.5f, stroke_r * 0.85f, sec_col);
+    strokeCol(-half_len * 0.68f, -half_h * 1.75f + sway * 0.5f, -half_len * 1.22f, -half_h * 1.98f + sway2, config::STROKE_FINE_PX, accent_col);
+    strokeCol(half_len * 0.08f, bot_y, -half_len * 0.68f, half_h * 1.75f - sway * 0.5f, stroke_r * 0.85f, sec_col);
+    strokeCol(-half_len * 0.68f, half_h * 1.75f - sway * 0.5f, -half_len * 1.22f, half_h * 1.98f - sway2, config::STROKE_FINE_PX, accent_col);
+    // Delicate triple-ray veil tail
+    strokeCol(tx, 0.0f, -half_len * 1.42f, -half_h * 0.52f + sway, config::STROKE_FINE_PX, core_col);
+    strokeCol(tx, 0.0f, -half_len * 1.32f, sway * 0.6f, config::STROKE_FINE_PX, accent_col);
+    strokeCol(tx, 0.0f, -half_len * 1.42f, half_h * 0.52f + sway, config::STROKE_FINE_PX, core_col);
+    // Hollow ring eye
+    const int32_t ex = toX(half_len * 0.52f, -half_h * 0.16f);
+    const int32_t ey = toY(half_len * 0.52f, -half_h * 0.16f);
+    const int32_t er = (body_height_px >= 20.0f) ? 3 : 2;
+    dst.fillCircle(ex, ey, er, accent_col);
+    if (er >= 3) dst.fillCircle(ex, ey, er - 2, eye_hole);
+    return;
+  }
+
   // 1) Crisp open nose chevron `>` at front.
   const float nose_y = spineWave(0.0f);
   const float nose_x = half_len;
@@ -1033,6 +1242,13 @@ void AquariumRenderer::drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, 
     strokeCol(brow_x, nose_y - brow_h, stem_mid_x, stem_mid_y, config::STROKE_FINE_PX, sec_col);
     strokeCol(stem_mid_x, stem_mid_y, lure_x, lure_y, config::STROKE_FINE_PX, sec_col);
     dst.fillCircle(toX(lure_x, lure_y), toY(lure_x, lure_y), 3, accent_col);
+  } else if (breed == aquarium::FishBreedStyle::Swordtail) {
+    // Sweeping dorsal banner fin riding along upper spine
+    const float banner_sway = fastSin(swim_phase - 1.1f) * 2.0f * scale;
+    strokeCol(half_len * 0.16f, spineWave(0.28f) - half_h * 0.88f,
+              -half_len * 0.34f, spineWave(0.54f) - half_h * 1.75f + banner_sway, config::STROKE_FINE_PX, sec_col);
+    strokeCol(-half_len * 0.34f, spineWave(0.54f) - half_h * 1.75f + banner_sway,
+              -half_len * 0.62f, spineWave(0.70f) - half_h * 0.72f, config::STROKE_FINE_PX, accent_col);
   }
 
   // 2) Generously spaced floating curved rib-bones `(((` riding the spine wave.
@@ -1058,6 +1274,7 @@ void AquariumRenderer::drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, 
     uint16_t rib_col = core_col;
     if ((breed == aquarium::FishBreedStyle::RoyalKoi && r == 1) ||
         (breed == aquarium::FishBreedStyle::ReefClown && r == 1) ||
+        (breed == aquarium::FishBreedStyle::Swordtail && r == 1) ||
         (breed == aquarium::FishBreedStyle::AmazonDiscus && (r & 1u) == 1u)) {
       rib_col = sec_col;
     }
@@ -1082,6 +1299,15 @@ void AquariumRenderer::drawStandardBoneFish(LGFX_Sprite& dst, int16_t origin_x, 
     // Flowing upper silk dorsal fin ray
     strokeCol(half_len * 0.05f, spineWave(0.32f) - half_h * 1.05f,
               -half_len * 0.62f, collar_y - half_h * 1.15f, config::STROKE_FINE_PX, sec_col);
+  } else if (breed == aquarium::FishBreedStyle::Swordtail) {
+    // Crisp upper fork + signature elongated glowing lower sword extension!
+    const float sword_wave = fastSin(swim_phase - 3.8f) * 4.5f * scale;
+    const float fork_x = -half_len * 1.12f;
+    const float fork_h = half_h * 0.85f;
+    strokeCol(collar_x, collar_y, fork_x, fork_tip_y - fork_h, stroke_r, core_col);
+    strokeCol(collar_x, collar_y, fork_x, fork_tip_y + fork_h * 0.85f, stroke_r, sec_col);
+    strokeCol(fork_x, fork_tip_y + fork_h * 0.85f, -half_len * 1.82f, fork_tip_y + fork_h + sword_wave,
+              config::STROKE_FINE_PX, accent_col);
   } else {
     const float fork_tip_x = -half_len * (breed == aquarium::FishBreedStyle::RoyalKoi ? 1.16f : 1.08f);
     const float fork_h = half_h * (breed == aquarium::FishBreedStyle::AmazonDiscus ? 0.72f : 0.88f);
@@ -1145,7 +1371,7 @@ void AquariumRenderer::drawBrightnessBar(LGFX_Sprite& dst, int16_t origin_x, int
   }
 }
 
-// UI — Minimal anti-bleed fade-away top-center aquarium biome banner + 6 page dots
+// UI — Minimal anti-bleed fade-away top-center aquarium biome banner + dynamic page dots
 void AquariumRenderer::drawTankBanner(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y,
                                       int16_t width, const aquarium::AquariumSim& sim) {
   const float alpha = sim.tankBannerAlpha();
@@ -1172,10 +1398,12 @@ void AquariumRenderer::drawTankBanner(LGFX_Sprite& dst, int16_t origin_x, int16_
   dst.setTextColor(text_col);
   dst.drawString(theme.display_name, 240 - origin_x, 39 - origin_y);
 
-  // 6 tiny centered page indicator dots (1 active, 5 dim).
+  // Centered page indicator dots across all active biomes (1 active, N-1 dim).
   const uint8_t active_idx = static_cast<uint8_t>(sim.activeTank());
+  const int32_t dot_step = 11;
+  const int32_t dot_start_x = 240 - (static_cast<int32_t>(aquarium::kTankCount - 1) * dot_step) / 2;
   for (uint8_t i = 0; i < aquarium::kTankCount; ++i) {
-    const int32_t dx = (210 + i * 12) - origin_x;
+    const int32_t dx = (dot_start_x + i * dot_step) - origin_x;
     const int32_t dy = 52 - origin_y;
     if (i == active_idx) {
       dst.fillCircle(dx, dy, 2, dot_on);

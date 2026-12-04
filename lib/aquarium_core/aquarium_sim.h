@@ -28,8 +28,9 @@ class AquariumSim {
   bool triggerSurfaceKiss(int8_t fish_idx = -1);
   bool triggerCarousel();
   void triggerFloorCurrent(float strength = 0.85f);
+  uint8_t triggerFireflies(uint8_t count = 0);
 
-  // Aquarium biome switching (6 themed environments with native fish breed pairs)
+  // Aquarium biome switching (10 themed environments with native fish breed pairs)
   TankBiomeId activeTank() const { return active_tank_id_; }
   bool setTank(TankBiomeId id, bool show_banner = true);
   void nextTank();
@@ -77,6 +78,8 @@ class AquariumSim {
   const Shell* shells() const { return shells_; }
   uint8_t activeShellCount() const;
   const Mote* motes() const { return motes_; }
+  const Firefly* fireflies() const { return fireflies_; }
+  uint8_t activeFireflyCount() const;
 
   // Lifetime counters
   uint32_t totalFeeds() const { return total_feeds_; }
@@ -87,6 +90,8 @@ class AquariumSim {
   void initSeaweed();
   void initShells();
   void initMotes();
+  void initFireflies();
+  bool spawnFirefly();
   void spawnShell(bool from_edge);
   void spawnFishAtSlot(uint8_t slot, SpeciesId species);
   void pickCruiseTarget(uint8_t idx);
@@ -97,6 +102,7 @@ class AquariumSim {
   void updateBaby(float dt);
   void updateShells(float dt);
   void updateMotes(float dt);
+  void updateFireflies(float dt);
   void updateSocialInteractions(float dt);
   void updateVisitors(float dt);
   void updateCrawler(float dt);
@@ -120,6 +126,8 @@ class AquariumSim {
   float next_crawler_sec_ = 30.0f;
   float next_social_sec_ = 5.0f;
   float next_baby_sec_ = 36.0f;
+  float next_firefly_wave_sec_ = 2.6f;
+  float next_stray_firefly_sec_ = 7.0f;
   float greet_cooldown_sec_ = 0.0f;
   float floor_current_ = 0.0f;
   float target_current_ = 0.0f;
@@ -148,6 +156,7 @@ class AquariumSim {
   BabyFish baby_{};
   Shell shells_[config::MAX_SHELLS]{};
   Mote motes_[config::MAX_MOTES]{};
+  Firefly fireflies_[config::MAX_FIREFLIES]{};
 };
 
 }  // namespace aquarium

@@ -42,6 +42,8 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
   next_crawler_sec_ = rng_.rangeFloat(36.0f, 62.0f);
   next_social_sec_ = rng_.rangeFloat(14.0f, 26.0f);
   next_baby_sec_ = rng_.rangeFloat(28.0f, 52.0f);
+  next_firefly_wave_sec_ = rng_.rangeFloat(2.0f, 4.0f);
+  next_stray_firefly_sec_ = rng_.rangeFloat(5.0f, 10.0f);
   greet_cooldown_sec_ = 0.0f;
   floor_current_ = 0.0f;
   target_current_ = rng_.rangeFloat(-0.35f, 0.35f);
@@ -70,6 +72,7 @@ bool AquariumSim::initFromSave(const AquariumSaveData& save, uint32_t rng_seed,
   for (auto& s : shells_) {
     s = Shell{};
   }
+  initFireflies();
 
   const bool valid = isSaveDataValid(save);
   const AquariumSaveData effective = valid ? save : makeDefaultSaveData(default_backlight);
@@ -148,6 +151,51 @@ void AquariumSim::initMotes() {
     m.phase = rng_.rangeFloat(0.0f, kTwoPi);
     m.bright = static_cast<uint8_t>(i & 1u);
   }
+}
+
+void AquariumSim::initFireflies() {
+  for (auto& ff : fireflies_) {
+    ff = Firefly{};
+  }
+}
+
+bool AquariumSim::spawnFirefly() {
+  for (auto& ff : fireflies_) {
+    if (ff.active) {
+      continue;
+    }
+    ff = Firefly{};
+    ff.active = true;
+    ff.warm_gold = (rng_.nextUnit() < 0.72f) ? 1u : 0u;
+    ff.radius = (rng_.nextUnit() < 0.55f) ? 2u : 1u;
+    ff.x = rng_.rangeFloat(22.0f, static_cast<float>(config::TANK_WIDTH - 22));
+    // Float organically both near the moonlit night surface and drifting through calm water
+    ff.y = rng_.rangeFloat(8.0f, static_cast<float>(config::SUBSTRATE_TOP_Y - 36));
+    ff.vx = rng_.rangeFloat(-7.5f, 7.5f);
+    if (std::fabs(ff.vx) < 2.2f) {
+      ff.vx = (ff.vx >= 0.0f) ? 2.6f : -2.6f;
+    }
+    ff.vy = rng_.rangeFloat(-3.4f, 2.2f);
+    ff.age = 0.0f;
+    ff.lifetime = rng_.rangeFloat(6.5f, 13.5f);
+    ff.blink_phase = rng_.rangeFloat(0.0f, kTwoPi);
+    ff.blink_speed = rng_.rangeFloat(1.4f, 2.8f);
+    return true;
+  }
+  return false;
+}
+
+uint8_t AquariumSim::triggerFireflies(uint8_t count) {
+  const uint8_t target = (count > 0)
+                             ? std::min<uint8_t>(count, config::MAX_FIREFLIES)
+                             : static_cast<uint8_t>(rng_.rangeInt(4, config::MAX_FIREFLIES));
+  uint8_t spawned = 0;
+  for (uint8_t i = 0; i < target; ++i) {
+    if (spawnFirefly()) {
+      ++spawned;
+    }
+  }
+  return spawned;
 }
 
 void AquariumSim::spawnShell(bool from_edge) {
@@ -556,6 +604,7 @@ bool AquariumSim::setTank(TankBiomeId id, bool show_banner) {
   crawler_ = Crawler{};
   baby_ = BabyFish{};
   for (auto& s : shells_) s = Shell{};
+  initFireflies();
 
   initSeaweed();
   initShells();
@@ -576,6 +625,8 @@ bool AquariumSim::setTank(TankBiomeId id, bool show_banner) {
 
   next_social_sec_ = rng_.rangeFloat(12.0f, 24.0f);
   next_surface_kiss_sec_ = rng_.rangeFloat(10.0f, 20.0f);
+  next_firefly_wave_sec_ = rng_.rangeFloat(1.6f, 3.2f);
+  next_stray_firefly_sec_ = rng_.rangeFloat(4.5f, 9.0f);
   if (show_banner) {
     tank_banner_hold_ = config::TANK_BANNER_HOLD_SEC;
     tank_banner_alpha_ = 1.0f;
@@ -712,6 +763,7 @@ void AquariumSim::step(uint32_t dt_ms) {
   updateBubbles(dt);
   updateShells(dt);
   updateMotes(dt);
+  updateFireflies(dt);
   updateVisitors(dt);
   updateCrawler(dt);
   updateSocialInteractions(dt);
@@ -796,6 +848,71 @@ void AquariumSim::updateMotes(float dt) {
     }
     m.y = clampFloat(m.y, static_cast<float>(config::WATER_SURFACE_Y + 12),
                      static_cast<float>(config::SUBSTRATE_TOP_Y - 12));
+  }
+}
+
+void AquariumSim::updateFireflies(float dt) {
+  // Nocturnal coastal & sanctuary biomes welcome fireflies slightly more often,
+  // while every environment receives organic random firefly drifts.
+  const bool nocturnal_world =
+      (active_tank_id_ == TankBiomeId::MidnightPier ||
+       active_tank_id_ == TankBiomeId::ToriiShrine ||
+       active_tank_id_ == TankBiomeId::SunkenRuins ||
+       active_tank_id_ == TankBiomeId::CoastalCliffs ||
+       active_tank_id_ == TankBiomeId::ZenKoiPond ||
+       active_tank_id_ == TankBiomeId::BambooSanctuary);
+  const float cadence_mult = nocturnal_world ? 0.72f : 1.0f;
+
+  next_firefly_wave_sec_ -= dt;
+  if (next_firefly_wave_sec_ <= 0.0f) {
+    next_firefly_wave_sec_ =
+        rng_.rangeFloat(config::FIREFLY_WAVE_MIN_SEC, config::FIREFLY_WAVE_MAX_SEC) * cadence_mult;
+    triggerFireflies(static_cast<uint8_t>(rng_.rangeInt(3, config::MAX_FIREFLIES)));
+  }
+
+  next_stray_firefly_sec_ -= dt;
+  if (next_stray_firefly_sec_ <= 0.0f) {
+    next_stray_firefly_sec_ =
+        rng_.rangeFloat(config::FIREFLY_STRAY_MIN_SEC, config::FIREFLY_STRAY_MAX_SEC) * cadence_mult;
+    if (activeFireflyCount() < 3) {
+      spawnFirefly();
+    }
+  }
+
+  for (auto& ff : fireflies_) {
+    if (!ff.active) {
+      continue;
+    }
+    ff.age += dt;
+    if (ff.age >= ff.lifetime) {
+      ff.active = false;
+      continue;
+    }
+    ff.blink_phase += dt * ff.blink_speed;
+    if (ff.blink_phase > kTwoPi) {
+      ff.blink_phase -= kTwoPi;
+    }
+
+    // Gentle organic floating curve with slight breeze wander
+    const float sway_x = std::sin(ff.blink_phase * 0.75f + ff.age * 0.45f) * 3.2f;
+    const float sway_y = std::cos(ff.blink_phase * 0.65f + ff.age * 0.55f) * 2.8f;
+    ff.x += (ff.vx + sway_x + floor_current_ * 2.5f) * dt;
+    ff.y += (ff.vy + sway_y) * dt;
+
+    if (ff.x < 10.0f) {
+      ff.x = 10.0f;
+      ff.vx = std::fabs(ff.vx);
+    } else if (ff.x > static_cast<float>(config::TANK_WIDTH - 10)) {
+      ff.x = static_cast<float>(config::TANK_WIDTH - 10);
+      ff.vx = -std::fabs(ff.vx);
+    }
+    if (ff.y < 6.0f) {
+      ff.y = 6.0f;
+      ff.vy = std::fabs(ff.vy);
+    } else if (ff.y > static_cast<float>(config::SUBSTRATE_TOP_Y - 26)) {
+      ff.y = static_cast<float>(config::SUBSTRATE_TOP_Y - 26);
+      ff.vy = -std::fabs(ff.vy);
+    }
   }
 }
 
@@ -1741,13 +1858,24 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
       continue;
     }
     const SpeciesDef& def = getSpeciesDef(fish.species);
-    // Generous envelope covering all 6 breed silhouettes (koi barbels, betta veils, angler lures, tall discus).
-    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.68f + 18.0f);
-    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.78f +
-                                               def.body_length_px * 0.28f + 12.0f);
+    // Generous envelope covering all 8 breed silhouettes (including RoyalAngel streamers & Swordtail tail).
+    const float extra_x = (def.breed_style == FishBreedStyle::Swordtail) ? 28.0f : 18.0f;
+    const float extra_y = (def.breed_style == FishBreedStyle::RoyalAngel) ? 24.0f : 12.0f;
+    const int16_t pad_x = static_cast<int16_t>(def.body_length_px * 0.72f + extra_x);
+    const int16_t pad_y = static_cast<int16_t>(def.body_height_px * 0.85f +
+                                               def.body_length_px * 0.28f + extra_y);
     const int16_t fx = static_cast<int16_t>(fish.x);
     const int16_t fy = static_cast<int16_t>(fish.y);
     markTileRect(out_rows, fx - pad_x, fy - pad_y, fx + pad_x, fy + pad_y);
+  }
+
+  for (const auto& ff : fireflies_) {
+    if (!ff.active) {
+      continue;
+    }
+    const int16_t ffx = static_cast<int16_t>(ff.x);
+    const int16_t ffy = static_cast<int16_t>(ff.y);
+    markTileRect(out_rows, ffx - 7, ffy - 7, ffx + 7, ffy + 7);
   }
 
   if (baby_.active) {
@@ -1822,7 +1950,7 @@ void AquariumSim::computeDirtyTiles(uint16_t out_rows[config::TILE_ROWS], bool i
   }
 
   if (tank_banner_alpha_ > 0.01f) {
-    // Compact top-center fade-away biome banner + 6 page dots.
+    // Compact top-center fade-away biome banner + 10 page dots.
     markTileRect(out_rows, 130, 26, 350, 64);
   }
 }
@@ -1899,6 +2027,16 @@ uint8_t AquariumSim::activeShellCount() const {
   uint8_t count = 0;
   for (const auto& s : shells_) {
     if (s.active) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+uint8_t AquariumSim::activeFireflyCount() const {
+  uint8_t count = 0;
+  for (const auto& ff : fireflies_) {
+    if (ff.active) {
       ++count;
     }
   }

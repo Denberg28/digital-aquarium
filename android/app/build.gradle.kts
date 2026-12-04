@@ -11,8 +11,8 @@ android {
         applicationId = "com.denberg28.digitalaquarium"
         minSdk = 24
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.2.0-rc.14"
+        versionCode = 15
+        versionName = "0.2.0-rc.15"
     }
 
     buildTypes {

@@ -10,7 +10,7 @@
 
 namespace ui {
 
-// UI — Ping-pong DMA dirty-tile neon renderer (6 aquariums, 6 fish breed styles, 0 B extra framebuffer)
+// UI — Ping-pong DMA dirty-tile neon renderer (10 aquariums, 8 fish breed styles, 0 B extra framebuffer)
 // Uses two pre-allocated static DMA strip buffers (480x16x2 B each = 30 KB total),
 // a precomputed 480-entry floor contour LUT (960 B), and a 15x20 dirty tile grid (prev | curr).
 class AquariumRenderer {
@@ -34,6 +34,8 @@ class AquariumRenderer {
                                const aquarium::AquariumSim& sim);
   void drawMotes(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                  const aquarium::AquariumSim& sim);
+  void drawFireflies(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
+                     const aquarium::AquariumSim& sim);
   void drawShells(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
                   const aquarium::AquariumSim& sim);
   void drawSeaweeds(LGFX_Sprite& dst, int16_t origin_x, int16_t origin_y, int16_t width,
