@@ -51,6 +51,8 @@ class MainActivity : Activity() {
         engine.selectBiome(settings.activeBiome, showBanner = true)
         engine.selectStyle(settings.activeStyle)
         soundEngine = CampfireSoundEngine(this)
+        engine.onHarpPluck = { noteIdx -> soundEngine.triggerHarpPluck(noteIdx) }
+        engine.onBeerSip = { soundEngine.triggerBeerClink() }
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 

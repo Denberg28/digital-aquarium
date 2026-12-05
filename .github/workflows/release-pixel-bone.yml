@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.1)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.2)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.1"
+        default: "pixel-bone-v0.1.0-rc.2"
 
 permissions:
   contents: write
@@ -79,23 +79,25 @@ jobs:
           TIER_BANNER="Stable Release"
           if [ "${IS_PRERELEASE}" = "true" ]; then
             PRERELEASE_FLAG="--prerelease"
-            TIER_BANNER="Test Candidate / Prerelease (pending physical handset HIL validation)"
+            TIER_BANNER="Test Candidate / Prerelease (pending physical handset validation)"
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Midnight Campfire & Marrow Skeleton Adventurer (Android App + Live Wallpaper)
+          ## Pixel Bone ${TAG} — Refined Bone Anatomy, Calm Bonfire, Pierced Sword & Living Camp Activities
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(installs side-by-side alongside Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.1; installs side-by-side with Pixel Pond!)*
 
-          ### Highlights
-          - **Hero Character — MARROW**: Minimalist Bold Kinetic-Bone skeleton adventurer sitting on a mossy fallen log beside a crackling midnight bonfire with a glowing ember-heart inside his 3-rib ribcage, wind-rippled explorer scarf, leaning trail staff & lantern, expressive blinking/tracking soul-eyes, and playful interactive poses (warming bony hands, waving hello, dozing off, and sipping a steaming camp mug that drips right through his ribs).
-          - **6 Campfire Worlds** (swipe left/right or pick in top-right \`⚙\` Gear Menu): *Whispering Pines*, *Lantern Birch Grove*, *Autumn Ridge*, *Ancient Shrine Woods*, *Ruined Watchtower* (blue soul-fire), and *Misty Lakeside Camp* (water mirror reflection).
-          - **6 Selectable Hero Outfits**: *Marrow the Wanderer*, *Ember Knight*, *Moss Druid* (glowing skull sprout), *Starlight Mage* (pointed midnight hat), *Frost Nomad*, and *Camp Cook*.
-          - **Living Night Forest**: Random drifting warm-gold & moonlit-silver fireflies, rising embers, twinkling stars, crescent moon, shooting stars, occasional Night Owl & Ember Moth visitors.
-          - **Interactive Touch**: Tap bonfire to stoke flames & crackle • Tap Marrow to wave / sip mug / warm hands • Tap sky/forest for fireflies & shooting stars • Swipe left/right to switch camps.
-          - **Pure Zero-Permission Audio & Lockscreen-Safe Live Wallpaper**: 24 kHz stereo procedural **Crackling Bonfire & Night Forest** (default ON in app, silent in Live Wallpaper) + optional **Soft Campfire Hum**, plus **Pixel Bone Live** wallpaper (30 FPS / 20 FPS Battery Saver / 0 FPS hidden).
+          ### What's New in ${TAG}
+          - **Refined Anatomical Bone Structure**: Sculpted cranium with recessed eye sockets, tiny dark nasal cavity, sleek jaw with 3 delicate tooth slits, clavicles, central sternum, 4 tapered curved ribs around Marrow's ember-heart, segmented vertebrae, butterfly pelvis, and articulated round bone joints on arms and legs.
+          - **Calm, Hypnotic Bonfire & Adventurer's Pierced Sword**: Replaced sharp flames with 5 silky S-curved slow-breathing flame ribbons, glowing coal bed, charred firewood with ember-cracks, organic firelit hearth stones, soft rising smoke wisps, traveler's bedroll pack, and a weathered **Adventurer's Sword piercing the ground** beside the fire (with live flickering firelight glint on the blade — tap the sword for sparks!).
+          - **Living Random Camp Activities & Lounging Below the Log**: Marrow smoothly shifts between sitting **on top of the log** and **lounging comfortably on the grass below the log** leaning back with one knee propped up, cycling naturally (or on tap!) through:
+            - **Drinking Foamy Beer** *(amber tankard + foam crown, with beer & foam drops hilariously dripping through his ribs!)*
+            - **Reading a Glowing Book** *(open leather tome with animated turning pages)*
+            - **Playing a Traveler's Harp** *(curved golden harp with vibrating strings, rising musical star sparks & real gentle plucked D-Dorian harp notes!)*
+            - **Warming Hands**, **Stargazing**, **Sleepy Dozing (`z`)**, and **Waving Hello**.
+          - **Visual Polish from Real Hardware Feedback**: Seamless geometric crescent moon (zero cutout circle halo), Shrine Torii cleanly framed in the left woodland clearing away from Marrow's head, richer layered pine silhouettes, and shy glowing forest eyes peeking from the dark pines.
 
           ### SHA-256 Checksum
           \`\`\`

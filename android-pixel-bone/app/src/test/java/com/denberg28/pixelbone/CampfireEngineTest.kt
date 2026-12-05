@@ -35,24 +35,45 @@ class CampfireEngineTest {
     }
 
     @Test
-    fun tappingBonfireHeroAndSkyTriggersExpectedReactions() {
+    fun tappingBonfireSwordHeroAndSkyTriggersAllNewActivitiesAndBelowLogLounging() {
         val engine = CampfireEngine(seed = 99L)
+        var harpPlucks = 0
+        var beerSips = 0
+        engine.onHarpPluck = { harpPlucks++ }
+        engine.onBeerSip = { beerSips++ }
+
         val resFire = engine.handleTapAt(engine.fireX, engine.fireY - 12f)
         assertEquals(CampfireEngine.TapResult.BONFIRE_STOKED, resFire)
         assertTrue(engine.fireIntensity > 1.2f)
         assertTrue(engine.activeEmberCount() > 0)
 
-        val resHero = engine.handleTapAt(engine.heroX, engine.heroY - 26f)
-        assertEquals(CampfireEngine.TapResult.HERO_REACTED, resHero)
-        assertEquals(SkeletonPose.WAVE_HELLO, engine.heroPose)
+        // Tap pierced sword beside fire
+        val resSword = engine.handleTapAt(engine.swordX, engine.swordY - 22f)
+        assertEquals(CampfireEngine.TapResult.SWORD_GLINT, resSword)
 
-        val resHero2 = engine.handleTapAt(engine.heroX, engine.heroY - 26f)
-        assertEquals(CampfireEngine.TapResult.HERO_REACTED, resHero2)
-        assertEquals(SkeletonPose.SIP_MUG, engine.heroPose)
-
-        // Advance simulation during mug-sip and verify comical rib-drips spawn & remain finite
+        // Tap 1 on Marrow -> DRINK_BEER (ON_LOG) + comical beer/foam rib drips
+        assertEquals(CampfireEngine.TapResult.HERO_REACTED, engine.handleTapAt(engine.heroX, engine.heroY - 24f))
+        assertEquals(SkeletonPose.DRINK_BEER, engine.heroPose)
+        assertEquals(SeatPosition.ON_LOG, engine.seatPosition)
+        assertTrue(beerSips >= 1)
         repeat(120) { engine.update(1f / 60f) }
         assertTrue(engine.ribDrips.any { it.active || it.age > 0f })
+
+        // Tap 2 on Marrow -> READ_BOOK (BELOW_LOG) + smooth seatBlend transition + page turns
+        assertEquals(CampfireEngine.TapResult.HERO_REACTED, engine.handleTapAt(engine.heroX, engine.heroY - 24f))
+        assertEquals(SkeletonPose.READ_BOOK, engine.heroPose)
+        assertEquals(SeatPosition.BELOW_LOG, engine.seatPosition)
+        repeat(180) { engine.update(1f / 60f) }
+        assertTrue("seatBlend should glide smoothly toward 1.0 when sitting below log (${engine.seatBlend})", engine.seatBlend > 0.85f)
+
+        // Tap 3 on Marrow -> PLAY_HARP + musical harp sparks & pluck callbacks
+        val effHeroX = engine.heroX + engine.seatBlend * 8f
+        val effHeroY = engine.heroY + engine.seatBlend * 12f
+        assertEquals(CampfireEngine.TapResult.HERO_REACTED, engine.handleTapAt(effHeroX, effHeroY - 24f))
+        assertEquals(SkeletonPose.PLAY_HARP, engine.heroPose)
+        repeat(150) { engine.update(1f / 60f) }
+        assertTrue("Harp plucks should trigger during PLAY_HARP (count=$harpPlucks)", harpPlucks >= 2)
+        assertTrue(engine.harpSparks.any { it.active || it.age > 0f })
 
         val resSky = engine.handleTapAt(engine.worldW * 0.5f, engine.worldH * 0.18f)
         assertEquals(CampfireEngine.TapResult.FOREST_SPARK, resSky)
@@ -60,7 +81,7 @@ class CampfireEngineTest {
     }
 
     @Test
-    fun enduranceFirefliesEmbersAndOrientationResizesStayCleanAndBounded() {
+    fun enduranceFirefliesSmokeEmbersAndOrientationResizesStayCleanAndBounded() {
         val engine = CampfireEngine(seed = 1234L)
         engine.setWorldSize(320f, 640f)
         repeat(600) { step ->
@@ -70,6 +91,7 @@ class CampfireEngineTest {
         }
         assertTrue(engine.activeFireflyCount() in 1..CampfireEngine.MAX_FIREFLIES)
         assertTrue(engine.activeEmberCount() in 1..CampfireEngine.MAX_EMBERS)
+        assertTrue(engine.activeSmokeCount() in 1..CampfireEngine.MAX_SMOKE)
         for (ff in engine.fireflies) {
             if (ff.active) {
                 assertTrue(ff.x.isFinite() && ff.y.isFinite())
@@ -77,18 +99,19 @@ class CampfireEngineTest {
                 assertTrue(ff.y in 0f..engine.worldH)
             }
         }
-        // Non-finite input guard
         engine.setWorldSize(Float.NaN, Float.POSITIVE_INFINITY)
         engine.update(Float.NaN)
         assertTrue(engine.worldW.isFinite() && engine.fireIntensity.isFinite())
     }
 
     @Test
-    fun bonfireSoundEngineSynthesizesCleanAudibleStereoPcm() {
+    fun bonfireAndHarpSoundEngineSynthesizesCleanAudibleStereoPcm() {
         val synth = BonfireSynthCore(seed = 777)
         synth.bonfireEnabled = true
         synth.chordsEnabled = true
         synth.triggerStokeCrackle()
+        synth.triggerHarpPluck(2)
+        synth.triggerBeerClink()
 
         val pcm = ShortArray(2048 * 2)
         var peak = 0
@@ -99,6 +122,6 @@ class CampfireEngineTest {
                 if (a > peak) peak = a
             }
         }
-        assertTrue("Bonfire + forest synth should produce clean audible PCM (peak=$peak)", peak in 400..32767)
+        assertTrue("Bonfire + harp synth should produce clean audible PCM (peak=$peak)", peak in 400..32767)
     }
 }
