@@ -17,6 +17,7 @@ enum class SkeletonPose {
     GAZE_FIRE,
     GAZE_MOON,
     GAZE_SURROUNDINGS,
+    STARGAZE_BACK,
     WARM_HANDS,
     DRINK_BEER,
     READ_BOOK,
@@ -255,7 +256,11 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
     var activityStage: ActivityStage = ActivityStage.PERFORMING
         private set
     private var stageTimer: Float = 0f
-    var propBlend: Float = 0f   // 0f = stowed, 1f = cleanly held & active!
+    var stageProgress: Float = 0f
+        private set
+    var propBlend: Float = 0f   // 0f = stowed in pack, 1f = cleanly held & active!
+        private set
+    var backViewBlend: Float = 0f // 0f = 3/4 fire-facing profile, 1f = peaceful back-view stargazing!
         private set
 
     var seatPosition: SeatPosition = SeatPosition.ON_LOG
@@ -302,8 +307,11 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
 
     var heroBlink: Float = 0f
         private set
+    var eyeExpression: Float = 0f // -1f = sleepy cozy lid, 0f = serene attentive, +1f = warm happy crescent!
+        private set
     private var blinkCooldown: Float = 2.6f
     private var blinkDuration: Float = 0f
+    private var blinkTotalDur: Float = 0.24f
     var eyeLookX: Float = 0.45f
         private set
     var eyeLookY: Float = 0f
@@ -442,8 +450,11 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         heroPose = SkeletonPose.GAZE_FIRE
         pendingPose = null
         activityStage = ActivityStage.PERFORMING
+        stageProgress = 0f
         propBlend = 0f
-        poseTimer = randFloat(13.0f, 19.0f)
+        backViewBlend = 0f
+        eyeExpression = 0f
+        poseTimer = randFloat(15.0f, 22.0f)
         poseElapsed = 0f
         bannerTimer = 3.2f
         holdingFirewood = false
@@ -518,10 +529,12 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         spawnTouchSpark(fireX, fireY - 14f, warm = true)
     }
 
-    /** Smoothly queues a new activity: gracefully stows any active prop first -> brief breath -> equips next prop! */
+    /** Smoothly queues a new activity: gracefully returns any active prop to pack first -> brief breath -> fetches next prop! */
     fun requestActivity(next: SkeletonPose, duration: Float? = null, targetSeat: SeatPosition? = null) {
-        if (targetSeat != null && targetSeat != seatPosition) {
-            beginSeatTransition(targetSeat)
+        // Back-view stargazing always rests gracefully perched on the log!
+        val effSeat = if (next == SkeletonPose.STARGAZE_BACK) SeatPosition.ON_LOG else targetSeat
+        if (effSeat != null && effSeat != seatPosition) {
+            beginSeatTransition(effSeat)
         }
         val dur = duration ?: defaultDurationFor(next)
         if (poseHasProp(heroPose) && propBlend > 0.08f && next != heroPose) {
@@ -529,6 +542,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             poseTimer = dur
             activityStage = ActivityStage.STOWING
             stageTimer = 0f
+            stageProgress = 0f
         } else {
             enterNewPose(next, dur)
         }
@@ -541,33 +555,36 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         poseElapsed = 0f
         beerDripAccum = 0f
         beerLiftBlend = 0f
-        bookTurnTimer = 3.0f
+        bookTurnTimer = 3.2f
         bookPageProgress = 0f
-        harpPluckTimer = 0.70f
+        harpPluckTimer = 0.75f
         holdingFirewood = false
         woodTossedInPose = false
         if (poseHasProp(next)) {
             activityStage = ActivityStage.EQUIPPING
             stageTimer = 0f
+            stageProgress = 0f
             propBlend = 0f
         } else {
             activityStage = ActivityStage.PERFORMING
             stageTimer = 0f
+            stageProgress = 0f
             propBlend = 0f
         }
     }
 
-    /** Calm, unhurried resting durations — Marrow lingers naturally like a weary knight at a bonfire! */
+    /** Unhurried, deeply peaceful resting durations — Marrow takes his time at peace by the hearth! */
     private fun defaultDurationFor(p: SkeletonPose): Float = when (p) {
-        SkeletonPose.PLAY_HARP -> randFloat(20.0f, 30.0f)
-        SkeletonPose.READ_BOOK -> randFloat(22.0f, 34.0f)
-        SkeletonPose.DRINK_BEER -> randFloat(13.5f, 19.0f)
-        SkeletonPose.ADD_WOOD -> 5.2f
-        SkeletonPose.WARM_HANDS -> randFloat(14.0f, 22.0f)
-        SkeletonPose.GAZE_MOON -> randFloat(13.0f, 20.0f)
-        SkeletonPose.GAZE_SURROUNDINGS -> randFloat(15.0f, 22.0f)
-        SkeletonPose.GAZE_FIRE -> randFloat(16.0f, 26.0f)
-        SkeletonPose.DOZE_NOD -> randFloat(14.0f, 22.0f)
+        SkeletonPose.STARGAZE_BACK -> randFloat(20.0f, 30.0f)
+        SkeletonPose.PLAY_HARP -> randFloat(22.0f, 32.0f)
+        SkeletonPose.READ_BOOK -> randFloat(24.0f, 36.0f)
+        SkeletonPose.DRINK_BEER -> randFloat(15.0f, 21.0f)
+        SkeletonPose.ADD_WOOD -> 5.4f
+        SkeletonPose.WARM_HANDS -> randFloat(16.0f, 24.0f)
+        SkeletonPose.GAZE_MOON -> randFloat(15.0f, 22.0f)
+        SkeletonPose.GAZE_SURROUNDINGS -> randFloat(16.0f, 24.0f)
+        SkeletonPose.GAZE_FIRE -> randFloat(18.0f, 28.0f)
+        SkeletonPose.DOZE_NOD -> randFloat(16.0f, 24.0f)
         SkeletonPose.WAVE_HELLO -> 4.2f
     }
 
@@ -599,14 +616,14 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
 
     enum class TapResult { NONE, BONFIRE_STOKED, HERO_REACTED, SWORD_GLINT, FOREST_SPARK }
 
-    /** Interactive tap dispatch: bonfire, pierced sword, Marrow (smoothly cycles all living activities!), or sky! */
+    /** Interactive tap dispatch: bonfire, pierced sword, Marrow (smoothly cycles all living activities including back-view stargazing!), or sky! */
     fun handleTapAt(xU: Float, yU: Float): TapResult {
         if (!xU.isFinite() || !yU.isFinite()) return TapResult.NONE
         val dFire = hypot(xU - fireX, yU - (fireY - 16f))
         if (dFire < 42f) {
             stokeFire()
-            if (heroPose == SkeletonPose.DOZE_NOD || heroPose == SkeletonPose.GAZE_MOON) {
-                requestActivity(SkeletonPose.WARM_HANDS, 14.0f)
+            if (heroPose == SkeletonPose.DOZE_NOD || heroPose == SkeletonPose.GAZE_MOON || heroPose == SkeletonPose.STARGAZE_BACK) {
+                requestActivity(SkeletonPose.WARM_HANDS, 16.0f)
             }
             return TapResult.BONFIRE_STOKED
         }
@@ -621,9 +638,10 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         val dHero = hypot(xU - effHeroX, yU - (effHeroY - 21f))
         if (dHero < 48f) {
             val showcase = arrayOf(
-                SkeletonPose.ADD_WOOD to SeatPosition.ON_LOG,
-                SkeletonPose.DRINK_BEER to SeatPosition.ON_LOG,
+                SkeletonPose.STARGAZE_BACK to SeatPosition.ON_LOG,
                 SkeletonPose.READ_BOOK to SeatPosition.BELOW_LOG,
+                SkeletonPose.DRINK_BEER to SeatPosition.ON_LOG,
+                SkeletonPose.ADD_WOOD to SeatPosition.ON_LOG,
                 SkeletonPose.PLAY_HARP to SeatPosition.BELOW_LOG,
                 SkeletonPose.GAZE_MOON to SeatPosition.ON_LOG,
                 SkeletonPose.GAZE_SURROUNDINGS to SeatPosition.BELOW_LOG,
@@ -646,11 +664,11 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
     fun activeSmokeCount(): Int = smokeWisps.count { it.active }
 
     /**
-     * Natural calm adventurer rhythm:
-     * - After ANY prop (beer/book/harp), always settles into a quiet hands-free resting state first!
+     * Evolved "Adventurer at Peace" rhythm:
+     * - After ANY prop (beer/book/harp), returns it smoothly to his pack and settles into quiet hands-free peace!
      * - After ADD_WOOD, naturally warms gauntleted hands over the freshly stoked flames!
-     * - Stays comfortably in his current seat for 3..5 full cycles (~70-120s) before shifting seats,
-     *   and ONLY shifts seats during a quiet resting transition (never abruptly mid-activity!).
+     * - Regularly turns peacefully on the log to stargaze (STARGAZE_BACK) as constellations bloom overhead!
+     * - Stays comfortably in his current seat for 3..5 full cycles (~85-140s) before shifting seats.
      */
     private fun pickNextRandomActivity() {
         seatDwellCycles = (seatDwellCycles - 1).coerceAtLeast(0)
@@ -661,14 +679,15 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             return
         }
 
-        // 2. After any active prop -> ALWAYS return to a calm resting gaze/warmth before doing another prop!
+        // 2. After any active prop -> ALWAYS return to a calm resting gaze/stargaze before fetching another prop!
         if (poseHasProp(heroPose)) {
             val restRoll = rng.nextInt(100)
             val quietPose = when {
-                restRoll < 34 -> SkeletonPose.GAZE_FIRE
-                restRoll < 56 -> SkeletonPose.WARM_HANDS
-                restRoll < 74 -> SkeletonPose.GAZE_SURROUNDINGS
-                restRoll < 89 -> SkeletonPose.GAZE_MOON
+                restRoll < 30 -> SkeletonPose.GAZE_FIRE
+                restRoll < 50 -> SkeletonPose.WARM_HANDS
+                restRoll < 68 && seatPosition == SeatPosition.ON_LOG -> SkeletonPose.STARGAZE_BACK
+                restRoll < 82 -> SkeletonPose.GAZE_SURROUNDINGS
+                restRoll < 92 -> SkeletonPose.GAZE_MOON
                 else -> SkeletonPose.DOZE_NOD
             }
             requestActivity(quietPose, targetSeat = seatPosition)
@@ -683,20 +702,22 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             return
         }
 
-        // 4. Coming from quiet rest -> unhurried choice between another quiet gaze or a cozy camp activity
+        // 4. Coming from quiet rest -> unhurried choice between peaceful contemplation (incl. STARGAZE_BACK) or cozy camp activity
         val roll = rng.nextInt(100)
         val picked = when {
-            roll < 13 -> SkeletonPose.ADD_WOOD
-            roll < 27 -> SkeletonPose.DRINK_BEER
-            roll < 42 -> SkeletonPose.READ_BOOK
-            roll < 56 -> SkeletonPose.PLAY_HARP
-            roll < 70 -> SkeletonPose.GAZE_MOON
-            roll < 84 -> SkeletonPose.GAZE_SURROUNDINGS
-            roll < 93 -> SkeletonPose.WARM_HANDS
+            roll < 15 -> SkeletonPose.STARGAZE_BACK
+            roll < 26 -> SkeletonPose.ADD_WOOD
+            roll < 38 -> SkeletonPose.DRINK_BEER
+            roll < 52 -> SkeletonPose.READ_BOOK
+            roll < 64 -> SkeletonPose.PLAY_HARP
+            roll < 76 -> SkeletonPose.GAZE_MOON
+            roll < 87 -> SkeletonPose.GAZE_SURROUNDINGS
+            roll < 94 -> SkeletonPose.WARM_HANDS
             else -> SkeletonPose.DOZE_NOD
         }
         val finalPose = if (picked == heroPose) SkeletonPose.GAZE_FIRE else picked
-        requestActivity(finalPose, targetSeat = seatPosition)
+        val finalSeat = if (finalPose == SkeletonPose.STARGAZE_BACK) SeatPosition.ON_LOG else seatPosition
+        requestActivity(finalPose, targetSeat = finalSeat)
     }
 
     private fun spawnTouchSpark(x: Float, y: Float, warm: Boolean) {
@@ -914,28 +935,49 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             seatHopArc = 0f
         }
 
-        // 2. Natural 3-Phase Activity State Machine (STOWING -> RESTING -> EQUIPPING -> PERFORMING)
+        // 2. Natural 3-Beat Physical Fetch & Return State Machine (STOWING -> RESTING -> EQUIPPING -> PERFORMING)
+        val stowEquipDur = 1.35f
         when (activityStage) {
             ActivityStage.STOWING -> {
-                propBlend = (1f - stageTimer / 0.95f).coerceIn(0f, 1f)
+                val u = (stageTimer / stowEquipDur).coerceIn(0f, 1f)
+                stageProgress = u
+                // Keep holding the prop while carrying it back to the pack, then gently tuck it away!
+                propBlend = when {
+                    u < 0.52f -> 1f
+                    u < 0.74f -> 1f - (u - 0.52f) / 0.22f
+                    else -> 0f
+                }
                 beerLiftBlend *= (1f - dt * 5f).coerceAtLeast(0f)
-                if (stageTimer >= 0.95f) {
+                if (stageTimer >= stowEquipDur) {
                     propBlend = 0f
+                    stageProgress = 0f
                     activityStage = ActivityStage.RESTING
                     stageTimer = 0f
                 }
             }
             ActivityStage.RESTING -> {
                 propBlend = 0f
-                if (stageTimer >= 0.75f && !seatTransitioning) {
+                stageProgress = 0f
+                if (stageTimer >= 0.72f && !seatTransitioning) {
                     val next = pendingPose ?: SkeletonPose.GAZE_FIRE
                     enterNewPose(next, poseTimer)
                 }
             }
             ActivityStage.EQUIPPING -> {
-                propBlend = (stageTimer / 0.95f).coerceIn(0f, 1f)
-                if (stageTimer >= 0.95f) {
+                val u = (stageTimer / stowEquipDur).coerceIn(0f, 1f)
+                stageProgress = u
+                // Reach empty into backpack/firewood stack, grasp item cleanly at pack, then carry forward!
+                propBlend = when {
+                    u < 0.42f -> 0f
+                    u < 0.62f -> (u - 0.42f) / 0.20f
+                    else -> 1f
+                }
+                if (heroPose == SkeletonPose.ADD_WOOD && u >= 0.48f) {
+                    holdingFirewood = true
+                }
+                if (stageTimer >= stowEquipDur) {
                     propBlend = 1f
+                    stageProgress = 1f
                     activityStage = ActivityStage.PERFORMING
                     stageTimer = 0f
                     poseElapsed = 0f
@@ -944,6 +986,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 }
             }
             ActivityStage.PERFORMING -> {
+                stageProgress = 1f
                 poseElapsed += dt
                 poseTimer -= dt
                 if (poseTimer <= 0f) {
@@ -952,20 +995,30 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             }
         }
 
+        // Smooth back-view stargazing pivot (0f = 3/4 fire-facing profile, 1f = peaceful back-view stargazing!)
+        val targetBack = if (
+            heroPose == SkeletonPose.STARGAZE_BACK &&
+            activityStage == ActivityStage.PERFORMING &&
+            !seatTransitioning &&
+            seatBlend < 0.15f
+        ) 1f else 0f
+        backViewBlend += (targetBack - backViewBlend) * expSmooth(dt, 2.2f)
+        if (abs(backViewBlend - targetBack) < 0.004f) backViewBlend = targetBack
+
         // 3. Activity-specific sub-animations (only while cleanly PERFORMING!)
         if (activityStage == ActivityStage.PERFORMING) {
             when (heroPose) {
                 SkeletonPose.DRINK_BEER -> {
-                    val cycle = poseElapsed % 3.6f
+                    val cycle = poseElapsed % 3.8f
                     val targetLift = when {
-                        cycle < 0.70f -> cycle / 0.70f
-                        cycle < 1.95f -> 1f
-                        cycle < 2.65f -> 1f - (cycle - 1.95f) / 0.70f
+                        cycle < 0.75f -> cycle / 0.75f
+                        cycle < 2.05f -> 1f
+                        cycle < 2.80f -> 1f - (cycle - 2.05f) / 0.75f
                         else -> 0f
                     }
-                    beerLiftBlend += (targetLift - beerLiftBlend) * expSmooth(dt, 6.5f)
-                    if (cycle in 0.70f..1.95f) {
-                        beerDripAccum += dt * 2.6f
+                    beerLiftBlend += (targetLift - beerLiftBlend) * expSmooth(dt, 6.2f)
+                    if (cycle in 0.75f..2.05f) {
+                        beerDripAccum += dt * 2.5f
                         while (beerDripAccum >= 1f) {
                             beerDripAccum -= 1f
                             spawnRibDrip(isFoam = rng.nextFloat() < 0.30f)
@@ -976,21 +1029,21 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                     bookTurnTimer -= dt
                     if (bookTurnTimer <= 0f) {
                         bookPageProgress = 0.01f
-                        bookTurnTimer = randFloat(3.4f, 5.6f)
+                        bookTurnTimer = randFloat(3.8f, 6.2f)
                     }
                     if (bookPageProgress > 0f) {
-                        bookPageProgress += dt * 1.25f
+                        bookPageProgress += dt * 0.92f
                         if (bookPageProgress >= 1f) bookPageProgress = 0f
                     }
                 }
                 SkeletonPose.PLAY_HARP -> {
-                    harpStrumPhase += dt * 3.6f
+                    harpStrumPhase += dt * 3.4f
                     harpPluckTimer -= dt
                     if (harpPluckTimer <= 0f) {
                         spawnHarpSpark()
                         onHarpPluck?.invoke(harpNoteIndex)
                         harpNoteIndex = (harpNoteIndex + 1) % 8
-                        harpPluckTimer = randFloat(0.78f, 1.32f)
+                        harpPluckTimer = randFloat(0.85f, 1.45f)
                     }
                 }
                 SkeletonPose.ADD_WOOD -> {
@@ -1035,9 +1088,23 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         // Facing RIGHT (+X): lArm = far/back shoulder (fire-side), rArm = near/front shoulder (viewer-side)!
         val targetHipX = 1.5f + seatBlend * 12.0f + sin(seatTransProgress * PI.toFloat()) * (if (seatTransitioning) 3.8f else 0f)
         val targetHipY = -4.5f + seatBlend * 12.5f - seatHopArc
+        val reachLean = when (activityStage) {
+            ActivityStage.STOWING -> {
+                val u = stageProgress
+                val backAmt = sin((u / 0.80f).coerceIn(0f, 1f) * PI.toFloat())
+                -5.6f * backAmt
+            }
+            ActivityStage.EQUIPPING -> {
+                val u = stageProgress
+                val backAmt = sin((u / 0.78f).coerceIn(0f, 1f) * PI.toFloat())
+                -5.6f * backAmt
+            }
+            else -> 0f
+        }
         val poseLean = when {
             seatTransitioning -> 5.0f
-            activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> -4.2f
+            activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> reachLean
+            heroPose == SkeletonPose.STARGAZE_BACK -> -1.4f
             heroPose == SkeletonPose.WARM_HANDS -> 4.2f
             heroPose == SkeletonPose.ADD_WOOD && !woodTossedInPose -> 6.8f
             heroPose == SkeletonPose.READ_BOOK -> 3.0f
@@ -1053,7 +1120,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         torsoLean += (targetLean - torsoLean) * jSmooth
 
         val shX = hipOffX + torsoLean
-        val shY = hipOffY - 22.0f + sin(simTime * 1.55f) * 0.75f
+        val shY = hipOffY - 22.0f + sin(simTime * 1.35f) * 0.75f
         val kneeFrontX = hipOffX + 6.0f + seatBlend * 5.2f
         val kneeFrontY = hipOffY + 4.4f - seatBlend * 11.8f
 
@@ -1063,6 +1130,10 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         var tREx = shX - 3.6f; var tREy = shY + 10.5f
         var tRHx = kneeFrontX - 1.0f; var tRHy = kneeFrontY - 0.5f
 
+        // Backpack / firewood stack anchor behind Marrow's hip for authentic physical fetch & return!
+        val packX = -24.5f
+        val packY = 3.5f
+
         when {
             seatTransitioning -> {
                 // Both armored gauntlets brace naturally along hips/log during grounded seat shift
@@ -1071,12 +1142,72 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 tREx = shX - 4.2f; tREy = shY + 10.2f
                 tRHx = hipOffX - 2.5f; tRHy = hipOffY + 3.2f
             }
-            activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> {
-                // Near arm reaches cleanly back toward backpack / firewood stack beside the log
-                tLEx = shX + 2.0f; tLEy = shY + 11.0f
-                tLHx = shX - 5.5f; tLHy = shY + 16.5f
-                tREx = shX - 8.5f; tREy = shY + 10.2f
-                tRHx = shX - 17.2f; tRHy = shY + 17.0f
+            activityStage == ActivityStage.STOWING -> {
+                // 3-beat natural return: carry prop in curved arc down-back -> tuck into pack -> bring empty hand smoothly to lap!
+                val u = stageProgress
+                val frontX = shX + 12.5f; val frontY = shY + 8.5f
+                if (u < 0.62f) {
+                    val a = (u / 0.62f).coerceIn(0f, 1f)
+                    val s = a * a * (3f - 2f * a)
+                    val arcLift = sin(a * PI.toFloat()) * 4.5f
+                    tRHx = frontX + (packX - frontX) * s
+                    tRHy = frontY + (packY - frontY) * s - arcLift
+                    tREx = (shX - 1.8f) * 0.45f + tRHx * 0.55f - 2.8f
+                    tREy = (shY + 2.6f) * 0.42f + tRHy * 0.58f + 3.2f - arcLift * 0.5f
+                    // Far hand assists briefly during first third, then relaxes onto knee
+                    val lHelp = (1f - a * 1.4f).coerceIn(0f, 1f)
+                    tLHx = (kneeFrontX + 3.5f) * (1f - lHelp) + (frontX - 2f) * lHelp
+                    tLHy = (kneeFrontY + 0.5f) * (1f - lHelp) + (frontY + 1f) * lHelp
+                    tLEx = shX + 6.5f + lHelp * 2.5f; tLEy = shY + 10.5f
+                } else {
+                    val b = ((u - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                    val s = b * b * (3f - 2f * b)
+                    val arcLift = sin(b * PI.toFloat()) * 3.5f
+                    tRHx = packX + ((kneeFrontX - 1.0f) - packX) * s
+                    tRHy = packY + ((kneeFrontY - 0.5f) - packY) * s - arcLift
+                    tREx = (shX - 1.8f) * 0.45f + tRHx * 0.55f - 3.2f
+                    tREy = (shY + 2.6f) * 0.45f + tRHy * 0.55f + 2.8f
+                }
+            }
+            activityStage == ActivityStage.EQUIPPING -> {
+                // 3-beat natural fetch: empty arm arcs down-back to pack -> grasps item -> lifts held prop cleanly forward!
+                val u = stageProgress
+                val readyX = when (heroPose) {
+                    SkeletonPose.DRINK_BEER -> shX + 13.8f
+                    SkeletonPose.READ_BOOK -> shX + 11.6f
+                    SkeletonPose.PLAY_HARP -> shX + 13.5f
+                    else -> shX + 14.5f
+                }
+                val readyY = when (heroPose) {
+                    SkeletonPose.DRINK_BEER -> shY + 3.6f
+                    SkeletonPose.READ_BOOK -> shY + 12.2f
+                    SkeletonPose.PLAY_HARP -> shY + 6.5f
+                    else -> shY + 9.6f
+                }
+                if (u < 0.50f) {
+                    val a = (u / 0.50f).coerceIn(0f, 1f)
+                    val s = a * a * (3f - 2f * a)
+                    val arcLift = sin(a * PI.toFloat()) * 3.5f
+                    tRHx = (kneeFrontX - 1.0f) + (packX - (kneeFrontX - 1.0f)) * s
+                    tRHy = (kneeFrontY - 0.5f) + (packY - (kneeFrontY - 0.5f)) * s - arcLift
+                    tREx = (shX - 1.8f) * 0.45f + tRHx * 0.55f - 3.2f
+                    tREy = (shY + 2.6f) * 0.45f + tRHy * 0.55f + 2.8f
+                } else {
+                    val b = ((u - 0.50f) / 0.50f).coerceIn(0f, 1f)
+                    val s = b * b * (3f - 2f * b)
+                    val arcLift = sin(b * PI.toFloat()) * 5.2f
+                    tRHx = packX + (readyX - packX) * s
+                    tRHy = packY + (readyY - packY) * s - arcLift
+                    tREx = (shX - 1.8f) * 0.44f + tRHx * 0.56f - 2.4f
+                    tREy = (shY + 2.6f) * 0.44f + tRHy * 0.56f + 3.6f - arcLift * 0.45f
+                    // Far hand smoothly rises to meet two-handed props (book/harp/firewood) once brought forward!
+                    if (heroPose == SkeletonPose.READ_BOOK || heroPose == SkeletonPose.PLAY_HARP || heroPose == SkeletonPose.ADD_WOOD) {
+                        val meet = ((b - 0.30f) / 0.70f).coerceIn(0f, 1f)
+                        tLHx = (kneeFrontX + 3.5f) * (1f - meet) + (readyX + 5.5f) * meet
+                        tLHy = (kneeFrontY + 0.5f) * (1f - meet) + (readyY - 0.5f) * meet
+                        tLEx = shX + 6.5f + meet * 2.5f; tLEy = shY + 10.5f
+                    }
+                }
             }
             activityStage == ActivityStage.RESTING -> {
                 // Relaxed resting posture between props
@@ -1100,11 +1231,23 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 tRHx = shX + 13.8f - beerLiftBlend * 2.2f; tRHy = shY + 3.6f - beerLiftBlend * 8.6f
             }
             heroPose == SkeletonPose.READ_BOOK -> {
-                val bx = shX + 15.2f; val by = shY + 10.2f
-                tLEx = shX + 9.2f; tLEy = shY + 10.8f
-                tLHx = bx + 3.2f; tLHy = by + 1.8f
-                tREx = shX + 4.8f; tREy = shY + 11.4f
-                tRHx = bx - 3.6f; tRHy = by + 2.0f
+                val bx = shX + 15.4f; val by = shY + 10.4f
+                // Far hand steadily cradles the angled leather book spine underneath!
+                tLEx = shX + 9.4f; tLEy = shY + 10.8f
+                tLHx = bx + 2.4f; tLHy = by + 2.2f
+                // Near hand rests on lower-left page edge and physically sweeps across to turn each page!
+                if (bookPageProgress in 0.01f..0.99f) {
+                    val pg = bookPageProgress
+                    val lift = sin(pg * PI.toFloat())
+                    val sweepX = cos(pg * PI.toFloat()) * 6.8f
+                    tRHx = bx + sweepX - 0.5f
+                    tRHy = by - 1.4f - lift * 6.2f
+                    tREx = shX + 5.8f + sweepX * 0.25f
+                    tREy = shY + 10.6f - lift * 2.4f
+                } else {
+                    tREx = shX + 4.8f; tREy = shY + 11.4f
+                    tRHx = bx - 4.0f; tRHy = by + 2.4f
+                }
             }
             heroPose == SkeletonPose.PLAY_HARP -> {
                 val hx = shX + 14.5f; val hy = shY + 6.0f
@@ -1131,7 +1274,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             else -> Unit
         }
 
-        val armSmooth = expSmooth(dt, 7.2f)
+        val armSmooth = expSmooth(dt, 7.6f)
         lElbowX += (tLEx - lElbowX) * armSmooth
         lElbowY += (tLEy - lElbowY) * armSmooth
         lHandX += (tLHx - lHandX) * armSmooth
@@ -1141,20 +1284,37 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         rHandX += (tRHx - rHandX) * armSmooth
         rHandY += (tRHy - rHandY) * armSmooth
 
-        // 5. Natural Blinking & Living Adventurer Gaze (Moon, Bonfire, Surroundings, Viewer!)
+        // 5. Smooth Continuous Organic Blinking & Expressive Soul-Ember Eye Moods!
         blinkCooldown -= dt
         if (blinkCooldown <= 0f) {
-            blinkDuration = 0.16f
-            blinkCooldown = randFloat(2.4f, 5.4f)
+            blinkTotalDur = randFloat(0.20f, 0.28f)
+            blinkDuration = blinkTotalDur
+            // Occasional peaceful double-blink (18% chance)
+            blinkCooldown = if (rng.nextFloat() < 0.18f) randFloat(0.36f, 0.52f) else randFloat(2.8f, 6.0f)
         }
-        heroBlink = when {
-            blinkDuration > 0f -> {
-                blinkDuration = (blinkDuration - dt).coerceAtLeast(0f)
-                1f
-            }
-            heroPose == SkeletonPose.DOZE_NOD && activityStage == ActivityStage.PERFORMING && poseElapsed in 0.7f..4.4f -> 0.88f
+        val activeBlink = if (blinkDuration > 0f) {
+            blinkDuration = (blinkDuration - dt).coerceAtLeast(0f)
+            val u = 1f - (blinkDuration / blinkTotalDur.coerceAtLeast(0.05f))
+            sin(u * PI.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val dozeLid = if (heroPose == SkeletonPose.DOZE_NOD && activityStage == ActivityStage.PERFORMING && poseElapsed in 0.7f..4.6f) {
+            0.78f
+        } else {
+            0f
+        }
+        heroBlink = if (activeBlink > dozeLid) activeBlink else dozeLid
+
+        val targetExpr = when {
+            heroPose == SkeletonPose.DOZE_NOD -> -0.90f
+            heroPose == SkeletonPose.PLAY_HARP || heroPose == SkeletonPose.WAVE_HELLO -> 0.92f
+            heroPose == SkeletonPose.DRINK_BEER && beerLiftBlend > 0.35f -> 0.82f
+            heroPose == SkeletonPose.WARM_HANDS -> 0.55f
+            heroPose == SkeletonPose.GAZE_FIRE -> 0.22f
             else -> 0f
         }
+        eyeExpression += (targetExpr - eyeExpression) * expSmooth(dt, 4.2f)
 
         var targetLookX = 0.48f
         var targetLookY = 0.08f
@@ -1162,9 +1322,15 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
 
         when {
             activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> {
-                targetLookX = -0.65f
-                targetLookY = 0.35f
-                targetTilt = 10f
+                val glance = sin((stageProgress.coerceIn(0f, 1f)) * PI.toFloat())
+                targetLookX = lerp(0.45f, -0.72f, glance)
+                targetLookY = lerp(0.10f, 0.38f, glance)
+                targetTilt = lerp(2f, 11f, glance)
+            }
+            heroPose == SkeletonPose.STARGAZE_BACK -> {
+                targetLookX = sin(simTime * 0.28f) * 0.65f
+                targetLookY = -0.68f
+                targetTilt = -16f + sin(simTime * 0.35f) * 3.5f
             }
             heroPose == SkeletonPose.GAZE_MOON -> {
                 // Gazes peacefully up at the crescent moon in the upper right sky!
@@ -1183,7 +1349,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 when {
                     scan < 2.2f -> { targetLookX = -0.78f; targetLookY = -0.10f; targetTilt = -8f }
                     scan < 4.4f -> { targetLookX = 0.80f; targetLookY = 0.05f; targetTilt = 5f }
-                    scan < 6.2f -> { targetLookX = 0.0f; targetLookY = -0.05f; targetTilt = -4f } // Quiet inviting look toward viewer!
+                    scan < 6.2f -> { targetLookX = 0.0f; targetLookY = -0.05f; targetTilt = -4f }
                     else -> { targetLookX = 0.52f; targetLookY = -0.35f; targetTilt = -12f }
                 }
             }
@@ -1196,9 +1362,11 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 targetTilt = -15f * beerLiftBlend - 1f
             }
             heroPose == SkeletonPose.READ_BOOK -> {
-                targetLookX = 0.38f + sin(simTime * 1.4f) * 0.22f
-                targetLookY = 0.44f
-                targetTilt = 14f
+                // Subtle organic reading eye scan across lines of the open tome!
+                val readScan = ((simTime * 0.55f) % 1f) * 0.50f - 0.15f
+                targetLookX = 0.36f + readScan
+                targetLookY = 0.44f + (if (bookPageProgress > 0.01f) -0.14f else 0f)
+                targetTilt = 14f - (if (bookPageProgress > 0.01f) 3.5f else 0f)
             }
             heroPose == SkeletonPose.PLAY_HARP -> {
                 targetLookX = 0.42f
@@ -1223,6 +1391,8 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         eyeLookY += (targetLookY - eyeLookY) * eyeSmooth
         headTiltDeg += (targetTilt - headTiltDeg) * eyeSmooth
     }
+
+    private fun lerp(a: Float, b: Float, u: Float): Float = a + (b - a) * u
 
     private fun updateWoodlandGuests(dt: Float) {
         shootingStarTimer -= dt
@@ -1356,12 +1526,15 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
 
                 owl.wingPhase += dt * (if (owl.isGliding) 1.0f else 4.6f)
 
-                val targetFacing = if (owl.vx >= 0f) 1f else -1f
-                owl.facing = if (owl.vx >= 0f) 1 else -1
-                owl.facingBlend += (targetFacing - owl.facingBlend) * expSmooth(dt, 4.8f)
+                // Smooth facing hysteresis: prevents jitter during vertical swoops and drives a graceful 3D banked turn!
+                if (owl.vx > 5.5f) owl.facing = 1
+                else if (owl.vx < -5.5f) owl.facing = -1
+                val targetFacing = owl.facing.toFloat()
+                owl.facingBlend += (targetFacing - owl.facingBlend) * expSmooth(dt, 2.8f)
 
-                val targetBank = (owl.vy * 0.42f + (desiredVx - owl.vx) * 0.16f).coerceIn(-18f, 18f)
-                owl.bankDeg += (targetBank - owl.bankDeg) * expSmooth(dt, 3.8f)
+                val turnRoll = (1f - abs(owl.facingBlend)) * 12f * (if (owl.facing >= 0) 1f else -1f)
+                val targetBank = (owl.vy * 0.40f + (desiredVx - owl.vx) * 0.14f + turnRoll).coerceIn(-22f, 22f)
+                owl.bankDeg += (targetBank - owl.bankDeg) * expSmooth(dt, 3.6f)
 
                 if (dist < 22f) {
                     owl.waypointsRemaining--
@@ -1397,6 +1570,8 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 owl.y += owl.vy * dt
                 owl.isGliding = false
                 owl.wingPhase += dt * 6.2f
+                if (owl.vx > 4.0f) owl.facing = 1 else if (owl.vx < -4.0f) owl.facing = -1
+                owl.facingBlend += (owl.facing.toFloat() - owl.facingBlend) * expSmooth(dt, 3.2f)
                 owl.bankDeg += (0f - owl.bankDeg) * expSmooth(dt, 4.5f)
                 if (dist < 4.5f || owl.timer > 5.5f) {
                     owl.state = 2

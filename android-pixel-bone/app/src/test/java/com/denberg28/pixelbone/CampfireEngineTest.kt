@@ -125,12 +125,63 @@ class CampfireEngineTest {
             engine.heroPose in setOf(
                 SkeletonPose.GAZE_FIRE,
                 SkeletonPose.WARM_HANDS,
+                SkeletonPose.STARGAZE_BACK,
                 SkeletonPose.GAZE_SURROUNDINGS,
                 SkeletonPose.GAZE_MOON,
                 SkeletonPose.DOZE_NOD,
             ),
         )
         assertEquals("Should remain committed to current seat after 1 activity", SeatPosition.ON_LOG, engine.seatPosition)
+    }
+
+    @Test
+    fun backViewStargazingAndThreeBeatBackpackFetchReturnAndSmoothBlinkWorkCleanly() {
+        val engine = CampfireEngine(seed = 707L)
+
+        // 1. Back-view stargazing smoothly turns Marrow around on the log & pivots cleanly back
+        engine.requestActivity(SkeletonPose.STARGAZE_BACK, duration = 12.0f)
+        assertEquals(SeatPosition.ON_LOG, engine.seatPosition)
+        repeat(150) { engine.update(1f / 60f) } // 2.5s
+        assertTrue("STARGAZE_BACK should smoothly blend backViewBlend > 0.85 (got ${engine.backViewBlend})", engine.backViewBlend > 0.85f)
+
+        // 2. 3-beat physical backpack fetch (EQUIPPING): reaches empty first (propBlend == 0), then carries forward (propBlend == 1)
+        engine.requestActivity(SkeletonPose.READ_BOOK, duration = 10.0f, targetSeat = SeatPosition.ON_LOG)
+        assertEquals(ActivityStage.EQUIPPING, engine.activityStage)
+        var sawEmptyReach = false
+        var sawCarriedIn = false
+        repeat(90) { // 1.5s covers 1.35s EQUIPPING
+            engine.update(1f / 60f)
+            if (engine.activityStage == ActivityStage.EQUIPPING) {
+                if (engine.stageProgress in 0.15f..0.38f && engine.propBlend < 0.05f) sawEmptyReach = true
+                if (engine.stageProgress > 0.68f && engine.propBlend > 0.90f) sawCarriedIn = true
+            }
+        }
+        assertTrue("EQUIPPING should reach empty back toward pack before grasping prop", sawEmptyReach)
+        assertTrue("EQUIPPING should visibly carry grasped prop forward to hands", sawCarriedIn)
+        assertTrue("backViewBlend should smoothly turn back to profile (< 0.15)", engine.backViewBlend < 0.15f)
+
+        // 3. 3-beat physical backpack return (STOWING): carries prop back while holding (propBlend == 1), then tucks into pack (propBlend -> 0)
+        engine.requestActivity(SkeletonPose.GAZE_FIRE, duration = 8.0f, targetSeat = SeatPosition.ON_LOG)
+        assertEquals(ActivityStage.STOWING, engine.activityStage)
+        var sawCarryBack = false
+        var sawEmptyReturn = false
+        repeat(90) {
+            engine.update(1f / 60f)
+            if (engine.activityStage == ActivityStage.STOWING) {
+                if (engine.stageProgress in 0.15f..0.46f && engine.propBlend > 0.95f) sawCarryBack = true
+                if (engine.stageProgress > 0.80f && engine.propBlend < 0.05f) sawEmptyReturn = true
+            }
+        }
+        assertTrue("STOWING should keep holding prop while carrying it back to pack", sawCarryBack)
+        assertTrue("STOWING should tuck prop into pack before returning empty hand", sawEmptyReturn)
+
+        // 4. Continuous smooth sine-arch blink (intermediate values between 0.05 and 0.95 observed over several seconds)
+        var sawPartialBlink = false
+        repeat(420) {
+            engine.update(1f / 60f)
+            if (engine.heroBlink in 0.10f..0.90f) sawPartialBlink = true
+        }
+        assertTrue("Blink should animate smoothly through intermediate eyelid states", sawPartialBlink)
     }
 
     @Test

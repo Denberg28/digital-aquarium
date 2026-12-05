@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.6)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.7)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.6"
+        default: "pixel-bone-v0.1.0-rc.7"
 
 permissions:
   contents: write
@@ -83,23 +83,24 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — True 3/4 Knight Profile, Proportional Scale & Broad-Winged Nocturnal Owl
+          ## Pixel Bone ${TAG} — Adventurer at Peace: Expressive Eyes, 3D Banked Owl, Physical Fetch/Return & Back-View Stargazing
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.5; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.6; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **True 3/4 Side-Profile Dark Souls Head & Shoulder Orientation**:
-            - Replaced the front-facing helmet and wide symmetric shoulders with a **sleek 3/4 side-profile Dark Souls Armet / Fluted Close-Helm facing right toward the bonfire** — rounded nape, arched fluted crown ridge, pointed angular visor prow catching dynamic firelight, sloped bevor chin-guard, and asymmetric 3/4 hollow-ring eyes (crisp full near eye + foreshortened far eye), with true 3/4 crests across all 6 styles.
-            - Fixed shoulder & arm depth anatomy: the **far/back arm** emerges cleanly from the fire-side shoulder behind the curved breastplate (with a subtle foreshortened far-pauldron peek), while the **near/front arm** emerges cleanly from the viewer-side shoulder capped by **one sculpted fluted near-pauldron** — eliminating crossed arms and twisted torso framing!
-          - **Proportional Character Resizing (~0.78× Scale)**:
-            - Rescaled Marrow's torso, limbs, helmet, gauntlets, sabaton boots, and props (`~0.78×`) and raised the trail lantern staff gently so the warm glowing lantern frames gracefully *above* our resting knight, balanced harmoniously alongside the sitting log, bonfire, and pierced Dark Souls sword.
-          - **Majestic Broad-Winged Flowing Line-Art Owl & Silent Owl Flight Physics**:
-            - Redesigned the nocturnal owl with **broad M-arched gull/owl wings** sweeping high above the back and deep below the belly with **3 separated slotted primary wingtip feathers**, a tiny hooked beak, twin curved ear tufts, fanned 3-feather tail, and a smooth \`glideBlend\` transition into a wide outstretched soaring silhouette.
-            - Tuned authentic nocturnal owl flight physics: slower majestic cruising (\`28–38 u/s\`), gentler Pixel-Pond curved turns, slow deep silent wingbeats (\`4.6 rad/s\`), longer outstretched thermal glides (\`2.4–4.4 s\`), and a **wingbeat-synchronized vertical lift bob** on every downstroke!
-          - **Birch Lantern Grove Polish**:
-            - Upgraded \`BIRCH_LANTERN\` trunks from flat straight bars to curved open-void flowing line-art birch trunks with delicate bark lenticel dashes and swaying upper branches.
+          - **Expressive Luminous Soul-Ember Eyes & Continuous Organic Blinking**:
+            - Replaced stiff binary blink lines with **tapered luminous soul-ember almond eyes**, smooth continuous sine-arch eyelid closing (plus occasional peaceful double-blinks), **upturned joyful crescent smiles** while playing harp / waving / sipping ale / warming hands, sleepy drooping lids while dozing, and subtle reading eye scans across open pages.
+          - **True 3D Banked Owl Turning Animation**:
+            - Eliminated the flat horizontal mirror squish-snap when the owl changes direction. Added smooth velocity hysteresis (\`±5.5 u/s\`), gentle turn-roll banking, 3/4 perspective foreshortening, and a seamless **3D frontal-soaring banked turn** showing BOTH wide M-arched wings with 3 slotted primary wingtips on each side, fanned tail behind, twin curved ear tufts, hooked beak, and BOTH glowing golden hollow-ring eyes!
+          - **Authentic 3-Beat Physical Backpack Fetch & Return Arm Choreography**:
+            - Upgraded \`STOWING\` & \`EQUIPPING\` (\`1.35 s\` each) so Marrow visibly **carries active props in his near gauntleted hand along a curved arc back to his backpack** before tucking them inside and bringing his empty hand to his lap — and reaches empty back into the pack before lifting the new item forward as his far hand rises to meet two-handed props.
+          - **Natural 3/4 Open-Book Orientation & Hand-Synced Page Flipping**:
+            - Angled Marrow's open tome \`-24°\` upward toward his visor with layered parchment page edges, delicate shimmering ink lines, smooth closing/opening fold when fetched or stowed, and a **supple right-to-left parabolic page-turn ribbon** synchronized with his sweeping near gauntleted hand!
+          - **Back-View Stargazing (\`STARGAZE_BACK\`) & Evolved "Adventurer at Peace" Rhythm**:
+            - Marrow now smoothly turns on the log to show his **fluted back-helm (with all 6 style crests), twin moonlit & firelit pauldrons, 5-strand flowing knight cape draping over the log**, and slow calming 10-second breathing while **delicate constellation lines softly bloom overhead** in the night sky!
+            - Unhurried resting dwell cycles (\`16–36 s\`) and immediate showcase access on first tap of Marrow.
 
           ### SHA-256 Checksum
           \`\`\`
