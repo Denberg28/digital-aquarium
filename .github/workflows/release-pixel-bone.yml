@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.9)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.10)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.9"
+        default: "pixel-bone-v0.1.0-rc.10"
 
 permissions:
   contents: write
@@ -83,20 +83,18 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Silky-Smooth 3D Knight Turn, Unified 3D Owl Yaw & Natural Wolf Trot
+          ## Pixel Bone ${TAG} — True 3/4 Open-Book Perspective & Spine-Hinged Page-Flip Fix
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.8; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.9; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **Silky-Smooth Side ↔ Back ↔ Side Character Turn**:
-            - Replaced the abrupt mid-turn cut with a **1.35 s Hermite S-curve continuous 3D rotation** where every anatomical landmark aligns seamlessly across the midpoint seam (\`backViewBlend = 0.50\`): Marrow's legs tuck gently inward behind the log, his hands settle onto the timber log, his shoulders widen smoothly (\`±7.4u → ±10.6u\`), his flowing cape visibly sweeps across his torso to veil the glowing ribs, and his fluted helmet nape ridge rotates continuously around the crown as his visor retreats!
-          - **Unified Continuous 3D Parametric Owl Turn (Side ↔ Front ↔ Side)**:
-            - Eliminated the hard switch between profile and frontal owl rigs. Replaced with **one unified 3D yaw-projected owl renderer** (\`cosYaw\` / \`sinYaw\`) where both broad M-arched wings (with 3 slotted primary wingtips), fanned tail, rounded body/head, twin ear tufts, hooked beak, and both glowing golden hollow-ring eyes rotate smoothly through every intermediate angle with automatic far/near Z-sorting and unhurried turning speed!
-          - **Fixed Wolf Forward Leg Biomechanics & Gait**:
-            - Fixed the inverted vertical paw-lift phase (\`+cos(walkPhase)\` instead of \`-cos(walkPhase)\`) so each paw lifts cleanly ONLY while advancing forward and plants firmly flat on the mossy ground while pushing backward — eliminating backward skating!
-            - Upgraded all 4 legs to authentic **2-segment canine joints** (front: shoulder → backward elbow → forward-flexed wrist → forward paw; hind: hip → forward stifle/knee → backward hock → forward paw) and tuned stride cadence (\`0.22×\`) to match ground travel speed cleanly.
+          - **Fixed Open-Book Orientation & 3/4 Isometric Perspective**:
+            - Replaced the flat edge-on \`V\` silhouette with a **true 3/4 isometric open adventurer's journal** whose diagonal leather spine runs cleanly from Marrow's lap up-right so both open parchment pages face squarely **up-left toward Marrow's visor**, complete with chestnut outer boards, layered page-block thickness, and aligned shimmering ink lines!
+          - **Fixed Spine-Hinged 4-Corner Turning Page & Hand Sync**:
+            - Each page turn now hinges cleanly along the **entire diagonal spine**, lifting a full curved 4-corner parchment sheet (with subtle paper bow & ink lines) smoothly from the **near/right page**, arching perpendicular up-left over the spine, and laying flat onto the **far/left page**.
+            - Eliminated the hand-jump at flip start/end: Marrow's cradling far gauntlet holds the spine underneath while his near gauntlet rests at the near-right page corner, smoothly lifts & carries the turning corner over the spine, and glides naturally back to rest.
 
           ### SHA-256 Checksum
           \`\`\`

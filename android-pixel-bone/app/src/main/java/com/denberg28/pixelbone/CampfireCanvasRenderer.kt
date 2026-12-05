@@ -1971,101 +1971,140 @@ class CampfireCanvasRenderer {
                 canvas.restore()
             }
             SkeletonPose.READ_BOOK -> {
-                // Anchor steadily to Marrow's cradling far hand while reading, and ride in near gauntlet while fetched/stowed!
-                val restX = lHx - 2.0f
-                val restY = lHy - 3.0f
+                // True 3/4 isometric open adventurer tome tilted up-left squarely toward Marrow's visor!
+                // Far hand cradles the diagonal leather spine underneath; near hand lifts the right page over the spine to the left!
+                val restX = lHx + 1.0f
+                val restY = lHy - 4.2f
                 val bookX = lerp(restX, rHx + 1.0f, carryInHand)
-                val bookY = lerp(restY, rHy - 1.2f, carryInHand)
-                val openAmt = (1f - carryInHand * 0.72f).coerceIn(0.28f, 1f)
-                val bookRotDeg = lerp(-24f, 18f, carryInHand)
+                val bookY = lerp(restY, rHy - 1.0f, carryInHand)
+                val openAmt = (1f - carryInHand * 0.82f).coerceIn(0.18f, 1f)
 
                 canvas.save()
                 canvas.translate(pxX(bookX), pxY(bookY))
-                canvas.rotate(bookRotDeg)
+                if (carryInHand > 0.01f) canvas.rotate(carryInHand * 24f)
                 canvas.scale(propScale, propScale)
 
                 // Soft warm lantern-lit parchment aura when open
                 fillPaint.color = withAlpha(0xFFFFDE96.toInt(), (44f * pb * openAmt).toInt())
-                canvas.drawCircle(0f, pxS(-2.5f), pxS(15.5f), fillPaint)
+                canvas.drawCircle(pxS(-0.5f), pxS(-1.5f), pxS(16f), fillPaint)
 
-                val leftW = 10.2f * openAmt
-                val rightW = 11.4f * openAmt
+                // Diagonal spine hinge axis: bottom closer to Marrow's lap (-3.8, +4.4) -> top angled up-right (+3.8, -5.0)
+                val spBotX = -3.8f; val spBotY = 4.4f
+                val spTopX = 3.8f; val spTopY = -5.0f
 
-                // Dark open-void leather cover silhouette angled toward Marrow's visor
+                // Left/Far page (already read, opens UP-LEFT toward Marrow) & Right/Near page (being read, opens DOWN-RIGHT!)
+                val lOffX = -7.2f * openAmt; val lOffY = -3.0f * openAmt
+                val rOffX = 7.8f * openAmt; val rOffY = 1.8f * openAmt
+
+                val lBotX = spBotX + lOffX; val lBotY = spBotY + lOffY
+                val lTopX = spTopX + lOffX; val lTopY = spTopY + lOffY
+                val rBotX = spBotX + rOffX; val rBotY = spBotY + rOffY
+                val rTopX = spTopX + rOffX; val rTopY = spTopY + rOffY
+
+                // 1. Chestnut Leather Outer Cover Silhouette (offset 1.5u underneath page block)
                 pathA.reset()
-                pathA.moveTo(pxS(-leftW - 0.8f), pxS(-2.8f))
-                pathA.quadTo(pxS(-leftW * 0.48f), pxS(1.8f), 0f, pxS(3.8f))
-                pathA.quadTo(pxS(rightW * 0.48f), pxS(1.4f), pxS(rightW + 0.8f), pxS(-3.2f))
-                pathA.lineTo(pxS(rightW), pxS(-4.8f))
-                pathA.quadTo(pxS(rightW * 0.48f), pxS(-0.6f), 0f, pxS(1.8f))
-                pathA.quadTo(pxS(-leftW * 0.48f), pxS(-0.4f), pxS(-leftW), pxS(-4.2f))
+                pathA.moveTo(pxS(lTopX - 0.8f), pxS(lTopY + 1.0f))
+                pathA.lineTo(pxS(lBotX - 0.8f), pxS(lBotY + 1.6f))
+                pathA.lineTo(pxS(spBotX), pxS(spBotY + 1.9f))
+                pathA.lineTo(pxS(rBotX + 0.8f), pxS(rBotY + 1.7f))
+                pathA.lineTo(pxS(rTopX + 0.8f), pxS(rTopY + 1.2f))
+                pathA.lineTo(pxS(spTopX), pxS(spTopY + 1.2f))
                 pathA.close()
-                fillPaint.color = withAlpha(0xFF07090D.toInt(), (aMul * 0.94f).toInt())
+                fillPaint.color = withAlpha(0xFF06080C.toInt(), (aMul * 0.95f).toInt())
                 canvas.drawPath(pathA, fillPaint)
-
-                // Warm chestnut leather spine & outer boards
                 strokePaint.color = withAlpha(0xFFC8865A.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(2.15f)
-                pathA.reset()
-                pathA.moveTo(pxS(-leftW - 0.8f), pxS(-2.6f))
-                pathA.quadTo(pxS(-leftW * 0.48f), pxS(2.0f), 0f, pxS(4.0f))
-                pathA.quadTo(pxS(rightW * 0.48f), pxS(1.6f), pxS(rightW + 0.8f), pxS(-3.0f))
+                strokePaint.strokeWidth = pxS(1.85f)
                 canvas.drawPath(pathA, strokePaint)
 
-                // Layered glowing parchment page stack (lower block edge + crisp top open pages)
-                strokePaint.color = withAlpha(0xFFDCC9A4.toInt(), (aMul * 0.78f).toInt())
-                strokePaint.strokeWidth = pxS(1.20f)
+                // 2. Open Left & Right Parchment Pages (subtle arch bow out of the spine trough)
+                val lArchX = -0.8f * openAmt; val lArchY = -1.2f * openAmt
+                val rArchX = -0.6f * openAmt; val rArchY = -1.1f * openAmt
+                pathA.reset()
+                pathA.moveTo(pxS(lTopX), pxS(lTopY))
+                pathA.lineTo(pxS(lBotX), pxS(lBotY))
+                pathA.quadTo(pxS((lBotX + spBotX) * 0.5f + lArchX), pxS((lBotY + spBotY) * 0.5f + lArchY), pxS(spBotX), pxS(spBotY))
+                pathA.quadTo(pxS((spBotX + rBotX) * 0.5f + rArchX), pxS((spBotY + rBotY) * 0.5f + rArchY), pxS(rBotX), pxS(rBotY))
+                pathA.lineTo(pxS(rTopX), pxS(rTopY))
+                pathA.quadTo(pxS((rTopX + spTopX) * 0.5f + rArchX), pxS((rTopY + spTopY) * 0.5f + rArchY), pxS(spTopX), pxS(spTopY))
+                pathA.quadTo(pxS((spTopX + lTopX) * 0.5f + lArchX), pxS((spTopY + lTopY) * 0.5f + lArchY), pxS(lTopX), pxS(lTopY))
+                pathA.close()
+                fillPaint.color = withAlpha(0xFF14100C.toInt(), (aMul * 0.90f).toInt())
+                canvas.drawPath(pathA, fillPaint)
+
+                // Layered thick parchment page block line along lower fore-edge
+                strokePaint.color = withAlpha(0xFFDCC9A4.toInt(), (aMul * 0.72f).toInt())
+                strokePaint.strokeWidth = pxS(1.10f)
                 pathB.reset()
-                pathB.moveTo(pxS(-leftW), pxS(-3.5f))
-                pathB.quadTo(pxS(-leftW * 0.48f), pxS(0.6f), 0f, pxS(2.7f))
-                pathB.quadTo(pxS(rightW * 0.48f), pxS(0.3f), pxS(rightW), pxS(-4.0f))
+                pathB.moveTo(pxS(lBotX), pxS(lBotY + 0.9f))
+                pathB.lineTo(pxS(spBotX), pxS(spBotY + 1.0f))
+                pathB.lineTo(pxS(rBotX), pxS(rBotY + 0.9f))
                 canvas.drawPath(pathB, strokePaint)
 
+                // Crisp luminous open parchment page rims & center spine crease
                 strokePaint.color = withAlpha(0xFFFFF4DC.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(1.65f)
-                pathB.reset()
-                pathB.moveTo(pxS(-leftW * 0.94f), pxS(-5.0f))
-                pathB.quadTo(pxS(-leftW * 0.46f), pxS(-1.2f), 0f, pxS(1.4f))
-                pathB.quadTo(pxS(rightW * 0.46f), pxS(-1.4f), pxS(rightW * 0.94f), pxS(-5.4f))
-                canvas.drawPath(pathB, strokePaint)
+                strokePaint.strokeWidth = pxS(1.45f)
+                canvas.drawPath(pathA, strokePaint)
+                strokePaint.color = withAlpha(0xFFD8BC8E.toInt(), (aMul * 0.85f).toInt())
+                strokePaint.strokeWidth = pxS(1.05f)
+                canvas.drawLine(pxS(spBotX), pxS(spBotY), pxS(spTopX), pxS(spTopY), strokePaint)
 
-                // Delicate shimmering ink lines across both open pages when reading
+                // 3. Delicate shimmering ink text lines aligned with both open pages
                 if (openAmt > 0.65f) {
-                    val inkAlpha = ((openAmt - 0.65f) / 0.35f * aMul * 0.55f).toInt().coerceIn(0, 160)
-                    strokePaint.color = withAlpha(0xFFE8C894.toInt(), inkAlpha)
-                    strokePaint.strokeWidth = pxS(0.85f)
-                    canvas.drawLine(pxS(-leftW * 0.72f), pxS(-3.0f), pxS(-2.2f), pxS(-0.2f), strokePaint)
-                    canvas.drawLine(pxS(-leftW * 0.64f), pxS(-1.6f), pxS(-2.0f), pxS(0.8f), strokePaint)
-                    canvas.drawLine(pxS(2.2f), pxS(-0.4f), pxS(rightW * 0.74f), pxS(-3.4f), strokePaint)
-                    canvas.drawLine(pxS(2.0f), pxS(0.7f), pxS(rightW * 0.66f), pxS(-2.0f), strokePaint)
+                    val inkA = ((openAmt - 0.65f) / 0.35f * aMul * 0.52f).toInt().coerceIn(0, 150)
+                    strokePaint.color = withAlpha(0xFFE8C894.toInt(), inkA)
+                    strokePaint.strokeWidth = pxS(0.80f)
+                    for (li in 0..2) {
+                        val row = 0.24f + li * 0.26f
+                        val sX = lerp(spTopX, spBotX, row)
+                        val sY = lerp(spTopY, spBotY, row)
+                        canvas.drawLine(pxS(sX + lOffX * 0.18f), pxS(sY + lOffY * 0.18f), pxS(sX + lOffX * 0.80f), pxS(sY + lOffY * 0.80f), strokePaint)
+                        canvas.drawLine(pxS(sX + rOffX * 0.18f), pxS(sY + rOffY * 0.18f), pxS(sX + rOffX * 0.80f), pxS(sY + rOffY * 0.80f), strokePaint)
+                    }
                 }
 
-                // Supple right-to-left parabolic turning parchment page synced with Marrow's sweeping near gauntlet!
+                // 4. True 3D Hinged Turning Parchment Sheet (flips cleanly from Right/Near page OVER diagonal spine onto Left/Far page!)
                 val pg = engine.bookPageProgress
-                if (pg > 0.01f && pg < 0.99f && openAmt > 0.60f) {
-                    val u = pg * pg * (3f - 2f * pg)
-                    val ang = PI.toFloat() * u
-                    val tipX = cos(ang) * rightW * 0.94f
-                    val lift = sin(ang) * 9.4f
-                    val tipY = -4.6f - lift
-                    val midX = tipX * 0.48f
-                    val midY = lerp(1.4f, tipY, 0.52f) - sin(ang) * 2.4f
+                if (pg > 0.01f && pg < 0.72f && openAmt > 0.60f) {
+                    val u = (pg / 0.72f).coerceIn(0f, 1f)
+                    val p = u * u * (3f - 2f * u)
+                    val ang = PI.toFloat() * p
+                    val c = 0.5f + 0.5f * cos(ang)
+                    val s = sin(ang)
 
-                    // Translucent luminous turning sheet ribbon
+                    val pOffX = lerp(lOffX, rOffX, c) - s * 4.8f
+                    val pOffY = lerp(lOffY, rOffY, c) - s * 8.2f
+                    // Subtle supple paper curl lagging slightly behind top & bottom edges
+                    val bowX = pOffX * 0.50f - s * 1.3f
+                    val bowY = pOffY * 0.50f - s * 2.0f
+
+                    val pBotX = spBotX + pOffX
+                    val pBotY = spBotY + pOffY
+                    val pTopX = spTopX + pOffX
+                    val pTopY = spTopY + pOffY
+
                     pathA.reset()
-                    pathA.moveTo(0f, pxS(1.4f))
-                    pathA.quadTo(pxS(midX), pxS(midY), pxS(tipX), pxS(tipY))
-                    pathA.lineTo(pxS(tipX * 0.88f), pxS(tipY - 2.2f))
-                    pathA.quadTo(pxS(midX * 0.85f), pxS(midY - 2.2f), 0f, pxS(-0.8f))
+                    pathA.moveTo(pxS(spBotX), pxS(spBotY))
+                    pathA.quadTo(pxS(spBotX + bowX), pxS(spBotY + bowY), pxS(pBotX), pxS(pBotY))
+                    pathA.lineTo(pxS(pTopX), pxS(pTopY))
+                    pathA.quadTo(pxS(spTopX + bowX), pxS(spTopY + bowY), pxS(spTopX), pxS(spTopY))
                     pathA.close()
-                    fillPaint.color = withAlpha(0xFFFFF3D4.toInt(), (aMul * 0.30f).toInt())
+                    fillPaint.color = withAlpha(0xFF1F1A14.toInt(), (aMul * 0.88f).toInt())
+                    canvas.drawPath(pathA, fillPaint)
+                    fillPaint.color = withAlpha(0xFFFFF3D4.toInt(), (aMul * 0.24f).toInt())
                     canvas.drawPath(pathA, fillPaint)
 
                     strokePaint.color = withAlpha(0xFFFFFAF0.toInt(), aMul)
-                    strokePaint.strokeWidth = pxS(1.55f)
+                    strokePaint.strokeWidth = pxS(1.45f)
+                    canvas.drawPath(pathA, strokePaint)
+
+                    // Faint curved ink lines riding across the turning sheet!
+                    strokePaint.color = withAlpha(0xFFE8C894.toInt(), (aMul * 0.45f).toInt())
+                    strokePaint.strokeWidth = pxS(0.75f)
+                    val mSpX = (spBotX + spTopX) * 0.5f
+                    val mSpY = (spBotY + spTopY) * 0.5f
                     pathB.reset()
-                    pathB.moveTo(0f, pxS(1.4f))
-                    pathB.quadTo(pxS(midX), pxS(midY), pxS(tipX), pxS(tipY))
+                    pathB.moveTo(pxS(mSpX + pOffX * 0.18f), pxS(mSpY + pOffY * 0.18f))
+                    pathB.quadTo(pxS(mSpX + bowX), pxS(mSpY + bowY), pxS(mSpX + pOffX * 0.82f), pxS(mSpY + pOffY * 0.82f))
                     canvas.drawPath(pathB, strokePaint)
                 }
 

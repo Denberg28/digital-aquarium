@@ -1321,22 +1321,38 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 tRHx = shX + 13.8f - beerLiftBlend * 2.2f; tRHy = shY + 3.6f - beerLiftBlend * 8.6f
             }
             heroPose == SkeletonPose.READ_BOOK -> {
-                val bx = shX + 15.4f; val by = shY + 10.4f
+                val bx = shX + 15.0f; val by = shY + 9.2f
                 // Far hand steadily cradles the angled leather book spine underneath!
-                tLEx = shX + 9.4f; tLEy = shY + 10.8f
-                tLHx = bx + 2.4f; tLHy = by + 2.2f
-                // Near hand rests on lower-left page edge and physically sweeps across to turn each page!
+                tLEx = shX + 8.6f; tLEy = shY + 10.6f
+                tLHx = bx - 1.0f; tLHy = by + 4.2f
+                // Near hand rests on the near-right page corner, lifts & carries the curved sheet over the spine to the left page, then returns smoothly!
+                val restRx = bx + 3.4f; val restRy = by + 5.2f
                 if (bookPageProgress in 0.01f..0.99f) {
                     val pg = bookPageProgress
-                    val lift = sin(pg * PI.toFloat())
-                    val sweepX = cos(pg * PI.toFloat()) * 6.8f
-                    tRHx = bx + sweepX - 0.5f
-                    tRHy = by - 1.4f - lift * 6.2f
-                    tREx = shX + 5.8f + sweepX * 0.25f
-                    tREy = shY + 10.6f - lift * 2.4f
+                    if (pg < 0.72f) {
+                        val u = (pg / 0.72f).coerceIn(0f, 1f)
+                        val p = u * u * (3f - 2f * u)
+                        val ang = PI.toFloat() * p
+                        val c = 0.5f + 0.5f * cos(ang)
+                        val s = sin(ang)
+                        val offX = lerp(-7.2f, 7.8f, c) - s * 4.8f
+                        val offY = lerp(-3.0f, 1.8f, c) - s * 8.2f
+                        tRHx = bx + (-3.2f + offX * 0.84f)
+                        tRHy = by + (3.7f + offY * 0.84f)
+                        tREx = shX + 5.6f + offX * 0.16f
+                        tREy = shY + 11.2f - s * 2.8f
+                    } else {
+                        val r = ((pg - 0.72f) / 0.28f).coerceIn(0f, 1f)
+                        val rs = r * r * (3f - 2f * r)
+                        val endLx = bx - 9.2f; val endLy = by + 1.2f
+                        tRHx = lerp(endLx, restRx, rs)
+                        tRHy = lerp(endLy, restRy, rs) + sin(rs * PI.toFloat()) * 1.4f
+                        tREx = lerp(shX + 4.4f, shX + 6.2f, rs)
+                        tREy = shY + 11.4f
+                    }
                 } else {
-                    tREx = shX + 4.8f; tREy = shY + 11.4f
-                    tRHx = bx - 4.0f; tRHy = by + 2.4f
+                    tREx = shX + 6.2f; tREy = shY + 11.4f
+                    tRHx = restRx; tRHy = restRy
                 }
             }
             heroPose == SkeletonPose.PLAY_HARP -> {
