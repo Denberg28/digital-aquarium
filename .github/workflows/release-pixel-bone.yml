@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.8)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.9)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.8"
+        default: "pixel-bone-v0.1.0-rc.9"
 
 permissions:
   contents: write
@@ -83,19 +83,20 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Visiting Silver Woodland Wolf Companion
+          ## Pixel Bone ${TAG} — Silky-Smooth 3D Knight Turn, Unified 3D Owl Yaw & Natural Wolf Trot
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.7; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.8; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **Visiting Nocturnal Silver Wolf Companion (\`WolfGuestEntity\`)**:
-            - Drawn in pure **Pixel Pond / Pixel Bone flowing calligraphic luminous line art** on \`#000000\` OLED — open-void body silhouette, moonlit silver dorsal spine, warm breathing firelight amber chest ruff, expressive golden-amber soul-eyes, and a **3-strand flowing bushy tail plume**!
-            - **Spontaneous Forest Visits & Time Away**: Periodically out wandering the dark woods (not in view), then trots gently into the firelit clearing — either from the right forest to rest beside the bonfire, or quietly from the left woods to settle beside Marrow's log — and later glances back softly before padding back into the night trees.
-            - **Cat-Like Play-Bow Stretch (\`STRETCHING\` & \`WAKING_STRETCH\`)**: Drops its chest low onto the moss with extended forepaws, lifts its hindquarters with a deep concave silver spine arch, folds its ears contentedly, curves its tail high like a cat, closes its eyes in bliss, and exhales a tiny cold-night breath wisp!
-            - **Snug Curled Hearth Sleep (\`CURLED_SLEEP\`)**: Smoothly tucks down into a cozy coiled sleeping ball near the flames with its fluffy tail wrapped under its chin, slow peaceful breathing rise-and-fall, occasional ear twitches, and rare sleepy golden-eye peeks checking on Marrow and the fire.
-            - **Proud Companion Sit & Interactive Petting (\`WOLF_PETTED\`)**: Sits watchfully gazing warmly at Marrow & the embers with gentle tail sway (warming Marrow's own eyes when awake!); tapping the wolf sends golden sparkles around its ears, perks its ears happily, wags its tail, and triggers an adorable cat-stretch or cozy eye-smile!
+          - **Silky-Smooth Side ↔ Back ↔ Side Character Turn**:
+            - Replaced the abrupt mid-turn cut with a **1.35 s Hermite S-curve continuous 3D rotation** where every anatomical landmark aligns seamlessly across the midpoint seam (\`backViewBlend = 0.50\`): Marrow's legs tuck gently inward behind the log, his hands settle onto the timber log, his shoulders widen smoothly (\`±7.4u → ±10.6u\`), his flowing cape visibly sweeps across his torso to veil the glowing ribs, and his fluted helmet nape ridge rotates continuously around the crown as his visor retreats!
+          - **Unified Continuous 3D Parametric Owl Turn (Side ↔ Front ↔ Side)**:
+            - Eliminated the hard switch between profile and frontal owl rigs. Replaced with **one unified 3D yaw-projected owl renderer** (\`cosYaw\` / \`sinYaw\`) where both broad M-arched wings (with 3 slotted primary wingtips), fanned tail, rounded body/head, twin ear tufts, hooked beak, and both glowing golden hollow-ring eyes rotate smoothly through every intermediate angle with automatic far/near Z-sorting and unhurried turning speed!
+          - **Fixed Wolf Forward Leg Biomechanics & Gait**:
+            - Fixed the inverted vertical paw-lift phase (\`+cos(walkPhase)\` instead of \`-cos(walkPhase)\`) so each paw lifts cleanly ONLY while advancing forward and plants firmly flat on the mossy ground while pushing backward — eliminating backward skating!
+            - Upgraded all 4 legs to authentic **2-segment canine joints** (front: shoulder → backward elbow → forward-flexed wrist → forward paw; hind: hip → forward stifle/knee → backward hock → forward paw) and tuned stride cadence (\`0.22×\`) to match ground travel speed cleanly.
 
           ### SHA-256 Checksum
           \`\`\`

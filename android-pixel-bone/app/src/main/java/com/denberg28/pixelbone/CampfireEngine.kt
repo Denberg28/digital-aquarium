@@ -301,6 +301,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         private set
     var backViewBlend: Float = 0f // 0f = 3/4 fire-facing profile, 1f = peaceful back-view stargazing!
         private set
+    private var backViewRaw: Float = 0f
 
     var seatPosition: SeatPosition = SeatPosition.ON_LOG
         private set
@@ -511,6 +512,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         stageProgress = 0f
         propBlend = 0f
         backViewBlend = 0f
+        backViewRaw = 0f
         eyeExpression = 0f
         poseTimer = randFloat(15.0f, 22.0f)
         poseElapsed = 0f
@@ -1078,15 +1080,20 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             }
         }
 
-        // Smooth back-view stargazing pivot (0f = 3/4 fire-facing profile, 1f = peaceful back-view stargazing!)
+        // Smooth Hermite S-curve back-view stargazing pivot (1.35s graceful ease-in / pivot / ease-out!)
         val targetBack = if (
             heroPose == SkeletonPose.STARGAZE_BACK &&
             activityStage == ActivityStage.PERFORMING &&
             !seatTransitioning &&
             seatBlend < 0.15f
         ) 1f else 0f
-        backViewBlend += (targetBack - backViewBlend) * expSmooth(dt, 2.2f)
-        if (abs(backViewBlend - targetBack) < 0.004f) backViewBlend = targetBack
+        val turnRate = dt / 1.35f
+        backViewRaw = when {
+            backViewRaw < targetBack -> (backViewRaw + turnRate).coerceAtMost(targetBack)
+            backViewRaw > targetBack -> (backViewRaw - turnRate).coerceAtLeast(targetBack)
+            else -> targetBack
+        }
+        backViewBlend = backViewRaw * backViewRaw * (3f - 2f * backViewRaw)
 
         // 3. Activity-specific sub-animations (only while cleanly PERFORMING!)
         if (activityStage == ActivityStage.PERFORMING) {
@@ -1187,7 +1194,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         val poseLean = when {
             seatTransitioning -> 5.0f
             activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> reachLean
-            heroPose == SkeletonPose.STARGAZE_BACK -> -1.4f
+            heroPose == SkeletonPose.STARGAZE_BACK -> 0f
             heroPose == SkeletonPose.WARM_HANDS -> 4.2f
             heroPose == SkeletonPose.ADD_WOOD && !woodTossedInPose -> 6.8f
             heroPose == SkeletonPose.READ_BOOK -> 3.0f
@@ -1195,7 +1202,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
             heroPose == SkeletonPose.GAZE_MOON -> -2.8f
             else -> 0.8f
         }
-        val targetLean = -seatBlend * 4.0f + poseLean
+        val targetLean = (-seatBlend * 4.0f + poseLean) * (1f - backViewBlend)
 
         val jSmooth = expSmooth(dt, 6.2f)
         hipOffX += (targetHipX - hipOffX) * jSmooth
@@ -1218,12 +1225,12 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         val packY = 3.5f
 
         when {
-            seatTransitioning -> {
-                // Both armored gauntlets brace naturally along hips/log during grounded seat shift
-                tLEx = shX + 6.2f; tLEy = shY + 10.2f
-                tLHx = hipOffX + 7.5f; tLHy = hipOffY + 3.2f
-                tREx = shX - 4.2f; tREy = shY + 10.2f
-                tRHx = hipOffX - 2.5f; tRHy = hipOffY + 3.2f
+            seatTransitioning || backViewBlend > 0.04f -> {
+                // Both armored gauntlets brace naturally along hips/log during seat shift or side <-> back turn!
+                tLEx = shX + 7.2f; tLEy = shY + 10.6f
+                tLHx = hipOffX + 9.2f; tLHy = hipOffY + 3.0f
+                tREx = shX - 7.2f; tREy = shY + 10.6f
+                tRHx = hipOffX - 9.2f; tRHy = hipOffY + 3.0f
             }
             activityStage == ActivityStage.STOWING -> {
                 // 3-beat natural return: carry prop in curved arc down-back -> tuck into pack -> bring empty hand smoothly to lap!
@@ -1613,15 +1620,15 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
 
                 owl.wingPhase += dt * (if (owl.isGliding) 1.0f else 4.6f)
 
-                // Smooth facing hysteresis: prevents jitter during vertical swoops and drives a graceful 3D banked turn!
+                // Smooth facing hysteresis: prevents jitter during vertical swoops and drives an unhurried 3D banked turn!
                 if (owl.vx > 5.5f) owl.facing = 1
                 else if (owl.vx < -5.5f) owl.facing = -1
                 val targetFacing = owl.facing.toFloat()
-                owl.facingBlend += (targetFacing - owl.facingBlend) * expSmooth(dt, 2.8f)
+                owl.facingBlend += (targetFacing - owl.facingBlend) * expSmooth(dt, 1.75f)
 
-                val turnRoll = (1f - abs(owl.facingBlend)) * 12f * (if (owl.facing >= 0) 1f else -1f)
-                val targetBank = (owl.vy * 0.40f + (desiredVx - owl.vx) * 0.14f + turnRoll).coerceIn(-22f, 22f)
-                owl.bankDeg += (targetBank - owl.bankDeg) * expSmooth(dt, 3.6f)
+                val turnRoll = (1f - abs(owl.facingBlend)) * 10f * (if (owl.facing >= 0) 1f else -1f)
+                val targetBank = (owl.vy * 0.36f + (desiredVx - owl.vx) * 0.12f + turnRoll).coerceIn(-20f, 20f)
+                owl.bankDeg += (targetBank - owl.bankDeg) * expSmooth(dt, 3.2f)
 
                 if (dist < 22f) {
                     owl.waypointsRemaining--
@@ -1780,7 +1787,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 wolf.facing = if (dx >= 0f) 1 else -1
                 wolf.x += dir * wolf.walkSpeed * dt
                 wolf.y = wolfGroundY(wolf.x)
-                wolf.walkPhase += dt * (wolf.walkSpeed * 0.30f)
+                wolf.walkPhase += dt * (wolf.walkSpeed * 0.22f)
 
                 wolf.stretchBlend += (0f - wolf.stretchBlend) * expSmooth(dt, 5f)
                 wolf.curlBlend += (0f - wolf.curlBlend) * expSmooth(dt, 5f)
@@ -1922,7 +1929,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                     wolf.walkSpeed += (24.5f - wolf.walkSpeed) * expSmooth(dt, 3.2f)
                     wolf.x += exitDir * wolf.walkSpeed * dt
                     wolf.y = wolfGroundY(wolf.x)
-                    wolf.walkPhase += dt * (wolf.walkSpeed * 0.30f)
+                    wolf.walkPhase += dt * (wolf.walkSpeed * 0.22f)
                     if (wolf.x < -44f || wolf.x > worldW + 44f) {
                         wolf.active = false
                         wolf.state = WolfState.AWAY

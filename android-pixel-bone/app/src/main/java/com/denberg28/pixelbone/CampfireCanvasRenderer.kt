@@ -14,8 +14,10 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 // ---------------------------------------------------------------------------
 // UI — Pure #000000 OLED High-DPI Vector Campfire & Anatomical Skeleton Hero
@@ -689,31 +691,17 @@ class CampfireCanvasRenderer {
         val hipX = engine.heroX + engine.hipOffX
         val hipY = engine.heroY + engine.hipOffY
 
-        // Seamless 3D pivot into peaceful Back-View Stargazing on the timber log!
+        // Continuous 3D rotational Side <-> Back <-> Side transition across backViewBlend (0f..1f)!
+        // Seam at bv = 0.50 matches shoulders (cx ± 7.4u), log-brace hands (cx ± 9.2u), sweeping cape & rotating helm ridge!
         val bv = engine.backViewBlend
-        if (bv > 0.48f) {
-            val openAmt = ((bv - 0.48f) / 0.52f).coerceIn(0f, 1f)
-            val smoothOpen = openAmt * openAmt * (3f - 2f * openAmt)
-            val pivotScaleX = 0.74f + 0.26f * smoothOpen
-            canvas.save()
-            canvas.translate(pxX(hipX), pxY(hipY))
-            canvas.scale(pivotScaleX, 1f)
-            canvas.translate(-pxX(hipX), -pxY(hipY))
-            drawBackViewStargazingKnight(canvas, engine, hipX, hipY, style, biome, t)
-            canvas.restore()
+        if (bv >= 0.50f) {
+            val turnV = ((bv - 0.50f) / 0.50f).coerceIn(0f, 1f)
+            drawBackViewStargazingKnight(canvas, engine, hipX, hipY, style, biome, t, turnV)
             return
         }
 
-        // Subtle anticipatory foreshortening pivot right before crossing into back-view!
-        val turningToBack = bv > 0.01f
-        if (turningToBack) {
-            val u = (bv / 0.48f).coerceIn(0f, 1f)
-            val squeezeX = 1f - u * 0.24f
-            canvas.save()
-            canvas.translate(pxX(hipX), pxY(hipY))
-            canvas.scale(squeezeX, 1f)
-            canvas.translate(-pxX(hipX), -pxY(hipY))
-        }
+        val turnU = (bv / 0.50f).coerceIn(0f, 1f)
+        val uSmooth = turnU * turnU * (3f - 2f * turnU)
 
         val shoulderX = hipX + engine.torsoLean
         val shoulderY = hipY - 22.0f + breath
@@ -728,17 +716,21 @@ class CampfireCanvasRenderer {
         val rHx = engine.heroX + engine.rHandX
         val rHy = engine.heroY + engine.rHandY
 
+        // Shoulders gradually open from 3/4 profile (-1.8 / +4.0) to exact midpoint seam (-7.4 / +7.4)!
+        val farShX = lerp(shoulderX + 4.0f, hipX + 7.4f, uSmooth)
+        val nearShX = lerp(shoulderX - 1.8f, hipX - 7.4f, uSmooth)
+
         // 1. Multi-Strand Flowing Calligraphic Dark Souls Cape (Pixel Pond traveling wave behind back!)
         val w1 = sin(engine.scarfPhase * 0.78f) * 2.2f + engine.windStrength * 3.6f
         val w2 = sin(engine.scarfPhase * 0.78f - 1.35f) * 3.4f + engine.windStrength * 5.2f
         for (strand in 0..2) {
             val sOff = strand * 2.6f
-            val baseX = shoulderX - 5.2f + strand * 1.2f
+            val baseX = lerp(shoulderX - 5.2f + strand * 1.2f, nearShX + 1.0f + strand * 1.6f, uSmooth)
             val baseY = shoulderY + 2.0f + strand * 1.0f
-            val midX = hipX - 13.0f + sOff * 0.55f - w1 * (0.88f - strand * 0.14f)
+            val midX = lerp(hipX - 13.0f + sOff * 0.55f, hipX - 8.5f + strand * 2.2f, uSmooth) - w1 * (0.88f - strand * 0.14f) * (1f - uSmooth * 0.5f)
             val midY = hipY - 5.5f + strand * 1.8f
-            val tipX = hipX - 19.5f + sOff * 1.35f - w2 * (1.0f - strand * 0.16f)
-            val tipY = hipY + 9.2f - sb * 3.6f - strand * 1.2f + sin(engine.scarfPhase - strand * 1.1f) * 1.4f
+            val tipX = lerp(hipX - 19.5f + sOff * 1.35f, hipX - 9.8f + strand * 2.8f, uSmooth) - w2 * (1.0f - strand * 0.16f) * (1f - uSmooth * 0.5f)
+            val tipY = lerp(hipY + 9.2f - sb * 3.6f - strand * 1.2f, hipY + 13.6f, uSmooth) + sin(engine.scarfPhase - strand * 1.1f) * 1.4f
 
             pathA.reset()
             pathA.moveTo(pxX(baseX), pxY(baseY))
@@ -752,10 +744,10 @@ class CampfireCanvasRenderer {
             canvas.drawPath(pathA, strokePaint)
         }
 
-        // 2. Far/Back Arm (Left Arm — fire-facing far shoulder tucked behind chest in true 3/4 profile!)
+        // 2. Far/Back Arm (Left Arm — glides cleanly outward toward right log-brace as Marrow turns!)
         drawFlowingArmAndGauntlet(
             canvas,
-            shoulderX + 4.0f, shoulderY + 2.0f,
+            farShX, shoulderY + 2.0f,
             lElX, lElY,
             lHx, lHy,
             style, biome, engine.fireFlicker,
@@ -763,45 +755,91 @@ class CampfireCanvasRenderer {
             openFingers = engine.heroPose == SkeletonPose.WARM_HANDS,
         )
 
-        // 3. Proportional Flowing Line-Art Armored Legs (Cuisses, Hollow Diamond Poleyns, Greaves & Sabaton Boots!)
-        val swingAmt = (1f - sb).coerceIn(0f, 1f) * (1f - (hop / 8f).coerceIn(0f, 1f))
-        val swingA = sin(engine.legSwingPhase) * 2.3f * swingAmt
-        val swingB = sin(engine.legSwingPhase + 2.1f) * 2.3f * swingAmt
-        val hopTuck = hop * 0.40f
+        // 3. Proportional Flowing Line-Art Armored Legs (smoothly swing & tuck inward behind log when turning to back!)
+        if (uSmooth < 0.94f) {
+            val legSquash = (1f - uSmooth * 0.88f).coerceIn(0.12f, 1f)
+            val swingAmt = (1f - sb).coerceIn(0f, 1f) * (1f - (hop / 8f).coerceIn(0f, 1f)) * legSquash
+            val swingA = sin(engine.legSwingPhase) * 2.3f * swingAmt
+            val swingB = sin(engine.legSwingPhase + 2.1f) * 2.3f * swingAmt
+            val hopTuck = hop * 0.40f + uSmooth * 3.2f
 
-        val kneeBx = lerp(hipX + 8.8f, hipX + 14.8f, sb) + hop * 0.14f
-        val kneeBy = lerp(hipY + 3.8f, hipY + 1.8f, sb) - hopTuck * 0.65f
-        val footBx = lerp(kneeBx + 1.6f + swingB, hipX + 27.5f, sb) - hop * 0.08f
-        val footBy = lerp(kneeBy + 12.2f, hipY + 4.4f, sb) - hopTuck * 0.50f
-        drawFlowingLegAndBoot(
-            canvas,
-            hipX + 2.2f, hipY + 0.6f,
-            kneeBx, kneeBy,
-            footBx, footBy,
-            style, biome, engine.fireFlicker,
-            isFront = false,
-            toeUp = sb > 0.55f && hop < 2f,
-        )
+            val kneeBx = hipX + (lerp(8.8f, 14.8f, sb) + hop * 0.14f) * legSquash
+            val kneeBy = lerp(hipY + 3.8f, hipY + 1.8f, sb) - hopTuck * 0.65f
+            val footBx = hipX + (lerp((kneeBx - hipX) + 1.6f + swingB, 27.5f, sb) - hop * 0.08f) * legSquash
+            val footBy = lerp(kneeBy + 12.2f, hipY + 4.4f, sb) - hopTuck * 0.50f
+            drawFlowingLegAndBoot(
+                canvas,
+                hipX + 2.2f * legSquash, hipY + 0.6f,
+                kneeBx, kneeBy,
+                footBx, footBy,
+                style, biome, engine.fireFlicker,
+                isFront = false,
+                toeUp = sb > 0.55f && hop < 2f && uSmooth < 0.2f,
+            )
 
-        val kneeAx = lerp(hipX + 6.0f, hipX + 11.2f, sb) + hop * 0.20f
-        val kneeAy = lerp(hipY + 4.4f, hipY - 7.4f, sb) - hopTuck
-        val footAx = lerp(kneeAx + 1.0f + swingA, hipX + 18.5f, sb) - hop * 0.06f
-        val footAy = lerp(kneeAy + 12.2f, hipY + 4.2f, sb) - hopTuck * 0.60f
-        drawFlowingLegAndBoot(
-            canvas,
-            hipX - 1.2f, hipY + 0.6f,
-            kneeAx, kneeAy,
-            footAx, footAy,
-            style, biome, engine.fireFlicker,
-            isFront = true,
-            toeUp = false,
-        )
+            val kneeAx = hipX + (lerp(6.0f, 11.2f, sb) + hop * 0.20f) * legSquash
+            val kneeAy = lerp(hipY + 4.4f, hipY - 7.4f, sb) - hopTuck
+            val footAx = hipX + (lerp((kneeAx - hipX) + 1.0f + swingA, 18.5f, sb) - hop * 0.06f) * legSquash
+            val footAy = lerp(kneeAy + 12.2f, hipY + 4.2f, sb) - hopTuck * 0.60f
+            drawFlowingLegAndBoot(
+                canvas,
+                hipX - 1.2f * legSquash, hipY + 0.6f,
+                kneeAx, kneeAy,
+                footAx, footAy,
+                style, biome, engine.fireFlicker,
+                isFront = true,
+                toeUp = false,
+            )
+        }
 
         // 4. True 3/4 Side-Profile Open-Void Dark Souls Cuirass, Glowing Ribs, Ember-Heart & Far Pauldron Peek!
         drawFlowingTorsoAndArmor(canvas, shoulderX, shoulderY, hipX, hipY, style, biome, engine.fireFlicker, t)
 
+        // 4b. Sweeping Back-Cape Curtain: as Marrow turns (uSmooth: 0.05 -> 1.0), his flowing cape naturally wraps across his torso!
+        if (uSmooth > 0.05f) {
+            val fireRim = withAlpha(biome.fireInner, (195 * engine.fireFlicker).toInt().coerceIn(80, 240))
+            val sweep = ((uSmooth - 0.05f) / 0.95f).coerceIn(0f, 1f)
+            val capeLTop = nearShX + 0.8f
+            val capeRTop = lerp(shoulderX - 3.6f, farShX - 0.6f, sweep)
+            val capeLBot = lerp(hipX - 9.5f, hipX - 9.8f, sweep) - w2 * 0.35f
+            val capeRBot = lerp(hipX - 4.0f, hipX + 8.6f, sweep) - w2 * 0.25f
+            val capeBotY = hipY + lerp(9.5f, 13.8f, sweep)
+
+            pathA.reset()
+            pathA.moveTo(pxX(capeLTop), pxY(shoulderY + 2.4f))
+            pathA.quadTo(pxX(lerp(capeLTop, capeLBot, 0.55f) - w1 * 0.25f), pxY(lerp(shoulderY, hipY, 0.58f)), pxX(capeLBot), pxY(capeBotY))
+            pathA.quadTo(pxX((capeLBot + capeRBot) * 0.5f), pxY(capeBotY + 2.2f), pxX(capeRBot), pxY(capeBotY - 0.4f))
+            pathA.quadTo(pxX(lerp(capeRTop, capeRBot, 0.55f)), pxY(lerp(shoulderY, hipY, 0.58f)), pxX(capeRTop), pxY(shoulderY + 2.4f))
+            pathA.close()
+            fillPaint.color = withAlpha(0xFF05070B.toInt(), (242f * sweep).toInt().coerceIn(40, 242))
+            canvas.drawPath(pathA, fillPaint)
+
+            // Flowing folds sweeping smoothly into exact alignment with back-view cape!
+            for (si in 0..4) {
+                val frac = si / 4f
+                val bx0 = lerp(capeLTop, capeRTop, frac)
+                val ex0 = lerp(capeLBot, capeRBot, frac)
+                val mx0 = lerp(bx0, ex0, 0.55f) - w1 * 0.28f
+                pathB.reset()
+                pathB.moveTo(pxX(bx0), pxY(shoulderY + 2.6f))
+                pathB.quadTo(pxX(mx0), pxY(lerp(shoulderY, hipY, 0.58f)), pxX(ex0), pxY(capeBotY - abs(frac - 0.5f) * 1.4f))
+                val cAlpha = (255f * sweep).toInt().coerceIn(0, 255)
+                strokePaint.color = withAlpha(
+                    when (si) {
+                        4 -> fireRim
+                        0 -> style.scarfAccent
+                        1, 3 -> style.scarfColor
+                        else -> dimColor(style.scarfAccent, 0.72f)
+                    },
+                    cAlpha,
+                )
+                strokePaint.strokeWidth = pxS(if (si == 0 || si == 4) 1.35f else 1.05f)
+                canvas.drawPath(pathB, strokePaint)
+            }
+        }
+
         // 5. Dual-Strand Flowing Calligraphic Knight Scarf rippling back-left from collar
-        val scBaseX = shoulderX + 0.2f
+        val scBaseX = lerp(shoulderX + 0.2f, hipX, uSmooth)
         val scBaseY = shoulderY + 0.4f
         val scMidX = scBaseX - 12.0f - engine.windStrength * 4.8f
         val scMidY = scBaseY + 4.0f + sin(engine.scarfPhase) * 2.2f
@@ -810,11 +848,11 @@ class CampfireCanvasRenderer {
         strokePaint.color = style.scarfColor
         strokePaint.strokeWidth = pxS(1.95f)
         pathA.reset()
-        pathA.moveTo(pxX(scBaseX - 5.2f), pxY(scBaseY - 0.2f))
-        pathA.quadTo(pxX(scBaseX + 0.8f), pxY(scBaseY + 2.2f), pxX(scBaseX + 5.8f), pxY(scBaseY + 0.4f))
+        pathA.moveTo(pxX(scBaseX - lerp(5.2f, 7.2f, uSmooth)), pxY(scBaseY - 0.2f))
+        pathA.quadTo(pxX(scBaseX + 0.8f * (1f - uSmooth)), pxY(scBaseY + 2.5f), pxX(scBaseX + lerp(5.8f, 7.2f, uSmooth)), pxY(scBaseY + 0.4f))
         canvas.drawPath(pathA, strokePaint)
         pathA.reset()
-        pathA.moveTo(pxX(scBaseX - 4.2f), pxY(scBaseY + 0.6f))
+        pathA.moveTo(pxX(scBaseX - lerp(4.2f, 5.8f, uSmooth)), pxY(scBaseY + 0.6f))
         pathA.quadTo(pxX(scMidX), pxY(scMidY), pxX(scTipX), pxY(scTipY))
         strokePaint.color = style.scarfAccent
         strokePaint.strokeWidth = pxS(1.55f)
@@ -827,31 +865,72 @@ class CampfireCanvasRenderer {
         canvas.drawPath(pathB, strokePaint)
 
         // 6. Open-Line Luminous Activity Props (Beer, Book, Harp, Firewood) + Rib Drips
-        drawActivityPropsAndDrips(canvas, engine, lHx, lHy, rHx, rHy, t)
+        if (uSmooth < 0.35f) {
+            drawActivityPropsAndDrips(canvas, engine, lHx, lHy, rHx, rHy, t)
+        }
 
-        // 7. Near/Front Arm (Right Arm — emerges cleanly from near viewer-side shoulder!)
+        // 7. Near/Front Arm (Right Arm — glides smoothly leftward toward left log-brace as Marrow pivots!)
         drawFlowingArmAndGauntlet(
             canvas,
-            shoulderX - 1.8f, shoulderY + 2.6f,
+            nearShX, shoulderY + 2.6f,
             rElX, rElY,
             rHx, rHy,
             style, biome, engine.fireFlicker,
             isFront = true,
             openFingers = engine.heroPose == SkeletonPose.WARM_HANDS || engine.heroPose == SkeletonPose.WAVE_HELLO,
         )
-        // ONE bold sculpted fluted Dark Souls near-pauldron capping the near shoulder joint cleanly!
-        drawFlowingNearPauldron(canvas, shoulderX - 1.8f, shoulderY + 2.0f, style, biome, engine.fireFlicker)
+        // ONE bold sculpted fluted Dark Souls near-pauldron gliding smoothly to the left shoulder!
+        drawFlowingNearPauldron(canvas, nearShX, shoulderY + 1.8f, style, biome, engine.fireFlicker)
+        // Far pauldron smoothly emerges cleanly on right shoulder as Marrow pivots!
+        if (uSmooth > 0.25f) {
+            drawFlowingNearPauldron(canvas, farShX, shoulderY + 1.6f, style, biome, engine.fireFlicker)
+        }
 
-        // 8. True 3/4 Side-Profile Dark Souls Fluted Knight Helmet Facing Right (+X) Toward Bonfire!
-        val helmX = shoulderX + 1.2f
-        val helmY = shoulderY - 10.8f
+        // 8. True 3/4 Side-Profile Helmet Rotating Smoothly Into Rear-3/4 Toward Back-View!
+        val helmX = lerp(shoulderX + 1.2f, hipX, uSmooth)
+        val helmY = shoulderY - lerp(10.8f, 10.2f, uSmooth)
+        val tiltDeg = engine.headTiltDeg * (1f - uSmooth * 0.85f)
         canvas.save()
-        canvas.rotate(engine.headTiltDeg, pxX(helmX - 0.8f), pxY(helmY + 9.0f))
+        canvas.rotate(tiltDeg, pxX(helmX - 0.8f * (1f - uSmooth)), pxY(helmY + 9.0f))
         drawFlowingDarkSoulsHelmet(canvas, engine, helmX, helmY, style, biome, t)
+
+        // Smoothly sweep the fluted back-nape shell across the helmet as Marrow turns away (uSmooth: 0.22 -> 1.0)!
+        if (uSmooth > 0.22f) {
+            val hSweep = ((uSmooth - 0.22f) / 0.78f).coerceIn(0f, 1f)
+            val fireRim = withAlpha(biome.fireInner, (195 * engine.fireFlicker).toInt().coerceIn(80, 240))
+            val rightEdge = lerp(helmX - 1.0f, helmX + 7.6f, hSweep)
+            val ridgeX = lerp(helmX - 3.6f, helmX + 4.0f, hSweep)
+            pathA.reset()
+            pathA.moveTo(pxX(helmX - 5.4f), pxY(helmY + 7.8f))
+            pathA.quadTo(pxX(helmX - 8.4f), pxY(helmY + 2.2f), pxX(helmX - 7.6f), pxY(helmY - 4.2f))
+            pathA.quadTo(pxX(lerp(helmX - 2f, helmX + 0.8f, hSweep)), pxY(helmY - 10.4f), pxX(rightEdge), pxY(helmY - 4.2f))
+            pathA.quadTo(pxX(rightEdge + 0.8f), pxY(helmY + 2.2f), pxX(rightEdge - 2.0f), pxY(helmY + 7.8f))
+            pathA.quadTo(pxX(helmX), pxY(helmY + 9.0f), pxX(helmX - 5.4f), pxY(helmY + 7.8f))
+            pathA.close()
+            fillPaint.color = withAlpha(0xFF04060A.toInt(), (244f * hSweep).toInt().coerceIn(50, 244))
+            canvas.drawPath(pathA, fillPaint)
+            strokePaint.color = withAlpha(style.armorEdge, (255f * hSweep).toInt().coerceIn(0, 255))
+            strokePaint.strokeWidth = pxS(1.45f)
+            canvas.drawPath(pathA, strokePaint)
+            // Sweeping fluted crest ridge gliding smoothly to helmX + 4.0f (EXACT match to back-view turnV = 0!)
+            strokePaint.color = withAlpha(style.bonePrimary, (245f * hSweep).toInt().coerceIn(0, 245))
+            strokePaint.strokeWidth = pxS(1.30f)
+            pathB.reset()
+            pathB.moveTo(pxX(ridgeX), pxY(helmY - 8.4f))
+            pathB.quadTo(pxX(ridgeX + 0.5f), pxY(helmY - 0.5f), pxX(ridgeX - 0.8f), pxY(helmY + 8.0f))
+            canvas.drawPath(pathB, strokePaint)
+            // Warm firelight edge hugging right rim
+            strokePaint.color = withAlpha(fireRim, (220f * hSweep).toInt().coerceIn(0, 220))
+            strokePaint.strokeWidth = pxS(1.45f)
+            pathB.reset()
+            pathB.moveTo(pxX(rightEdge), pxY(helmY - 4.2f))
+            pathB.quadTo(pxX(rightEdge + 0.8f), pxY(helmY + 2.2f), pxX(rightEdge - 2.0f), pxY(helmY + 7.8f))
+            canvas.drawPath(pathB, strokePaint)
+        }
         canvas.restore()
 
         // Sleepy floating tiny Z motes during DOZE_NOD
-        if (engine.heroPose == SkeletonPose.DOZE_NOD && engine.activityStage == ActivityStage.PERFORMING && engine.poseElapsed in 0.8f..4.2f) {
+        if (engine.heroPose == SkeletonPose.DOZE_NOD && engine.activityStage == ActivityStage.PERFORMING && engine.poseElapsed in 0.8f..4.2f && uSmooth < 0.1f) {
             val zU = ((t * 0.55f) % 1f)
             val zx = helmX + 8f + zU * 9f
             val zy = helmY - 12f - zU * 19f
@@ -860,17 +939,13 @@ class CampfireCanvasRenderer {
             textPaint.textSize = pxS(6.8f + zU * 2.8f)
             canvas.drawText("z", pxX(zx), pxY(zy), textPaint)
         }
-
-        if (turningToBack) {
-            canvas.restore()
-        }
     }
 
     /**
      * Peaceful Back-View Stargazing Adventurer sitting on the timber log!
-     * Shows Marrow's fluted back-helm tilted gently up toward the moon & constellations,
-     * twin sculpted pauldrons catching starlight & firelight rim, 5-strand flowing knight cape
-     * draping smoothly over the back of the log, and calm slow 10-second breathing!
+     * Smoothly completes the 3D turn from turnV = 0.0 (exact match to midpoint seam: shoulders ±7.4u,
+     * hands ±9.2u, crest +4.0u) to turnV = 1.0 (full relaxed stargazing shoulders ±10.6u, cape ±14.5u,
+     * centered fluted crest gazing softly up toward constellations!).
      */
     private fun drawBackViewStargazingKnight(
         canvas: Canvas,
@@ -880,22 +955,25 @@ class CampfireCanvasRenderer {
         style: SkeletonStyleDef,
         biome: CampBiomeDef,
         t: Float,
+        turnV: Float = 1f,
     ) {
+        val v = turnV * turnV * (3f - 2f * turnV)
         val fireRim = withAlpha(biome.fireInner, (195 * engine.fireFlicker).toInt().coerceIn(80, 240))
         val dimEdge = dimColor(style.armorEdge, 0.62f)
         // Calm 10-second deep breath cycle
-        val slowBreath = sin(t * 0.63f) * 0.95f
-        val gazeYaw = sin(t * 0.28f) * 2.4f
-        val gazeLift = sin(t * 0.42f - 0.5f) * 0.9f
+        val slowBreath = sin(t * 0.63f) * 0.95f * v + sin(t * 1.35f) * 0.75f * (1f - v)
+        val gazeYaw = sin(t * 0.28f) * 2.4f * v
+        val gazeLift = sin(t * 0.42f - 0.5f) * 0.9f * v
 
         val shY = hipY - 22.0f - slowBreath
-        val shL = cx - 10.6f
-        val shR = cx + 10.6f
+        val shHalf = lerp(7.4f, 10.6f, v)
+        val shL = cx - shHalf
+        val shR = cx + shHalf
         val logRestY = hipY + 3.2f
 
-        // 1. Both armored arms resting peacefully beside hips on the timber log
-        val lElX = shL - 4.8f; val lElY = shY + 11.0f
-        val lHnX = cx - 17.5f; val lHnY = logRestY
+        // 1. Both armored arms smoothly widening from log-brace (±9.2u) to relaxed stargazing rest (±17u)!
+        val lElX = lerp(cx - 7.2f, shL - 4.8f, v); val lElY = shY + 10.8f
+        val lHnX = lerp(cx - 9.2f, cx - 17.5f, v); val lHnY = logRestY
         drawFlowingArmorLimb(canvas, shL, shY + 2.2f, lElX, lElY, 2.2f, 1.85f, style.armorEdge, dimEdge, null, 1.3f)
         drawFlowingArmorLimb(canvas, lElX, lElY, lHnX, lHnY, 1.85f, 2.25f, style.armorEdge, dimEdge, null, 1.3f)
         rectF.set(pxX(lHnX - 2.6f), pxY(lHnY - 1.9f), pxX(lHnX + 2.6f), pxY(lHnY + 2.0f))
@@ -905,8 +983,8 @@ class CampfireCanvasRenderer {
         strokePaint.strokeWidth = pxS(1.2f)
         canvas.drawRoundRect(rectF, pxS(1.5f), pxS(1.5f), strokePaint)
 
-        val rElX = shR + 5.0f; val rElY = shY + 10.8f
-        val rHnX = cx + 16.5f; val rHnY = logRestY - 0.4f
+        val rElX = lerp(cx + 7.2f, shR + 5.0f, v); val rElY = shY + 10.8f
+        val rHnX = lerp(cx + 9.2f, cx + 16.5f, v); val rHnY = logRestY - 0.4f
         drawFlowingArmorLimb(canvas, shR, shY + 2.2f, rElX, rElY, 2.2f, 1.85f, fireRim, dimEdge, fireRim, 1.3f)
         drawFlowingArmorLimb(canvas, rElX, rElY, rHnX, rHnY, 1.85f, 2.25f, fireRim, dimEdge, fireRim, 1.3f)
         rectF.set(pxX(rHnX - 2.6f), pxY(rHnY - 1.9f), pxX(rHnX + 2.6f), pxY(rHnY + 2.0f))
@@ -916,29 +994,33 @@ class CampfireCanvasRenderer {
         strokePaint.strokeWidth = pxS(1.2f)
         canvas.drawRoundRect(rectF, pxS(1.5f), pxS(1.5f), strokePaint)
 
-        // 2. Backplate Silhouette + 5-Strand Flowing Calligraphic Knight Cape draping over the timber log!
+        // 2. Backplate Silhouette + 5-Strand Flowing Calligraphic Knight Cape smoothly unfurling across the log!
         val w1 = sin(engine.scarfPhase * 0.72f) * 2.0f + engine.windStrength * 3.0f
         val w2 = sin(engine.scarfPhase * 0.72f - 1.25f) * 3.2f + engine.windStrength * 4.6f
         val capeBotY = hipY + 14.0f
+        val capeBotL = cx - lerp(9.8f, 14.8f, v) - w2 * lerp(0.35f, 0.45f, v)
+        val capeBotR = cx + lerp(8.6f, 14.2f, v) - w2 * lerp(0.25f, 0.35f, v)
+        val capeMidL = cx - lerp(8.4f, 12.5f, v) - w1 * 0.35f
+        val capeMidR = cx + lerp(7.8f, 12.2f, v) - w1 * 0.25f
 
         pathA.reset()
         pathA.moveTo(pxX(shL + 0.8f), pxY(shY + 2.5f))
-        pathA.quadTo(pxX(cx - 12.5f - w1 * 0.35f), pxY(lerp(shY, hipY, 0.6f)), pxX(cx - 14.8f - w2 * 0.45f), pxY(capeBotY))
-        pathA.quadTo(pxX(cx - w2 * 0.40f), pxY(capeBotY + 2.6f), pxX(cx + 14.2f - w2 * 0.35f), pxY(capeBotY - 0.4f))
-        pathA.quadTo(pxX(cx + 12.2f - w1 * 0.25f), pxY(lerp(shY, hipY, 0.6f)), pxX(shR - 0.8f), pxY(shY + 2.5f))
+        pathA.quadTo(pxX(capeMidL), pxY(lerp(shY, hipY, 0.6f)), pxX(capeBotL), pxY(capeBotY))
+        pathA.quadTo(pxX((capeBotL + capeBotR) * 0.5f), pxY(capeBotY + 2.6f), pxX(capeBotR), pxY(capeBotY - 0.4f))
+        pathA.quadTo(pxX(capeMidR), pxY(lerp(shY, hipY, 0.6f)), pxX(shR - 0.8f), pxY(shY + 2.5f))
         pathA.close()
         fillPaint.color = 0xF005070B.toInt()
         canvas.drawPath(pathA, fillPaint)
 
         // 5 graceful flowing calligraphic cape fold strands rippling in the midnight breeze
         for (si in 0..4) {
-            val frac = (si / 4f) - 0.5f
-            val bx0 = cx + frac * 18.0f
-            val by0 = shY + 2.5f + abs(frac) * 1.4f
-            val mx = cx + frac * 24.0f - w1 * (0.38f + 0.10f * si)
+            val frac = si / 4f
+            val bx0 = lerp(shL + 0.8f, shR - 0.8f, frac)
+            val by0 = shY + 2.5f + abs(frac - 0.5f) * 1.4f
+            val mx = lerp(capeMidL, capeMidR, frac) - w1 * (0.08f * si)
             val my = lerp(shY, hipY, 0.58f)
-            val ex = cx + frac * 28.5f - w2 * (0.45f + 0.10f * si)
-            val ey = capeBotY + sin(engine.scarfPhase * 0.72f + si * 0.9f) * 1.1f - abs(frac) * 1.6f
+            val ex = lerp(capeBotL, capeBotR, frac)
+            val ey = capeBotY + sin(engine.scarfPhase * 0.72f + si * 0.9f) * 1.1f - abs(frac - 0.5f) * 1.6f
             pathB.reset()
             pathB.moveTo(pxX(bx0), pxY(by0))
             pathB.quadTo(pxX(mx), pxY(my), pxX(ex), pxY(ey))
@@ -953,16 +1035,16 @@ class CampfireCanvasRenderer {
         }
         // Bottom scalloped cape hem line
         pathB.reset()
-        pathB.moveTo(pxX(cx - 14.8f - w2 * 0.45f), pxY(capeBotY))
-        pathB.quadTo(pxX(cx - w2 * 0.40f), pxY(capeBotY + 2.6f), pxX(cx + 14.2f - w2 * 0.35f), pxY(capeBotY - 0.4f))
+        pathB.moveTo(pxX(capeBotL), pxY(capeBotY))
+        pathB.quadTo(pxX((capeBotL + capeBotR) * 0.5f), pxY(capeBotY + 2.6f), pxX(capeBotR), pxY(capeBotY - 0.4f))
         strokePaint.color = dimColor(style.scarfAccent, 0.85f)
         strokePaint.strokeWidth = pxS(1.2f)
         canvas.drawPath(pathB, strokePaint)
 
-        // 3. Twin Symmetrical Sculpted Fluted Pauldrons (moonlit tops + warm firelit right flank!)
+        // 3. Twin Symmetrical Sculpted Fluted Pauldrons smoothly opening with shoulders!
         for (side in -1..1 step 2) {
-            val pxP = cx + side * 10.8f
-            val pyP = shY + 1.4f
+            val pxP = cx + side * shHalf
+            val pyP = shY + 1.5f
             rectF.set(pxX(pxP - 4.8f), pxY(pyP - 3.2f), pxX(pxP + 4.8f), pxY(pyP + 4.0f))
             fillPaint.color = 0xED04060A.toInt()
             canvas.drawRoundRect(rectF, pxS(3.6f), pxS(3.2f), fillPaint)
@@ -1000,10 +1082,11 @@ class CampfireCanvasRenderer {
         strokePaint.strokeWidth = pxS(1.45f)
         canvas.drawPath(pathA, strokePaint)
 
-        // 4. Back View of Dark Souls Fluted Knight Helmet (tilted gently up stargazing!)
+        // 4. Back View of Dark Souls Fluted Knight Helmet (crest ridge glides smoothly from +4.0u -> centered stargaze!)
         val hx = cx + gazeYaw * 0.35f
         val hy = shY - 10.2f - gazeLift
-        val crestX = hx + gazeYaw * 0.65f
+        val yawTurnOff = (1f - v) * 4.0f
+        val crestX = hx + yawTurnOff + gazeYaw * 0.65f
 
         // Style-specific back crests behind dome (stag antlers / frost crown)
         when (style.id) {
@@ -1043,7 +1126,7 @@ class CampfireCanvasRenderer {
         pathA.reset()
         pathA.moveTo(pxX(hx - 5.4f), pxY(hy + 7.8f))
         pathA.quadTo(pxX(hx - 8.4f), pxY(hy + 2.2f), pxX(hx - 7.6f), pxY(hy - 4.2f))
-        pathA.quadTo(pxX(hx + gazeYaw * 0.2f), pxY(hy - 10.4f), pxX(hx + 7.6f), pxY(hy - 4.2f))
+        pathA.quadTo(pxX(hx + gazeYaw * 0.2f + yawTurnOff * 0.2f), pxY(hy - 10.4f), pxX(hx + 7.6f), pxY(hy - 4.2f))
         pathA.quadTo(pxX(hx + 8.4f), pxY(hy + 2.2f), pxX(hx + 5.4f), pxY(hy + 7.8f))
         pathA.quadTo(pxX(hx), pxY(hy + 9.2f), pxX(hx - 5.4f), pxY(hy + 7.8f))
         pathA.close()
@@ -1053,6 +1136,18 @@ class CampfireCanvasRenderer {
         strokePaint.strokeWidth = pxS(1.45f)
         canvas.drawPath(pathA, strokePaint)
 
+        // Subtle visor-prow edge retreating cleanly around right cheek during initial 3/4 rear turn (v < 0.45)!
+        if (v < 0.45f) {
+            val prowPeek = (1f - v / 0.45f).coerceIn(0f, 1f)
+            pathB.reset()
+            pathB.moveTo(pxX(hx + 7.4f), pxY(hy - 3.6f))
+            pathB.lineTo(pxX(hx + 7.4f + 2.8f * prowPeek), pxY(hy - 0.6f))
+            pathB.lineTo(pxX(hx + 6.8f), pxY(hy + 4.4f))
+            strokePaint.color = withAlpha(fireRim, (210f * prowPeek).toInt().coerceIn(0, 210))
+            strokePaint.strokeWidth = pxS(1.3f)
+            canvas.drawPath(pathB, strokePaint)
+        }
+
         // Warm firelight reflection hugging right fire-facing cheek/nape curve
         pathB.reset()
         pathB.moveTo(pxX(hx + 7.6f), pxY(hy - 4.2f))
@@ -1061,23 +1156,27 @@ class CampfireCanvasRenderer {
         strokePaint.strokeWidth = pxS(1.6f)
         canvas.drawPath(pathB, strokePaint)
 
-        // Central fluted crest ridge & twin subtle rib lines on back of helmet
+        // Central fluted crest ridge & twin subtle rib lines smoothly rotating around dome!
         strokePaint.color = style.bonePrimary
         strokePaint.strokeWidth = pxS(1.3f)
         pathB.reset()
         pathB.moveTo(pxX(crestX), pxY(hy - 8.4f))
-        pathB.quadTo(pxX(crestX + gazeYaw * 0.12f), pxY(hy - 0.5f), pxX(hx + gazeYaw * 0.25f), pxY(hy + 8.4f))
+        pathB.quadTo(pxX(crestX + gazeYaw * 0.12f), pxY(hy - 0.5f), pxX(hx + yawTurnOff * 0.75f + gazeYaw * 0.25f), pxY(hy + 8.4f))
         canvas.drawPath(pathB, strokePaint)
         strokePaint.color = dimEdge
         strokePaint.strokeWidth = pxS(0.95f)
         pathB.reset()
-        pathB.moveTo(pxX(hx - 4.4f), pxY(hy - 5.2f))
-        pathB.quadTo(pxX(hx - 4.8f + gazeYaw * 0.25f), pxY(hy + 1.0f), pxX(hx - 3.2f), pxY(hy + 7.4f))
+        pathB.moveTo(pxX(hx - 4.4f + yawTurnOff * 0.45f), pxY(hy - 5.2f))
+        pathB.quadTo(pxX(hx - 4.8f + yawTurnOff * 0.45f + gazeYaw * 0.25f), pxY(hy + 1.0f), pxX(hx - 3.2f + yawTurnOff * 0.35f), pxY(hy + 7.4f))
         canvas.drawPath(pathB, strokePaint)
-        pathB.reset()
-        pathB.moveTo(pxX(hx + 4.4f), pxY(hy - 5.2f))
-        pathB.quadTo(pxX(hx + 4.8f + gazeYaw * 0.25f), pxY(hy + 1.0f), pxX(hx + 3.2f), pxY(hy + 7.4f))
-        canvas.drawPath(pathB, strokePaint)
+        if (v > 0.25f) {
+            val rAlpha = (((v - 0.25f) / 0.75f) * 255f).toInt().coerceIn(0, 255)
+            strokePaint.color = withAlpha(dimEdge, rAlpha)
+            pathB.reset()
+            pathB.moveTo(pxX(hx + 4.4f + yawTurnOff * 0.35f), pxY(hy - 5.2f))
+            pathB.quadTo(pxX(hx + 4.8f + yawTurnOff * 0.35f + gazeYaw * 0.25f), pxY(hy + 1.0f), pxX(hx + 3.2f + yawTurnOff * 0.25f), pxY(hy + 7.4f))
+            canvas.drawPath(pathB, strokePaint)
+        }
         // Curved articulated neck-lame arc
         strokePaint.color = style.armorTrim
         strokePaint.strokeWidth = pxS(1.1f)
@@ -2445,42 +2544,61 @@ class CampfireCanvasRenderer {
             val midBackX = (rumpX + chestX) * 0.5f - st * 0.8f
             val midBackY = (rumpY + chestY) * 0.5f + st * 3.8f + si * 0.6f
 
-            // 4-beat diagonal trot paw strides + extended flat cat-stretch forepaws + tucked sit haunches!
+            // 4-beat diagonal trot paw strides:
+            // sin(wp) moves FORWARD (+X) while cos(wp) > 0, and pushes BACKWARD (-X) on the ground while cos(wp) < 0!
+            // Therefore lift MUST use +cos(wp) so each paw lifts smoothly while advancing forward & plants flat on stance!
             val sA = sin(wp)
             val sB = sin(wp + PI.toFloat())
-            val liftA = (-cos(wp)).coerceAtLeast(0f) * 3.4f * wAmt
-            val liftB = (-cos(wp + PI.toFloat())).coerceAtLeast(0f) * 3.4f * wAmt
+            val liftA = cos(wp).coerceAtLeast(0f) * 3.6f * wAmt
+            val liftB = cos(wp + PI.toFloat()).coerceAtLeast(0f) * 3.6f * wAmt
+            val notPose = (1f - st) * (1f - si)
 
-            // Far Front Leg (fr) & Near Front Leg (fl)
-            val frPawX = (chestX + 0.6f) + sB * 4.8f * wAmt + st * 9.0f + si * 0.2f
-            val frPawY = -0.5f - liftB * (1f - st) * (1f - si)
-            val flPawX = (chestX - 1.2f) + sA * 4.8f * wAmt + st * 11.2f + si * 1.8f
-            val flPawY = 0f - liftA * (1f - st) * (1f - si)
+            // Diagonal trot pairing: Near Front (fl) + Far Hind (br) on A; Far Front (fr) + Near Hind (bl) on B!
+            val frPawX = (chestX + 0.6f) + sB * 4.6f * wAmt + st * 9.0f + si * 0.2f
+            val frPawY = -0.5f - liftB * notPose
+            val flPawX = (chestX - 1.0f) + sA * 4.6f * wAmt + st * 11.2f + si * 1.8f
+            val flPawY = 0f - liftA * notPose
 
-            // Far Back Leg (br) & Near Back Leg (bl)
-            val brPawX = (rumpX + 1.2f) + sA * 4.6f * wAmt - st * 0.6f + si * 3.2f
-            val brPawY = -0.5f - liftA * (1f - st) * (1f - si)
-            val blPawX = (rumpX - 0.8f) + sB * 4.6f * wAmt - st * 1.8f + si * 5.6f
-            val blPawY = 0f - liftB * (1f - st) * (1f - si)
+            val brPawX = (rumpX + 1.2f) + sA * 4.4f * wAmt - st * 0.6f + si * 3.2f
+            val brPawY = -0.5f - liftA * notPose
+            val blPawX = (rumpX - 0.8f) + sB * 4.4f * wAmt - st * 1.8f + si * 5.6f
+            val blPawY = 0f - liftB * notPose
 
             // 1. Far-Side Legs (drawn BEHIND torso in twilight slate for clean 3D depth)
             strokePaint.color = farFurCol
             strokePaint.strokeWidth = pxS(1.45f)
-            // Far hind leg (folds smoothly when sitting!)
+            // Far hind leg: Hip -> Stifle (forward) -> Hock (back) -> Paw (pointing forward +X!)
             pathA.reset()
-            pathA.moveTo(pxS(rumpX + 1.2f), pxS(rumpY + 2.8f))
+            pathA.moveTo(pxS(rumpX + 1.2f), pxS(rumpY + 2.6f))
             if (si > 0.45f) {
-                pathA.quadTo(pxS(rumpX + 3.5f), pxS(rumpY + 3.8f), pxS(brPawX), pxS(brPawY))
+                pathA.quadTo(pxS(rumpX + 3.6f), pxS(rumpY + 3.6f), pxS(brPawX), pxS(brPawY))
+                pathA.lineTo(pxS(brPawX + 1.4f), pxS(brPawY))
             } else {
-                pathA.quadTo(pxS(rumpX - 2.4f), pxS((rumpY + brPawY) * 0.52f), pxS(brPawX), pxS(brPawY))
+                val brStifleX = rumpX + 2.8f + sA * 1.4f * wAmt
+                val brStifleY = lerp(rumpY + 2.6f, brPawY, 0.36f) - liftA * 0.25f * notPose
+                val brHockX = rumpX - 1.2f + sA * 2.2f * wAmt - st * 0.4f
+                val brHockY = lerp(rumpY + 2.6f, brPawY, 0.68f) - liftA * 0.40f * notPose
+                pathA.lineTo(pxS(brStifleX), pxS(brStifleY))
+                pathA.lineTo(pxS(brHockX), pxS(brHockY))
+                pathA.lineTo(pxS(brPawX), pxS(brPawY))
+                pathA.lineTo(pxS(brPawX + 1.6f), pxS(brPawY))
             }
             canvas.drawPath(pathA, strokePaint)
-            // Far front leg (bends elbow cleanly down onto grass during cat-stretch!)
-            val frElbowX = lerp(chestX + 0.6f, (chestX + frPawX) * 0.5f - 1.6f, 0.5f + st * 0.4f)
-            val frElbowY = lerp((chestY + frPawY) * 0.52f, -1.6f, st)
+
+            // Far front leg: Shoulder -> Elbow (back) -> Wrist (forward flex on lift) -> Paw (pointing forward +X!)
+            val frElbowX = lerp(chestX - 0.8f, (chestX + frPawX) * 0.5f - 1.8f, 0.40f + st * 0.5f) - liftB * 0.25f * notPose
+            val frElbowY = lerp((chestY + frPawY) * 0.48f, -1.5f, st)
+            val frWristX = lerp(frElbowX, frPawX, 0.62f) + liftB * 0.50f * notPose
+            val frWristY = lerp(frElbowY, frPawY, 0.58f) - liftB * 0.35f * notPose
             pathA.reset()
-            pathA.moveTo(pxS(chestX + 1.0f), pxS(chestY + 2.2f))
-            pathA.quadTo(pxS(frElbowX), pxS(frElbowY), pxS(frPawX), pxS(frPawY))
+            pathA.moveTo(pxS(chestX + 0.8f), pxS(chestY + 2.0f))
+            pathA.lineTo(pxS(frElbowX), pxS(frElbowY))
+            if (st > 0.30f) {
+                pathA.lineTo(pxS(frPawX), pxS(frPawY))
+            } else {
+                pathA.quadTo(pxS(frWristX), pxS(frWristY), pxS(frPawX), pxS(frPawY))
+            }
+            pathA.lineTo(pxS(frPawX + 1.6f), pxS(frPawY))
             canvas.drawPath(pathA, strokePaint)
 
             // 2. Signature Pixel Pond 3-Strand Flowing Calligraphic Bushy Wolf Tail!
@@ -2566,7 +2684,7 @@ class CampfireCanvasRenderer {
             pathB.quadTo(pxS(chestX + 1.8f), pxS(chestY + 2.6f), pxS(chestX - 0.4f), pxS(chestY + 4.4f))
             canvas.drawPath(pathB, strokePaint)
 
-            // 4. Near-Side Sleek Canine Legs (Near Hind + Near Front)
+            // 4. Near-Side Sleek Canine Legs (Near Hind + Near Front) with Authentic Forward-Stepping Joints!
             strokePaint.color = furCol
             strokePaint.strokeWidth = pxS(1.60f)
             if (si > 0.45f) {
@@ -2574,27 +2692,38 @@ class CampfireCanvasRenderer {
                 pathA.reset()
                 pathA.moveTo(pxS(rumpX - 1.2f), pxS(rumpY + 1.2f))
                 pathA.quadTo(pxS(rumpX + 4.6f), pxS(rumpY + 1.0f), pxS(blPawX - 1.8f), pxS(blPawY - 0.6f))
-                pathA.lineTo(pxS(blPawX + 1.2f), pxS(blPawY))
+                pathA.lineTo(pxS(blPawX + 1.5f), pxS(blPawY))
                 canvas.drawPath(pathA, strokePaint)
             } else {
-                // Standing / walking / stretching canine hock angle
-                val hockX = rumpX - 2.8f - st * 0.6f + sB * 1.4f * wAmt
-                val hockY = (rumpY + blPawY) * 0.48f
+                // Authentic canine hind leg: Hip -> Stifle (forward +X) -> Hock (back -X) -> Paw (forward +X)!
+                val blStifleX = rumpX + 1.6f + sB * 1.5f * wAmt
+                val blStifleY = lerp(rumpY + 2.2f, blPawY, 0.36f) - liftB * 0.28f * notPose
+                val blHockX = rumpX - 2.6f + sB * 2.2f * wAmt - st * 0.5f
+                val blHockY = lerp(rumpY + 2.2f, blPawY, 0.68f) - liftB * 0.45f * notPose
                 pathA.reset()
                 pathA.moveTo(pxS(rumpX - 1.0f), pxS(rumpY + 2.2f))
-                pathA.quadTo(pxS(hockX), pxS(hockY), pxS(blPawX), pxS(blPawY))
-                pathA.lineTo(pxS(blPawX + 1.8f), pxS(blPawY))
+                pathA.lineTo(pxS(blStifleX), pxS(blStifleY))
+                pathA.lineTo(pxS(blHockX), pxS(blHockY))
+                pathA.lineTo(pxS(blPawX), pxS(blPawY))
+                pathA.lineTo(pxS(blPawX + 1.9f), pxS(blPawY))
                 canvas.drawPath(pathA, strokePaint)
             }
 
-            // Near front leg (slides far forward flat on the grass during cat-stretch!)
-            val flElbowX = lerp(chestX - 0.8f, (chestX + flPawX) * 0.5f - 1.8f, 0.45f + st * 0.5f)
-            val flElbowY = lerp((chestY + flPawY) * 0.52f, -1.2f, st)
+            // Near front leg: Shoulder -> Elbow (back -X) -> Wrist (forward flex on lift) -> Paw (forward +X)!
+            val flElbowX = lerp(chestX - 1.6f, (chestX + flPawX) * 0.5f - 2.0f, 0.40f + st * 0.5f) - liftA * 0.28f * notPose
+            val flElbowY = lerp((chestY + flPawY) * 0.48f, -1.2f, st)
+            val flWristX = lerp(flElbowX, flPawX, 0.62f) + liftA * 0.55f * notPose
+            val flWristY = lerp(flElbowY, flPawY, 0.58f) - liftA * 0.38f * notPose
             strokePaint.color = if (st > 0.25f) moonCol else furCol
             strokePaint.strokeWidth = pxS(1.65f)
             pathA.reset()
-            pathA.moveTo(pxS(chestX - 0.4f), pxS(chestY + 1.8f))
-            pathA.quadTo(pxS(flElbowX), pxS(flElbowY), pxS(flPawX), pxS(flPawY))
+            pathA.moveTo(pxS(chestX - 0.6f), pxS(chestY + 1.8f))
+            pathA.lineTo(pxS(flElbowX), pxS(flElbowY))
+            if (st > 0.30f) {
+                pathA.lineTo(pxS(flPawX), pxS(flPawY))
+            } else {
+                pathA.quadTo(pxS(flWristX), pxS(flWristY), pxS(flPawX), pxS(flPawY))
+            }
             pathA.lineTo(pxS(flPawX + 2.0f), pxS(flPawY))
             canvas.drawPath(pathA, strokePaint)
 
@@ -2739,264 +2868,104 @@ class CampfireCanvasRenderer {
                     canvas.drawCircle(ox + pxS(2.4f), oy - pxS(3.5f), pxS(1.65f), strokePaint)
                 }
             } else {
-                // MAJESTIC PIXEL POND FLOWING LINE-ART GREAT HORNED OWL (True 3D Banked Turn + Broad M-Wings!)
-                val absFace = abs(owl.facingBlend).coerceIn(0f, 1f)
-                val turnAmt = (1f - absFace).coerceIn(0f, 1f)
+                // UNIFIED CONTINUOUS 3D PARAMETRIC YAW GREAT HORNED OWL (ZERO POP Side <-> Front <-> Side!)
+                val cosYaw = owl.facingBlend.coerceIn(-1f, 1f)
+                val sinYaw = sqrt((1f - cosYaw * cosYaw).coerceAtLeast(0f))
                 val g = owl.glideBlend
                 val s = sin(owl.wingPhase)
                 val sLag = sin(owl.wingPhase - 0.55f)
-                val shimmer = sin(owl.wingPhase) * 1.4f
+                val shimmer = sin(owl.wingPhase) * 1.3f
 
-                if (turnAmt > 0.46f) {
-                    // TRUE 3D FRONTAL-SOARING BANKED TURN: spreads BOTH wide M-arched wings symmetrically LEFT & RIGHT!
-                    val yawBias = owl.facingBlend // smoothly crosses -0.54 -> 0 -> +0.54 with zero pop!
-                    val flapLift = lerp(-s * 10.5f, -3.2f + shimmer * 0.7f, g)
-                    val tipLift = lerp(-sLag * 14.5f, -5.8f + shimmer, g)
+                val farSide = if (cosYaw >= 0f) -1f else 1f
+                val nearSide = -farSide
 
-                    canvas.save()
-                    canvas.translate(ox, oy)
-                    canvas.rotate(owl.bankDeg)
+                canvas.save()
+                canvas.translate(ox, oy)
+                canvas.rotate(owl.bankDeg)
 
-                    // 1. Fanned 3-feather tail peeking cleanly behind body
-                    strokePaint.color = secWingCol
-                    strokePaint.strokeWidth = pxS(1.15f)
-                    canvas.drawLine(pxS(-1.8f), pxS(3.2f), pxS(-5.0f - yawBias * 3f), pxS(9.6f), strokePaint)
-                    canvas.drawLine(pxS(0f), pxS(3.6f), pxS(-yawBias * 3.5f), pxS(10.6f), strokePaint)
-                    canvas.drawLine(pxS(1.8f), pxS(3.2f), pxS(5.0f - yawBias * 3f), pxS(9.6f), strokePaint)
+                // 1. Far Wing (Z-sorted behind body!)
+                drawOwlWing3D(canvas, farSide, cosYaw, sinYaw, g, s, sLag, shimmer, moonCol, wingCol, secWingCol)
 
-                    // 2. Twin Wide Symmetrical M-Arched Owl Wings (Left = -1f, Right = +1f) with subtle turn-yaw foreshortening!
-                    for (side in -1..1 step 2) {
-                        val sf = side.toFloat()
-                        val reachMul = (1f + sf * yawBias * 0.16f).coerceIn(0.84f, 1.16f)
-                        val wX = sf * 11.2f * reachMul
-                        val wY = -3.8f + flapLift * 0.55f - sf * yawBias * 2.2f
-                        val tX = sf * 23.2f * reachMul
-                        val tY = -1.6f + tipLift - sf * yawBias * 3.6f
-
-                        // Open-void wing silhouette fill
-                        pathA.reset()
-                        pathA.moveTo(pxS(sf * 3.2f), pxS(-1.4f))
-                        pathA.quadTo(pxS(wX * 0.62f), pxS(wY - 2.6f), pxS(wX), pxS(wY))
-                        pathA.quadTo(pxS((wX + tX) * 0.52f), pxS((wY + tY) * 0.50f - 1.6f), pxS(tX), pxS(tY))
-                        pathA.quadTo(pxS(wX * 0.85f), pxS(lerp(wY, 3.2f, 0.58f)), pxS(sf * 3.4f), pxS(2.8f))
-                        pathA.close()
-                        fillPaint.color = 0xD804060A.toInt()
-                        canvas.drawPath(pathA, fillPaint)
-
-                        // Luminous moonlight leading M-arch stroke
-                        strokePaint.color = moonCol
-                        strokePaint.strokeWidth = pxS(1.70f)
-                        pathB.reset()
-                        pathB.moveTo(pxS(sf * 3.2f), pxS(-1.4f))
-                        pathB.quadTo(pxS(wX * 0.62f), pxS(wY - 2.6f), pxS(wX), pxS(wY))
-                        pathB.quadTo(pxS((wX + tX) * 0.52f), pxS((wY + tY) * 0.50f - 1.6f), pxS(tX), pxS(tY))
-                        canvas.drawPath(pathB, strokePaint)
-
-                        // Scalloped trailing feather edge
-                        strokePaint.color = wingCol
-                        strokePaint.strokeWidth = pxS(1.20f)
-                        pathB.reset()
-                        pathB.moveTo(pxS(tX), pxS(tY))
-                        pathB.quadTo(pxS(wX * 0.85f), pxS(lerp(wY, 3.2f, 0.58f)), pxS(sf * 3.4f), pxS(2.8f))
-                        canvas.drawPath(pathB, strokePaint)
-
-                        // Secondary inner covert camber line
-                        strokePaint.color = withAlpha(secWingCol, 185)
-                        strokePaint.strokeWidth = pxS(0.95f)
-                        pathB.reset()
-                        pathB.moveTo(pxS(sf * 4.2f), pxS(0.6f))
-                        pathB.quadTo(pxS(wX * 0.82f), pxS(lerp(0.6f, wY, 0.62f)), pxS(lerp(wX, tX, 0.55f)), pxS(lerp(wY, tY, 0.55f) + 1.4f))
-                        canvas.drawPath(pathB, strokePaint)
-
-                        // 3 separated slotted primary wingtip feathers fanning gracefully outward on EACH wing!
-                        strokePaint.color = withAlpha(moonCol, 215)
-                        strokePaint.strokeWidth = pxS(1.05f)
-                        canvas.drawLine(pxS(tX - sf * 0.4f), pxS(tY), pxS(tX + sf * 3.6f), pxS(tY - 1.6f), strokePaint)
-                        canvas.drawLine(pxS(tX - sf * 0.8f), pxS(tY + 1.0f), pxS(tX + sf * 3.2f), pxS(tY + 0.9f), strokePaint)
-                        canvas.drawLine(pxS(tX - sf * 1.4f), pxS(tY + 2.0f), pxS(tX + sf * 2.2f), pxS(tY + 3.0f), strokePaint)
-                    }
-
-                    // 3. Rounded Open-Void Owl Body, Front-Angled Head, Twin Ear Tufts, Hooked Beak & BOTH Glowing Hollow-Ring Eyes!
-                    val headShiftX = yawBias * 2.2f
-                    fillPaint.color = 0xF004060A.toInt()
-                    rectF.set(pxS(-4.6f), pxS(-3.2f), pxS(4.6f), pxS(5.2f))
-                    canvas.drawOval(rectF, fillPaint)
-                    strokePaint.color = wingCol
-                    strokePaint.strokeWidth = pxS(1.45f)
-                    canvas.drawOval(rectF, strokePaint)
-
-                    // Rounded frontal head
-                    canvas.drawCircle(pxS(headShiftX), pxS(-3.4f), pxS(3.7f), fillPaint)
-                    canvas.drawCircle(pxS(headShiftX), pxS(-3.4f), pxS(3.7f), strokePaint)
-
-                    // Twin curved moonlit great-horned owl ear tufts
-                    strokePaint.color = moonCol
-                    strokePaint.strokeWidth = pxS(1.25f)
-                    pathA.reset()
-                    pathA.moveTo(pxS(headShiftX - 2.4f), pxS(-6.4f))
-                    pathA.quadTo(pxS(headShiftX - 4.0f), pxS(-8.4f), pxS(headShiftX - 5.2f), pxS(-9.2f))
-                    canvas.drawPath(pathA, strokePaint)
-                    pathB.reset()
-                    pathB.moveTo(pxS(headShiftX + 2.4f), pxS(-6.4f))
-                    pathB.quadTo(pxS(headShiftX + 4.0f), pxS(-8.4f), pxS(headShiftX + 5.2f), pxS(-9.2f))
-                    canvas.drawPath(pathB, strokePaint)
-
-                    // BOTH glowing Pixel Pond hollow golden ring eyes!
-                    strokePaint.color = 0xFFFFCA66.toInt()
-                    strokePaint.strokeWidth = pxS(1.25f)
-                    canvas.drawCircle(pxS(headShiftX - 1.75f), pxS(-3.6f), pxS(1.20f), strokePaint)
-                    canvas.drawCircle(pxS(headShiftX + 1.75f), pxS(-3.6f), pxS(1.20f), strokePaint)
-
-                    // Crisp hooked golden owl beak centered below eyes
-                    strokePaint.strokeWidth = pxS(1.15f)
-                    pathA.reset()
-                    pathA.moveTo(pxS(headShiftX - 0.6f), pxS(-2.2f))
-                    pathA.lineTo(pxS(headShiftX + yawBias * 1.1f), pxS(-0.6f))
-                    pathA.lineTo(pxS(headShiftX + 0.6f), pxS(-2.2f))
-                    canvas.drawPath(pathA, strokePaint)
-
-                    canvas.restore()
-                } else {
-                    // CRISP 3/4 SIDE-PROFILE SOAR (gentle perspective foreshortening without ever squishing flat!)
-                    val sign = if (owl.facingBlend >= 0f) 1f else -1f
-                    val profileScaleX = sign * (0.68f + 0.32f * absFace)
-
-                    // Far wing (behind body): sweeps high above back on upstroke, opens wide-high during silent glide!
-                    val fWristX = lerp(-0.6f - s * 1.4f, -1.0f, g)
-                    val fWristY = lerp(-5.2f - s * 7.8f, -10.8f + shimmer * 0.5f, g)
-                    val fTipX = lerp(-9.5f - sLag * 2.4f, -10.8f, g)
-                    val fTipY = lerp(-7.2f - sLag * 12.2f, -16.8f + shimmer, g)
-
-                    // Near wing (front): sweeps boldly high above head & deep below belly, holds open 3/4 soar on glide!
-                    val nWristX = lerp(2.2f + s * 1.0f, 2.6f, g)
-                    val nWristY = lerp(-0.8f - s * 9.8f, 6.0f + shimmer * 0.5f, g)
-                    val nTipX = lerp(-6.8f - sLag * 2.2f, -7.8f, g)
-                    val nTipY = lerp(-0.5f - sLag * 16.5f, 13.2f + shimmer, g)
-
-                    canvas.save()
-                    canvas.translate(ox, oy)
-                    canvas.rotate(owl.bankDeg)
-                    canvas.scale(profileScaleX, 1f)
-
-                    // 1. Far/Back Broad Arched Owl Wing (drawn BEHIND body, open #000000 void interior!)
-                    pathA.reset()
-                    pathA.moveTo(pxS(1.0f), pxS(-1.8f))
-                    pathA.quadTo(pxS(fWristX + 2.8f), pxS(fWristY * 0.65f), pxS(fWristX), pxS(fWristY))
-                    pathA.quadTo(pxS((fWristX + fTipX) * 0.5f + 1.6f), pxS((fWristY + fTipY) * 0.5f - 1.4f), pxS(fTipX), pxS(fTipY))
-                    pathA.quadTo(pxS(fWristX - 4.4f), pxS(lerp(fWristY, -0.6f, 0.52f)), pxS(-4.6f), pxS(-0.6f))
-                    pathA.close()
-                    fillPaint.color = 0xB804060A.toInt()
-                    canvas.drawPath(pathA, fillPaint)
-                    // Far wing leading arch & trailing edge strokes
-                    strokePaint.color = wingCol
-                    strokePaint.strokeWidth = pxS(1.45f)
-                    pathB.reset()
-                    pathB.moveTo(pxS(1.0f), pxS(-1.8f))
-                    pathB.quadTo(pxS(fWristX + 2.8f), pxS(fWristY * 0.65f), pxS(fWristX), pxS(fWristY))
-                    pathB.quadTo(pxS((fWristX + fTipX) * 0.5f + 1.6f), pxS((fWristY + fTipY) * 0.5f - 1.4f), pxS(fTipX), pxS(fTipY))
-                    canvas.drawPath(pathB, strokePaint)
-                    strokePaint.color = secWingCol
-                    strokePaint.strokeWidth = pxS(1.1f)
-                    pathB.reset()
-                    pathB.moveTo(pxS(fTipX), pxS(fTipY))
-                    pathB.quadTo(pxS(fWristX - 4.4f), pxS(lerp(fWristY, -0.6f, 0.52f)), pxS(-4.6f), pxS(-0.6f))
-                    canvas.drawPath(pathB, strokePaint)
-                    // 3 separated slotted primary feathers fanning off far wingtip
-                    strokePaint.color = withAlpha(wingCol, 190)
-                    strokePaint.strokeWidth = pxS(0.95f)
-                    canvas.drawLine(pxS(fTipX + 0.8f), pxS(fTipY + 0.4f), pxS(fTipX - 3.6f), pxS(fTipY - 1.4f), strokePaint)
-                    canvas.drawLine(pxS(fTipX + 1.2f), pxS(fTipY + 1.4f), pxS(fTipX - 3.2f), pxS(fTipY + 1.2f), strokePaint)
-                    canvas.drawLine(pxS(fTipX + 1.8f), pxS(fTipY + 2.4f), pxS(fTipX - 2.2f), pxS(fTipY + 3.4f), strokePaint)
-
-                    // 2. 3-Strand Fanned Flowing Owl Tail Feathers (cleanly below wing zone!)
-                    strokePaint.color = secWingCol
-                    strokePaint.strokeWidth = pxS(1.2f)
-                    canvas.drawLine(pxS(-6.2f), pxS(0.6f), pxS(-14.0f), pxS(-0.4f), strokePaint)
-                    canvas.drawLine(pxS(-6.2f), pxS(1.2f), pxS(-15.2f), pxS(1.8f), strokePaint)
-                    canvas.drawLine(pxS(-6.2f), pxS(1.8f), pxS(-13.4f), pxS(3.8f), strokePaint)
-
-                    // 3. Sleek Open-Void Owl Body, Rounded Head, Hooked Beak, Twin Ear Tufts & Hollow Golden Ring Eye!
-                    fillPaint.color = 0xED04060A.toInt()
-                    rectF.set(pxS(-6.8f), pxS(-3.4f), pxS(6.8f), pxS(3.4f))
-                    canvas.drawOval(rectF, fillPaint)
-                    strokePaint.color = wingCol
-                    strokePaint.strokeWidth = pxS(1.45f)
-                    canvas.drawOval(rectF, strokePaint)
-                    // Rounded owl head
-                    canvas.drawCircle(pxS(6.5f), pxS(-1.0f), pxS(3.3f), fillPaint)
-                    canvas.drawCircle(pxS(6.5f), pxS(-1.0f), pxS(3.3f), strokePaint)
-                    // Tiny crisp hooked owl beak
-                    strokePaint.color = 0xFFFFCA66.toInt()
-                    strokePaint.strokeWidth = pxS(1.2f)
-                    pathA.reset()
-                    pathA.moveTo(pxS(9.4f), pxS(-0.5f))
-                    pathA.lineTo(pxS(11.3f), pxS(0.4f))
-                    pathA.lineTo(pxS(9.3f), pxS(1.0f))
-                    canvas.drawPath(pathA, strokePaint)
-                    // Twin curved moonlit great-horned owl ear tufts
-                    strokePaint.color = moonCol
-                    strokePaint.strokeWidth = pxS(1.2f)
-                    pathA.reset()
-                    pathA.moveTo(pxS(4.6f), pxS(-3.6f))
-                    pathA.quadTo(pxS(3.4f), pxS(-5.6f), pxS(1.8f), pxS(-6.8f))
-                    canvas.drawPath(pathA, strokePaint)
-                    pathB.reset()
-                    pathB.moveTo(pxS(6.3f), pxS(-3.8f))
-                    pathB.quadTo(pxS(5.4f), pxS(-5.4f), pxS(4.3f), pxS(-6.4f))
-                    canvas.drawPath(pathB, strokePaint)
-                    // Pixel Pond luminous hollow golden ring eye!
-                    strokePaint.color = 0xFFFFCA66.toInt()
-                    strokePaint.strokeWidth = pxS(1.25f)
-                    canvas.drawCircle(pxS(7.4f), pxS(-1.3f), pxS(1.3f), strokePaint)
-
-                    // 4. Near/Front Broad M-Arched Sweeping Owl Wing (luminous moonlight leading edge + slotted primaries!)
-                    pathA.reset()
-                    pathA.moveTo(pxS(2.4f), pxS(-0.4f))
-                    pathA.quadTo(pxS(nWristX + 3.2f), pxS(nWristY * 0.62f), pxS(nWristX), pxS(nWristY))
-                    pathA.quadTo(pxS((nWristX + nTipX) * 0.5f + 2.0f), pxS((nWristY + nTipY) * 0.5f), pxS(nTipX), pxS(nTipY))
-                    pathA.quadTo(pxS(nWristX - 4.8f), pxS(lerp(nWristY, 1.8f, 0.50f)), pxS(-3.6f), pxS(1.8f))
-                    pathA.close()
-                    fillPaint.color = 0xDC04060A.toInt()
-                    canvas.drawPath(pathA, fillPaint)
-
-                    // Luminous moonlight leading M-arch contour
-                    strokePaint.color = moonCol
-                    strokePaint.strokeWidth = pxS(1.75f)
-                    pathB.reset()
-                    pathB.moveTo(pxS(2.4f), pxS(-0.4f))
-                    pathB.quadTo(pxS(nWristX + 3.2f), pxS(nWristY * 0.62f), pxS(nWristX), pxS(nWristY))
-                    pathB.quadTo(pxS((nWristX + nTipX) * 0.5f + 2.0f), pxS((nWristY + nTipY) * 0.5f), pxS(nTipX), pxS(nTipY))
-                    canvas.drawPath(pathB, strokePaint)
-
-                    // Scalloped trailing feather edge contour
-                    strokePaint.color = wingCol
-                    strokePaint.strokeWidth = pxS(1.25f)
-                    pathB.reset()
-                    pathB.moveTo(pxS(nTipX), pxS(nTipY))
-                    pathB.quadTo(pxS(nWristX - 4.8f), pxS(lerp(nWristY, 1.8f, 0.50f)), pxS(-3.6f), pxS(1.8f))
-                    canvas.drawPath(pathB, strokePaint)
-
-                    // Inner secondary covert feather line echoing the wing camber
-                    strokePaint.color = withAlpha(secWingCol, 190)
-                    strokePaint.strokeWidth = pxS(1.0f)
-                    pathB.reset()
-                    pathB.moveTo(pxS(0.6f), pxS(0.8f))
-                    pathB.quadTo(
-                        pxS(lerp(0.6f, nWristX - 1.4f, 0.55f)), pxS(lerp(0.8f, nWristY, 0.55f)),
-                        pxS(lerp(nWristX, nTipX, 0.55f) - 1.2f), pxS(lerp(nWristY, nTipY, 0.55f)),
-                    )
-                    canvas.drawPath(pathB, strokePaint)
-
-                    // 3 crisp separated slotted owl primary wingtip feathers fanning cleanly outward!
-                    val tipDirY = if (nTipY < 0f) -1f else 1f
-                    strokePaint.color = withAlpha(moonCol, 220)
-                    strokePaint.strokeWidth = pxS(1.1f)
-                    canvas.drawLine(pxS(nTipX + 0.6f), pxS(nTipY), pxS(nTipX - 4.2f), pxS(nTipY + tipDirY * 1.4f), strokePaint)
-                    canvas.drawLine(pxS(nTipX + 1.2f), pxS(nTipY - tipDirY * 1.2f), pxS(nTipX - 3.6f), pxS(nTipY - tipDirY * 0.8f), strokePaint)
-                    canvas.drawLine(pxS(nTipX + 2.0f), pxS(nTipY - tipDirY * 2.4f), pxS(nTipX - 2.6f), pxS(nTipY - tipDirY * 3.0f), strokePaint)
-
-                    canvas.restore()
+                // 2. 3-Strand Fanned Flowing Owl Tail Feathers (projected continuously from side trail -> frontal peek!)
+                strokePaint.color = secWingCol
+                strokePaint.strokeWidth = pxS(1.18f)
+                val tailRootX = -6.0f * cosYaw
+                val tailRootY = lerp(1.2f, 3.4f, sinYaw)
+                for (ti in -1..1) {
+                    val tSpan = ti * 3.6f
+                    val tLen = if (ti == 0) -14.8f else -13.6f
+                    val tEndX = tLen * cosYaw + tSpan * sinYaw
+                    val tEndY = lerp(1.4f + ti * 2.0f, 9.8f + (if (ti == 0) 0.8f else 0f), sinYaw)
+                    canvas.drawLine(pxS(tailRootX + ti * 1.4f * sinYaw), pxS(tailRootY), pxS(tEndX), pxS(tEndY), strokePaint)
                 }
+
+                // 3. Continuously Morphing Open-Void Owl Body, Head, Twin Ear Tufts, Hooked Beak & Both Eyes!
+                val bodyRx = hypot(6.8f * cosYaw, 4.6f * sinYaw)
+                val bodyRy = lerp(3.4f, 4.4f, sinYaw)
+                val bodyCy = lerp(0f, 1.0f, sinYaw)
+                fillPaint.color = 0xEE04060A.toInt()
+                rectF.set(pxS(-bodyRx), pxS(bodyCy - bodyRy), pxS(bodyRx), pxS(bodyCy + bodyRy))
+                canvas.drawOval(rectF, fillPaint)
+                strokePaint.color = wingCol
+                strokePaint.strokeWidth = pxS(1.45f)
+                canvas.drawOval(rectF, strokePaint)
+
+                // Rounded owl head gliding smoothly along forward axis!
+                val headX = 6.4f * cosYaw
+                val headY = lerp(-1.0f, -3.3f, sinYaw)
+                val headR = lerp(3.3f, 3.7f, sinYaw)
+                canvas.drawCircle(pxS(headX), pxS(headY), pxS(headR), fillPaint)
+                canvas.drawCircle(pxS(headX), pxS(headY), pxS(headR), strokePaint)
+
+                // Twin curved moonlit great-horned owl ear tufts projected continuously in 3D!
+                strokePaint.color = moonCol
+                strokePaint.strokeWidth = pxS(1.22f)
+                for (es in -1..1 step 2) {
+                    val ef = es.toFloat()
+                    val eBaseX = (5.4f + ef * 0.8f) * cosYaw + ef * 2.3f * sinYaw
+                    val eBaseY = headY - 2.9f
+                    val eMidX = (4.2f + ef * 0.9f) * cosYaw + ef * 3.9f * sinYaw
+                    val eMidY = headY - 4.9f
+                    val eTipX = (2.8f + ef * 1.1f) * cosYaw + ef * 5.2f * sinYaw
+                    val eTipY = headY - 5.9f
+                    pathA.reset()
+                    pathA.moveTo(pxS(eBaseX), pxS(eBaseY))
+                    pathA.quadTo(pxS(eMidX), pxS(eMidY), pxS(eTipX), pxS(eTipY))
+                    canvas.drawPath(pathA, strokePaint)
+                }
+
+                // Crisp hooked golden owl beak gliding seamlessly from side profile -> frontal center!
+                val bkBaseX = 9.2f * cosYaw
+                val bkBaseY = lerp(-0.5f, -2.0f, sinYaw)
+                val bkTipX = 11.2f * cosYaw
+                val bkTipY = lerp(0.4f, -0.4f, sinYaw)
+                strokePaint.color = 0xFFFFCA66.toInt()
+                strokePaint.strokeWidth = pxS(1.18f)
+                pathA.reset()
+                pathA.moveTo(pxS(bkBaseX - 0.6f * sinYaw), pxS(bkBaseY))
+                pathA.lineTo(pxS(bkTipX), pxS(bkTipY))
+                pathA.lineTo(pxS(bkBaseX + 0.6f * sinYaw), pxS(bkBaseY + 1.3f * (1f - sinYaw)))
+                canvas.drawPath(pathA, strokePaint)
+
+                // BOTH Pixel Pond Luminous Hollow Golden Ring Eyes (far eye emerges organically during turns!)
+                for (es in -1..1 step 2) {
+                    val ef = es.toFloat()
+                    val eyeVis = (sinYaw * 1.15f + ef * cosYaw * 0.85f + 0.15f).coerceIn(0f, 1f)
+                    if (eyeVis > 0.08f) {
+                        val ex = 7.4f * cosYaw + ef * 1.75f * sinYaw
+                        val ey = lerp(-1.3f, -3.6f, sinYaw)
+                        val eRx = 1.25f * (0.55f + 0.45f * eyeVis)
+                        strokePaint.color = withAlpha(0xFFFFCA66.toInt(), (255f * eyeVis).toInt().coerceIn(0, 255))
+                        strokePaint.strokeWidth = pxS(1.22f)
+                        rectF.set(pxS(ex - eRx), pxS(ey - 1.25f), pxS(ex + eRx), pxS(ey + 1.25f))
+                        canvas.drawOval(rectF, strokePaint)
+                    }
+                }
+
+                // 4. Near Wing (Z-sorted cleanly in front of body!)
+                drawOwlWing3D(canvas, nearSide, cosYaw, sinYaw, g, s, sLag, shimmer, moonCol, wingCol, secWingCol)
+
+                canvas.restore()
             }
         }
 
@@ -3014,6 +2983,93 @@ class CampfireCanvasRenderer {
             canvas.drawCircle(cx - pxS(2.5f * flap), cy - pxS(1.2f), pxS(2.0f * flap), strokePaint)
             canvas.drawCircle(cx + pxS(2.5f * flap), cy - pxS(1.2f), pxS(2.0f * flap), strokePaint)
         }
+    }
+
+    /** Zero-allocation continuous 3D yaw-projected broad M-arched owl wing with 3 slotted primary feathers! */
+    private fun drawOwlWing3D(
+        canvas: Canvas,
+        side: Float,
+        cosYaw: Float,
+        sinYaw: Float,
+        g: Float,
+        s: Float,
+        sLag: Float,
+        shimmer: Float,
+        moonCol: Int,
+        wingCol: Int,
+        secWingCol: Int,
+    ) {
+        val nearFactor = (0.5f + 0.5f * side * cosYaw).coerceIn(0f, 1f)
+        val frontBoost = max(nearFactor, sinYaw)
+        val glideSpread = side * cosYaw * g * 5.2f
+
+        val rFwd0 = 2.2f; val rSpan0 = side * 3.0f; val rUp0 = -1.2f
+        val rFwd1 = -4.2f; val rSpan1 = side * 2.8f; val rUp1 = 1.4f
+
+        val wFwd = lerp(1.6f + s * 0.9f, 1.8f, g)
+        val wSpan = side * lerp(11.6f, 12.6f, g)
+        val wUp = lerp(-3.2f - s * 8.6f, -3.4f + shimmer * 0.5f, g) + glideSpread * 0.48f
+
+        val tFwd = lerp(-8.4f - sLag * 2.1f, -9.4f, g)
+        val tSpan = side * lerp(22.0f - abs(sLag) * 1.8f, 24.2f, g)
+        val tUp = lerp(-1.8f - sLag * 13.8f, -3.6f + shimmer, g) + glideSpread
+
+        val rx0 = rFwd0 * cosYaw + rSpan0 * sinYaw
+        val ry0 = rUp0 + rSpan0 * cosYaw * 0.22f
+        val rx1 = rFwd1 * cosYaw + rSpan1 * sinYaw
+        val ry1 = rUp1 + rSpan1 * cosYaw * 0.22f
+
+        val wx = wFwd * cosYaw + wSpan * sinYaw
+        val wy = wUp + wSpan * cosYaw * 0.28f
+        val tx = tFwd * cosYaw + tSpan * sinYaw
+        val ty = tUp + tSpan * cosYaw * 0.28f
+
+        val leadCtrl1X = (rx0 + wx) * 0.5f + 1.8f * cosYaw
+        val leadCtrl1Y = lerp(ry0, wy, 0.58f) - 2.2f * sinYaw - 1.2f * abs(cosYaw)
+        val leadCtrl2X = (wx + tx) * 0.52f + 1.4f * cosYaw
+        val leadCtrl2Y = (wy + ty) * 0.50f - 1.5f
+        val trailCtrlX = lerp(wx, rx1, 0.42f) - 2.8f * cosYaw
+        val trailCtrlY = lerp(wy, ry1, 0.56f)
+
+        pathA.reset()
+        pathA.moveTo(pxS(rx0), pxS(ry0))
+        pathA.quadTo(pxS(leadCtrl1X), pxS(leadCtrl1Y), pxS(wx), pxS(wy))
+        pathA.quadTo(pxS(leadCtrl2X), pxS(leadCtrl2Y), pxS(tx), pxS(ty))
+        pathA.quadTo(pxS(trailCtrlX), pxS(trailCtrlY), pxS(rx1), pxS(ry1))
+        pathA.close()
+        val fillAlpha = (182f + 42f * frontBoost).toInt().coerceIn(170, 226)
+        fillPaint.color = withAlpha(0xFF04060A.toInt(), fillAlpha)
+        canvas.drawPath(pathA, fillPaint)
+
+        strokePaint.color = if (frontBoost > 0.45f) moonCol else wingCol
+        strokePaint.strokeWidth = pxS(1.42f + 0.32f * frontBoost)
+        pathB.reset()
+        pathB.moveTo(pxS(rx0), pxS(ry0))
+        pathB.quadTo(pxS(leadCtrl1X), pxS(leadCtrl1Y), pxS(wx), pxS(wy))
+        pathB.quadTo(pxS(leadCtrl2X), pxS(leadCtrl2Y), pxS(tx), pxS(ty))
+        canvas.drawPath(pathB, strokePaint)
+
+        strokePaint.color = if (frontBoost > 0.45f) wingCol else secWingCol
+        strokePaint.strokeWidth = pxS(1.08f + 0.16f * frontBoost)
+        pathB.reset()
+        pathB.moveTo(pxS(tx), pxS(ty))
+        pathB.quadTo(pxS(trailCtrlX), pxS(trailCtrlY), pxS(rx1), pxS(ry1))
+        canvas.drawPath(pathB, strokePaint)
+
+        strokePaint.color = withAlpha(secWingCol, (140f + 55f * frontBoost).toInt().coerceIn(120, 200))
+        strokePaint.strokeWidth = pxS(0.95f)
+        pathB.reset()
+        pathB.moveTo(pxS(lerp(rx0, rx1, 0.45f)), pxS(lerp(ry0, ry1, 0.45f)))
+        pathB.quadTo(pxS(lerp(rx0, wx, 0.72f)), pxS(lerp(ry0, wy, 0.65f)), pxS(lerp(wx, tx, 0.56f)), pxS(lerp(wy, ty, 0.56f) + 1.2f))
+        canvas.drawPath(pathB, strokePaint)
+
+        val tipOutX = -3.8f * cosYaw + side * 3.5f * sinYaw
+        val tipDirY = if (ty < 0f) -1f else 1f
+        strokePaint.color = withAlpha(if (frontBoost > 0.45f) moonCol else wingCol, 210)
+        strokePaint.strokeWidth = pxS(1.02f)
+        canvas.drawLine(pxS(tx - tipOutX * 0.12f), pxS(ty), pxS(tx + tipOutX), pxS(ty + tipDirY * 1.1f - 1.2f * sinYaw), strokePaint)
+        canvas.drawLine(pxS(tx - tipOutX * 0.22f), pxS(ty + 1.0f), pxS(tx + tipOutX * 0.86f), pxS(ty + 1.0f + tipDirY * 0.4f), strokePaint)
+        canvas.drawLine(pxS(tx - tipOutX * 0.34f), pxS(ty + 2.0f), pxS(tx + tipOutX * 0.62f), pxS(ty + 2.6f), strokePaint)
     }
 
     private fun drawFallingLeaves(canvas: Canvas, engine: CampfireEngine, biome: CampBiomeDef) {
