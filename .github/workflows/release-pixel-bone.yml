@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.4)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.5)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.4"
+        default: "pixel-bone-v0.1.0-rc.5"
 
 permissions:
   contents: write
@@ -83,23 +83,21 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Dark Souls Sculpted Knight-Skeleton, Calm Unhurried Pacing & Pixel-Pond Gliding Owl
+          ## Pixel Bone ${TAG} — Pure Pixel Pond Flowing Calligraphic Line Art Edition
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.3; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.4; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **Dark Souls Sculpted Knight-Skeleton Redesign (ZERO thin stick-lines!)**:
-            - **Iconic Fluted Knight Helmets (All 6 Styles)**: Sculpted dark-steel close-helm with fluted crown crest, beveled visor prow, dark T-visor revealing Marrow's glowing hollow-knight eyes, and unique Dark Souls silhouettes across all 6 styles (*Ashen Knight*, *Cinder Paladin* with sweeping plume, *Bramble Warden* with stag antlers, *Astral Watcher* pointed helm-hat, *Boreal Knight* frost crown, *Hearth Sentinel* kettle-helm).
-            - **Solid 2D Filled Plate Armor & Billowing Tattered Cape**: Contoured steel breastplate cuirass with battle-cracked glowing ember-heart seam, 2-tier fluted pauldrons catching firelight, layered faulds, brass-buckled belt, hip tassets, tabard, and notched Dark Souls knight cape.
-            - **Expressive Articulated Gauntlets & Rugged Knight Boots**: Filled 2D tapered armor plates (`rerebrace`, `couter`, flared `vambrace`, plated thumb + finger gauntlets; `cuisse`, pointed diamond `poleyn` knee plates, shin `greaves`, cuffed leather/steel boots with pronounced heel & beveled sabaton toe-cap) so every single movement reads cleanly on high-DPI OLED screens.
-          - **Calm, Unhurried Adventurer Pacing & Natural Seat Commitment**:
-            - Lingers naturally for **14–34 seconds** per resting gaze or camp activity instead of rapidly jumping between poses.
-            - **Always returns to quiet rest** (`GAZE_FIRE`, `WARM_HANDS`, `GAZE_MOON`, `GAZE_SURROUNDINGS`, `DOZE_NOD`) after finishing a prop — and naturally warms gauntleted hands right after tossing firewood.
-            - Stays comfortably in his current seat for **3–5 full cycles (~70–120s)** and only performs a deliberate grounded 3-stage seat shift (`2.2s`) during a quiet hands-free resting moment.
-          - **Pixel-Pond-Style Natural Owl Flight**:
-            - Replaced static mid-air hovering with continuous smooth curved steering across multiple moonlit sky waypoints, banking organically into turns, alternating deep nocturnal wingbeats with silent outstretched thermal glides, and occasionally perching briefly on a real pine treetop apex before taking off again!
+          - **Unified Pixel Pond Flowing Line-Art Aesthetic on Pure `#000000` OLED**:
+            - Replaced flat solid grey/brown polygon fills across the entire clearing with **open-void luminous flowing calligraphic Bezier strokes**, letting pure OLED black breathe cleanly inside every silhouette — true sibling art direction to **Pixel Pond**!
+          - **Dark Souls Knight-Skeleton in Luminous Flowing Lines**:
+            - **Fluted Knight Helmets (All 6 Styles)**: Graceful open-void steel contour curves, sweeping fluted crown crest, angular visor brow, firelight rim bevel, Pixel Pond **luminous hollow-ring eyes**, and wave-animated flowing crests (*3-strand Cinder Paladin plume*, *curved Bramble Warden stag antlers*, *Astral Watcher sweeping pointed hat*, *Boreal frost-crown*, *Hearth kettle-helm*).
+            - **Open-Void Armor, Multi-Strand Cape, Gauntlets & Boots**: Dual-contour flowing armor curves (`rerebrace`, scalloped elbow `couter`, flared `vambrace`, curved thumb & articulated finger gauntlets; `cuisse`, hollow diamond `poleyn`, scalloped boot cuff, open-line sabaton knight boots), scalloped fluted pauldron arcs, 3 curved Pixel-Pond rib arcs around Marrow's pulsing ember-heart, and a **3-strand traveling-wave Dark Souls cape + dual-strand scarf**!
+          - **Pixel Pond Flowing Line-Art Gliding Owl & Camp Clearing**:
+            - **Woodland Owl**: Sweeping calligraphic double-arc wings with trailing feather wisps, 3-strand fanned tail, curved ear tufts & golden hollow-ring eyes — gliding and banking across the moonlit sky like Pixel Pond's Manta Ray & Veil Betta.
+            - **Luminous Flowing Bonfire, Sword & Pines**: Layered S-curved glowing flame-contour ribbons + rising ember curl, open-void Dark Souls coiled-guard pierced sword, open-line sitting log & firewood rings, curved grass blades, and open-void calligraphic pines!
 
           ### SHA-256 Checksum
           \`\`\`
