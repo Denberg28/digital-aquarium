@@ -16,6 +16,10 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+android-pixel-bone/.gradle/
+android-pixel-bone/build/
+android-pixel-bone/app/build/
+android-pixel-bone/local.properties
 *.apk
 *.aab
 

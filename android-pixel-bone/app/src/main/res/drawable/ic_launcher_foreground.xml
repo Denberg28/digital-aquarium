@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm campfire glow halo -->
+    <path
+        android:fillColor="#26FF9844"
+        android:pathData="M54,54m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0" />
+    <!-- Minimalist explorer scarf beneath skull -->
+    <path
+        android:strokeColor="#E8684A"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M37,71 Q54,77 71,70 M64,72 Q76,78 82,73" />
+    <!-- Glowing ivory minimalist skull outline -->
+    <path
+        android:fillColor="#0C1018"
+        android:strokeColor="#F4F7FC"
+        android:strokeWidth="3.8"
+        android:strokeLineJoin="round"
+        android:pathData="M35,51 C35,34 43,27 54,27 C65,27 73,34 73,51 C73,58 68,62 64,63 L64,69 L44,69 L44,63 C40,62 35,58 35,51 Z" />
+    <!-- Expressive warm glowing ember soul eyes -->
+    <path
+        android:fillColor="#FFC86E"
+        android:pathData="M45,50m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+    <path
+        android:fillColor="#FFC86E"
+        android:pathData="M63,50m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+    <!-- Tiny bonfire flame spark & firefly accents -->
+    <path
+        android:fillColor="#FFE28A"
+        android:pathData="M31,33m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0" />
+    <path
+        android:fillColor="#B8EAFF"
+        android:pathData="M78,38m-1.8,0a1.8,1.8 0,1 1,3.6 0a1.8,1.8 0,1 1,-3.6 0" />
+</vector>
