@@ -82,7 +82,7 @@ class CampfireEngineTest {
         var sawResting = false
         var sawEquippingHarp = false
         var maxHopArc = 0f
-        repeat(300) {
+        repeat(420) {
             engine.update(1f / 60f)
             if (engine.activityStage == ActivityStage.RESTING) sawResting = true
             if (engine.heroPose == SkeletonPose.PLAY_HARP && engine.activityStage == ActivityStage.EQUIPPING) {
@@ -94,7 +94,7 @@ class CampfireEngineTest {
         assertTrue("Should reach to equip harp smoothly", sawEquippingHarp)
         assertEquals(SkeletonPose.PLAY_HARP, engine.heroPose)
         assertEquals(ActivityStage.PERFORMING, engine.activityStage)
-        assertTrue("Seat hop arc should lift Marrow clear of the log (maxHopArc=$maxHopArc)", maxHopArc > 8f)
+        assertTrue("Seat shift lift should clear the log naturally (maxHopArc=$maxHopArc)", maxHopArc > 6f)
         assertTrue("seatBlend should finish smoothly at BELOW_LOG (${engine.seatBlend})", engine.seatBlend > 0.98f)
         assertEquals(0f, engine.seatHopArc, 0.01f)
         assertTrue("Harp plucks should trigger while performing PLAY_HARP (count=$harpPlucks)", harpPlucks >= 2)
@@ -102,7 +102,7 @@ class CampfireEngineTest {
 
         // 3. Living gazes (Moon & Surroundings) smoothly tilt head & shift eye look
         engine.requestActivity(SkeletonPose.GAZE_MOON, duration = 6.0f)
-        repeat(240) { engine.update(1f / 60f) }
+        repeat(260) { engine.update(1f / 60f) }
         assertEquals(SkeletonPose.GAZE_MOON, engine.heroPose)
         assertTrue("Gazing at moon should look upward (${engine.eyeLookY})", engine.eyeLookY < -0.35f)
         assertTrue("Gazing at moon should tilt skull back (${engine.headTiltDeg})", engine.headTiltDeg < -10f)
@@ -111,6 +111,61 @@ class CampfireEngineTest {
         repeat(90) { engine.update(1f / 60f) }
         assertEquals(SkeletonPose.GAZE_SURROUNDINGS, engine.heroPose)
         assertTrue("Initial surroundings scan looks toward dark pines (${engine.eyeLookX})", engine.eyeLookX < -0.2f)
+    }
+
+    @Test
+    fun calmRestingPacingReturnsToQuietRestAfterPropsAndCommitsToSeat() {
+        val engine = CampfireEngine(seed = 2026L)
+        engine.requestActivity(SkeletonPose.READ_BOOK, duration = 4.0f, targetSeat = SeatPosition.ON_LOG)
+        // Finish equipping (0.95s) + performing (4.0s) + stowing/resting (~1.8s)
+        repeat(480) { engine.update(1f / 60f) }
+        // Must return to a calm hands-free resting pose (never snap straight into another prop or seat change!)
+        assertTrue(
+            "After READ_BOOK finishes, Marrow should return to quiet rest (got ${engine.heroPose})",
+            engine.heroPose in setOf(
+                SkeletonPose.GAZE_FIRE,
+                SkeletonPose.WARM_HANDS,
+                SkeletonPose.GAZE_SURROUNDINGS,
+                SkeletonPose.GAZE_MOON,
+                SkeletonPose.DOZE_NOD,
+            ),
+        )
+        assertEquals("Should remain committed to current seat after 1 activity", SeatPosition.ON_LOG, engine.seatPosition)
+    }
+
+    @Test
+    fun owlCruisesSmoothlyAcrossMultipleWaypointsLikePixelPondFish() {
+        val engine = CampfireEngine(seed = 31415L)
+        engine.setWorldSize(320f, 640f)
+        engine.spawnOwlFlight()
+        assertTrue(engine.owl.active)
+
+        var prevX = engine.owl.x
+        var prevY = engine.owl.y
+        var totalTravel = 0f
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var sawBank = false
+        var sawGlide = false
+
+        repeat(600) { // 10 seconds of nocturnal flight
+            engine.update(1f / 60f)
+            if (engine.owl.active) {
+                val dx = engine.owl.x - prevX
+                val dy = engine.owl.y - prevY
+                totalTravel += kotlin.math.hypot(dx, dy)
+                prevX = engine.owl.x
+                prevY = engine.owl.y
+                if (engine.owl.x < minX) minX = engine.owl.x
+                if (engine.owl.x > maxX) maxX = engine.owl.x
+                if (abs(engine.owl.bankDeg) > 1.5f) sawBank = true
+                if (engine.owl.isGliding) sawGlide = true
+            }
+        }
+        assertTrue("Owl should cruise smoothly across the sky instead of staying still (travel=$totalTravel)", totalTravel > 220f)
+        assertTrue("Owl should sweep widely across sky width (span=${maxX - minX})", (maxX - minX) > 120f)
+        assertTrue("Owl should bank organically into curved turns", sawBank)
+        assertTrue("Owl should alternate between wingbeats and silent thermal glides", sawGlide)
     }
 
     @Test
@@ -127,7 +182,7 @@ class CampfireEngineTest {
 
         val effHeroX = engine.heroX + engine.hipOffX
         val effHeroY = engine.heroY + engine.hipOffY
-        val resHero = engine.handleTapAt(effHeroX, effHeroY - 22f)
+        val resHero = engine.handleTapAt(effHeroX, effHeroY - 24f)
         assertEquals(CampfireEngine.TapResult.HERO_REACTED, resHero)
 
         val resSky = engine.handleTapAt(engine.worldW * 0.5f, engine.worldH * 0.18f)

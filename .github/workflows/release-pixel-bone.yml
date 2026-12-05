@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.3)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.4)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.3"
+        default: "pixel-bone-v0.1.0-rc.4"
 
 permissions:
   contents: write
@@ -83,24 +83,23 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Armored Adventurer, Gloves & Boots, Natural Zero-Snap Transitions & Living Campfire Rhythm
+          ## Pixel Bone ${TAG} — Dark Souls Sculpted Knight-Skeleton, Calm Unhurried Pacing & Pixel-Pond Gliding Owl
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.2; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.3; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **Armored Adventurer Marrow (Armor + Gloves + Boots)**:
-            - **Open-Rib Adventurer Breastplate & Layered Pauldrons**: Curved metallic shoulder pauldrons catching warm flickering firelight, sculpted upper gorget collar, side cuirass flanks, diagonal leather bandolier, brass-buckled waist belt, hip tassets, and tattered cloak hem — all designed to keep Marrow's glowing 4 ribs and pulsing soul ember-heart unmistakably visible!
-            - **Armored Gloves / Gauntlets**: Steel elbow cops, cuffed leather/steel bracers, and knuckle-plated adventurer gloves across all 6 outfit palettes.
-            - **Rugged Adventurer Boots**: Steel knee-cop plates and knee-high cuffed leather boots with armored toe-caps and dark soles that dangle naturally on the log and prop/stretch cleanly when lounging on the grass.
-          - **Natural Zero-Snap Activity & Log-to-Ground Transitions**:
-            - **3-Phase Prop Choreography (`STOWING → RESTING → EQUIPPING → PERFORMING`)**: Marrow never snaps abruptly between Beer, Harp, Book, or Firewood — he reaches back toward his pack/stack to smoothly set away his current prop, takes a quiet breath, and reaches naturally for the next one!
-            - **Continuous 2D Skeletal Joint Interpolation**: Hips, torso lean, elbows, and gloved hands glide smoothly with frame-rate-independent exponential smoothing.
-            - **2-Phase Log-Hop Seat Transition**: Switching between sitting **on the log** and **lounging on the grass below the log** now lifts Marrow cleanly clear of the log in a natural hop-step arc while his gloved hands brace and his boots tuck over the edge.
-          - **Adding Firewood & Living Storyteller Gazes**:
-            - **Camp Firewood Stack + `ADD_WOOD`**: From time to time Marrow reaches for a split log from the camp woodpile, leans forward, and tosses it in a spinning parabolic arc into the bonfire — stoking the flames with a warm ember burst and hollow wooden thud + crackle sound!
-            - **Living Adventurer Gazes**: Unhurried gazing at the **crescent moon** (`GAZE_MOON`), the **breathing bonfire** (`GAZE_FIRE`), and the **dark pines, pierced sword & viewer** (`GAZE_SURROUNDINGS`) — like a living resting adventurer awaiting to share stories.
+          - **Dark Souls Sculpted Knight-Skeleton Redesign (ZERO thin stick-lines!)**:
+            - **Iconic Fluted Knight Helmets (All 6 Styles)**: Sculpted dark-steel close-helm with fluted crown crest, beveled visor prow, dark T-visor revealing Marrow's glowing hollow-knight eyes, and unique Dark Souls silhouettes across all 6 styles (*Ashen Knight*, *Cinder Paladin* with sweeping plume, *Bramble Warden* with stag antlers, *Astral Watcher* pointed helm-hat, *Boreal Knight* frost crown, *Hearth Sentinel* kettle-helm).
+            - **Solid 2D Filled Plate Armor & Billowing Tattered Cape**: Contoured steel breastplate cuirass with battle-cracked glowing ember-heart seam, 2-tier fluted pauldrons catching firelight, layered faulds, brass-buckled belt, hip tassets, tabard, and notched Dark Souls knight cape.
+            - **Expressive Articulated Gauntlets & Rugged Knight Boots**: Filled 2D tapered armor plates (`rerebrace`, `couter`, flared `vambrace`, plated thumb + finger gauntlets; `cuisse`, pointed diamond `poleyn` knee plates, shin `greaves`, cuffed leather/steel boots with pronounced heel & beveled sabaton toe-cap) so every single movement reads cleanly on high-DPI OLED screens.
+          - **Calm, Unhurried Adventurer Pacing & Natural Seat Commitment**:
+            - Lingers naturally for **14–34 seconds** per resting gaze or camp activity instead of rapidly jumping between poses.
+            - **Always returns to quiet rest** (`GAZE_FIRE`, `WARM_HANDS`, `GAZE_MOON`, `GAZE_SURROUNDINGS`, `DOZE_NOD`) after finishing a prop — and naturally warms gauntleted hands right after tossing firewood.
+            - Stays comfortably in his current seat for **3–5 full cycles (~70–120s)** and only performs a deliberate grounded 3-stage seat shift (`2.2s`) during a quiet hands-free resting moment.
+          - **Pixel-Pond-Style Natural Owl Flight**:
+            - Replaced static mid-air hovering with continuous smooth curved steering across multiple moonlit sky waypoints, banking organically into turns, alternating deep nocturnal wingbeats with silent outstretched thermal glides, and occasionally perching briefly on a real pine treetop apex before taking off again!
 
           ### SHA-256 Checksum
           \`\`\`

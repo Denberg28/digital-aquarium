@@ -11,7 +11,9 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -50,8 +52,6 @@ class CampfireCanvasRenderer {
     // Preallocated constant geometry tables (zero per-frame allocations in render())
     private val firewoodStackX = floatArrayOf(-5.5f, 0f, 5.5f, -2.8f, 2.8f)
     private val firewoodStackY = floatArrayOf(0f, 0f, 0f, -4.4f, -4.4f)
-    private val ribWidths = floatArrayOf(8.6f, 9.2f, 8.0f, 6.2f)
-    private val toothSlits = floatArrayOf(-2.2f, 0.8f, 3.8f)
 
     private var scale = 1f
     private var originX = 0f
@@ -549,8 +549,9 @@ class CampfireCanvasRenderer {
     }
 
     // -----------------------------------------------------------------------
-    // MARROW — Armored Living Adventurer Skeleton (Pauldrons, Open-Rib Cuirass,
-    // Cuffed Gloves/Gauntlets, Rugged Boots, Smooth Log-Hop & Zero-Snap Props!)
+    // MARROW — Sculpted Dark Souls Knight-Skeleton Hero (ZERO thin stick-lines!)
+    // Fluted knight helmet, filled 2D plate cuirass & cracked ember-heart,
+    // billowing tattered cape, articulated gauntlets & substantial knight boots!
     // -----------------------------------------------------------------------
     private fun drawSkeletonHero(
         canvas: Canvas,
@@ -561,12 +562,12 @@ class CampfireCanvasRenderer {
         val t = engine.simTime
         val sb = engine.seatBlend
         val hop = engine.seatHopArc
-        val breath = sin(t * 1.75f) * 0.9f
+        val breath = sin(t * 1.55f) * 1.0f
 
         val hipX = engine.heroX + engine.hipOffX
         val hipY = engine.heroY + engine.hipOffY
         val shoulderX = hipX + engine.torsoLean
-        val shoulderY = hipY - 25f + breath
+        val shoulderY = hipY - 30.5f + breath
 
         val lElX = engine.heroX + engine.lElbowX
         val lElY = engine.heroY + engine.lElbowY
@@ -578,48 +579,51 @@ class CampfireCanvasRenderer {
         val rHx = engine.heroX + engine.rHandX
         val rHy = engine.heroY + engine.rHandY
 
-        // 1. Tattered Adventurer's Cloak hem gently fluttering behind Marrow's back
-        val cloakSway = sin(engine.scarfPhase * 0.72f) * 2.2f + engine.windStrength * 3.8f
+        // 1. Billowing Weathered Dark Souls Knight Cape (notched tattered hem behind armor)
+        val cloakSway = sin(engine.scarfPhase * 0.72f) * 2.8f + engine.windStrength * 4.8f
         pathA.reset()
-        pathA.moveTo(pxX(shoulderX - 5.5f), pxY(shoulderY + 2f))
+        pathA.moveTo(pxX(shoulderX - 8.5f), pxY(shoulderY + 2f))
         pathA.quadTo(
-            pxX(hipX - 14.5f - cloakSway * 0.5f), pxY(hipY - 7f),
-            pxX(hipX - 17.5f - cloakSway), pxY(hipY + 9.5f - sb * 4f),
+            pxX(hipX - 20f - cloakSway * 0.55f), pxY(hipY - 9f),
+            pxX(hipX - 24f - cloakSway), pxY(hipY + 12f - sb * 5f),
         )
-        pathA.lineTo(pxX(hipX - 4.5f), pxY(hipY + 7.5f - sb * 3f))
-        pathA.lineTo(pxX(hipX - 1.5f), pxY(hipY - 2f))
+        // Battle-torn notched cape edge
+        pathA.lineTo(pxX(hipX - 18f - cloakSway * 0.7f), pxY(hipY + 7.5f - sb * 4f))
+        pathA.lineTo(pxX(hipX - 14f - cloakSway * 0.5f), pxY(hipY + 13f - sb * 5f))
+        pathA.lineTo(pxX(hipX - 6f), pxY(hipY + 9.5f - sb * 4f))
+        pathA.lineTo(pxX(hipX - 1f), pxY(hipY - 2f))
         pathA.close()
-        fillPaint.color = dimColor(style.scarfColor, 0.44f)
+        fillPaint.color = dimColor(style.scarfColor, 0.42f)
         canvas.drawPath(pathA, fillPaint)
-        strokePaint.color = dimColor(style.scarfAccent, 0.56f)
-        strokePaint.strokeWidth = pxS(1.1f)
+        strokePaint.color = dimColor(style.scarfAccent, 0.58f)
+        strokePaint.strokeWidth = pxS(1.25f)
         canvas.drawPath(pathA, strokePaint)
 
-        // 2. Back Arm (Left Arm) + Cuffed Armored Glove/Gauntlet (behind torso for natural depth)
-        drawArmoredArmAndGlove(
+        // 2. Back Arm (Left Arm) + Sculpted Flared Vambrace & Articulated Gauntlet Glove
+        drawDarkSoulsArmAndGauntlet(
             canvas,
-            shoulderX - 3.6f, shoulderY + 2.2f,
+            shoulderX - 5.5f, shoulderY + 3.0f,
             lElX, lElY,
             lHx, lHy,
             style, biome, engine.fireFlicker,
             isFront = false,
+            openFingers = engine.heroPose == SkeletonPose.WARM_HANDS,
         )
 
-        // 3. Articulated Legs + Steel Knee-Cops + Rugged Cuffed Adventurer Boots
-        //    Cleanly lifts & tucks during seatHopArc so boots clear the log naturally!
-        val swingAmt = (1f - sb).coerceIn(0f, 1f) * (1f - (hop / 12f).coerceIn(0f, 1f))
-        val swingA = sin(engine.legSwingPhase) * 3.1f * swingAmt
-        val swingB = sin(engine.legSwingPhase + 2.1f) * 3.1f * swingAmt
+        // 3. Sculpted Dark Souls Armored Legs (Cuisses, Pointed Poleyns, Greaves & Rugged Knight Boots!)
+        val swingAmt = (1f - sb).coerceIn(0f, 1f) * (1f - (hop / 10f).coerceIn(0f, 1f))
+        val swingA = sin(engine.legSwingPhase) * 3.0f * swingAmt
+        val swingB = sin(engine.legSwingPhase + 2.1f) * 3.0f * swingAmt
         val hopTuck = hop * 0.42f
 
-        // Back leg: ON_LOG dangling -> BELOW_LOG relaxed leg stretched toward bonfire
-        val kneeBx = lerp(hipX + 9.5f, hipX + 16.5f, sb) + hop * 0.16f
-        val kneeBy = lerp(hipY + 4.5f, hipY + 2.5f, sb) - hopTuck * 0.7f
-        val footBx = lerp(kneeBx + 1.5f + swingB, hipX + 30.5f, sb) - hop * 0.12f
-        val footBy = lerp(kneeBy + 14.0f, hipY + 4.8f, sb) - hopTuck * 0.55f
-        drawArmoredLegAndBoot(
+        // Back leg: ON_LOG dangling -> BELOW_LOG stretched relaxed toward bonfire
+        val kneeBx = lerp(hipX + 11.5f, hipX + 19.5f, sb) + hop * 0.16f
+        val kneeBy = lerp(hipY + 5.0f, hipY + 2.8f, sb) - hopTuck * 0.65f
+        val footBx = lerp(kneeBx + 2.0f + swingB, hipX + 36.0f, sb) - hop * 0.10f
+        val footBy = lerp(kneeBy + 16.5f, hipY + 5.8f, sb) - hopTuck * 0.50f
+        drawDarkSoulsLegAndBoot(
             canvas,
-            hipX + 1.5f, hipY + 0.5f,
+            hipX + 2.0f, hipY + 1.0f,
             kneeBx, kneeBy,
             footBx, footBy,
             style, biome, engine.fireFlicker,
@@ -628,13 +632,13 @@ class CampfireCanvasRenderer {
         )
 
         // Front leg: ON_LOG dangling -> BELOW_LOG knee bent up comfortably
-        val kneeAx = lerp(hipX + 6.0f, hipX + 12.0f, sb) + hop * 0.22f
-        val kneeAy = lerp(hipY + 5.2f, hipY - 8.2f, sb) - hopTuck
-        val footAx = lerp(kneeAx + 1.0f + swingA, hipX + 20.5f, sb) - hop * 0.08f
-        val footAy = lerp(kneeAy + 14.0f, hipY + 4.6f, sb) - hopTuck * 0.65f
-        drawArmoredLegAndBoot(
+        val kneeAx = lerp(hipX + 7.5f, hipX + 14.5f, sb) + hop * 0.22f
+        val kneeAy = lerp(hipY + 6.0f, hipY - 9.5f, sb) - hopTuck
+        val footAx = lerp(kneeAx + 1.2f + swingA, hipX + 24.0f, sb) - hop * 0.08f
+        val footAy = lerp(kneeAy + 16.5f, hipY + 5.6f, sb) - hopTuck * 0.60f
+        drawDarkSoulsLegAndBoot(
             canvas,
-            hipX - 1.4f, hipY + 0.5f,
+            hipX - 1.8f, hipY + 1.0f,
             kneeAx, kneeAy,
             footAx, footAy,
             style, biome, engine.fireFlicker,
@@ -642,287 +646,258 @@ class CampfireCanvasRenderer {
             toeUp = false,
         )
 
-        // 4. Anatomical Pelvis + Segmented Spine + Glowing Ember-Heart + 4 Tapered Ribs
-        //    (Kept unmistakably visible inside Marrow's open-rib adventurer breastplate!)
-        strokePaint.color = style.bonePrimary
-        strokePaint.strokeWidth = pxS(2.0f)
-        rectF.set(pxX(hipX - 5.8f), pxY(hipY - 2.6f), pxX(hipX + 5.8f), pxY(hipY + 2.6f))
-        fillPaint.color = 0xFF0A0D14.toInt()
-        canvas.drawRoundRect(rectF, pxS(2.8f), pxS(2.8f), fillPaint)
-        canvas.drawRoundRect(rectF, pxS(2.8f), pxS(2.8f), strokePaint)
+        // 4. Sculpted Dark Souls Plate Cuirass, Cracked Glowing Ember-Heart, Faulds, Belt & 2-Tier Pauldrons
+        drawDarkSoulsTorsoAndArmor(canvas, shoulderX, shoulderY, hipX, hipY, style, biome, engine.fireFlicker, t)
 
-        // Segmented lumbar & thoracic vertebrae
-        strokePaint.strokeWidth = pxS(2.2f)
-        canvas.drawLine(pxX(hipX), pxY(hipY - 2f), pxX(shoulderX), pxY(shoulderY), strokePaint)
-        for (vi in 1..4) {
-            val vf = vi / 5f
-            val vx = lerp(hipX, shoulderX, vf)
-            val vy = lerp(hipY - 2f, shoulderY, vf)
-            fillPaint.color = style.boneHighlight
-            canvas.drawCircle(pxX(vx), pxY(vy), pxS(1.35f), fillPaint)
-        }
-
-        // Pulsing Warm Soul Ember-Heart inside Thoracic Cage
-        val heartPulse = 0.80f + 0.20f * sin(t * 2.4f)
-        val heartX = lerp(hipX, shoulderX, 0.62f) + 1.4f
-        val heartY = lerp(hipY, shoulderY, 0.62f)
-        fillPaint.color = withAlpha(style.heartGlow, (54 * heartPulse).toInt())
-        canvas.drawCircle(pxX(heartX), pxY(heartY), pxS(8.4f), fillPaint)
-        fillPaint.color = withAlpha(style.heartGlow, (212 * heartPulse).toInt())
-        canvas.drawCircle(pxX(heartX), pxY(heartY), pxS(2.4f * heartPulse), fillPaint)
-
-        // Collarbones + central sternum + 4 curved ribs
-        strokePaint.color = style.bonePrimary
-        strokePaint.strokeWidth = pxS(1.9f)
-        canvas.drawLine(pxX(shoulderX - 8.2f), pxY(shoulderY + 1.2f), pxX(shoulderX + 8.2f), pxY(shoulderY + 1.2f), strokePaint)
-        canvas.drawLine(pxX(shoulderX + 1.5f), pxY(shoulderY + 2f), pxX(shoulderX + 0.8f), pxY(shoulderY + 15.0f), strokePaint)
-        for (ri in 0..3) {
-            val rf = 0.16f + ri * 0.18f
-            val rx = lerp(shoulderX, hipX, rf)
-            val ry = shoulderY + 3.8f + ri * 4.0f
-            val rw = ribWidths[ri]
-            strokePaint.strokeWidth = pxS(1.90f - ri * 0.12f)
-            rectF.set(pxX(rx - rw), pxY(ry - 1.7f), pxX(rx + rw), pxY(ry + 2.5f))
-            canvas.drawArc(rectF, 12f, 156f, false, strokePaint)
-        }
-
-        // 5. Adventurer Armor Harness: Open-Rib Breastplate Collar, Side Cuirass Flanks,
-        //    Diagonal Bandolier, Brass-Buckled Waist Belt, Hip Tassets & Layered Pauldrons!
-        drawTorsoArmorAndPauldrons(canvas, shoulderX, shoulderY, hipX, hipY, style, biome, engine.fireFlicker)
-
-        // 6. Flowing Adventurer's Scarf rippling softly behind shoulders
+        // 5. Weathered Knight's Mantle / Scarf draped around gorget & fluttering in breeze
         val scBaseX = shoulderX - 0.5f
-        val scBaseY = shoulderY + 0.2f
-        val scMidX = scBaseX - 13f - engine.windStrength * 5f
-        val scMidY = scBaseY + 4.5f + sin(engine.scarfPhase) * 2.4f
-        val scTipX = scMidX - 13f - engine.windStrength * 7f
-        val scTipY = scMidY + 3f + sin(engine.scarfPhase - 1.2f) * 3.8f
+        val scBaseY = shoulderY + 0.5f
+        val scMidX = scBaseX - 15f - engine.windStrength * 6f
+        val scMidY = scBaseY + 5.5f + sin(engine.scarfPhase) * 2.8f
+        val scTipX = scMidX - 15f - engine.windStrength * 8f
+        val scTipY = scMidY + 3.5f + sin(engine.scarfPhase - 1.2f) * 4.2f
         strokePaint.color = style.scarfColor
-        strokePaint.strokeWidth = pxS(4.0f)
-        canvas.drawLine(pxX(scBaseX - 6.5f), pxY(scBaseY), pxX(scBaseX + 7.0f), pxY(scBaseY + 1f), strokePaint)
+        strokePaint.strokeWidth = pxS(4.6f)
+        canvas.drawLine(pxX(scBaseX - 8.0f), pxY(scBaseY), pxX(scBaseX + 8.5f), pxY(scBaseY + 1.2f), strokePaint)
         pathA.reset()
-        pathA.moveTo(pxX(scBaseX - 4f), pxY(scBaseY + 1f))
+        pathA.moveTo(pxX(scBaseX - 5f), pxY(scBaseY + 1.2f))
         pathA.quadTo(pxX(scMidX), pxY(scMidY), pxX(scTipX), pxY(scTipY))
-        strokePaint.strokeWidth = pxS(3.6f)
+        strokePaint.strokeWidth = pxS(4.2f)
         canvas.drawPath(pathA, strokePaint)
         strokePaint.color = style.scarfAccent
-        strokePaint.strokeWidth = pxS(1.3f)
+        strokePaint.strokeWidth = pxS(1.4f)
         canvas.drawPath(pathA, strokePaint)
 
-        // 7. Smoothly Blended Living Activity Props (Beer, Book, Harp, Firewood) + Rib Drips
+        // 6. Smoothly Blended Living Activity Props (Beer, Book, Harp, Firewood) + Rib Drips
         drawActivityPropsAndDrips(canvas, engine, lHx, lHy, rHx, rHy, t)
 
-        // 8. Front Arm (Right Arm) + Armored Gauntlet/Glove (over props so hand grips cleanly!)
-        drawArmoredArmAndGlove(
+        // 7. Front Arm (Right Arm) + Sculpted Flared Vambrace & Articulated Gauntlet Glove (over props!)
+        drawDarkSoulsArmAndGauntlet(
             canvas,
-            shoulderX + 3.4f, shoulderY + 2.2f,
+            shoulderX + 5.2f, shoulderY + 3.0f,
             rElX, rElY,
             rHx, rHy,
             style, biome, engine.fireFlicker,
             isFront = true,
+            openFingers = engine.heroPose == SkeletonPose.WARM_HANDS || engine.heroPose == SkeletonPose.WAVE_HELLO,
         )
 
-        // 9. Sculpted Anatomical Skull (Cranium + Cheekbones + Nasal Cavity + Tooth Slits + Living Gaze)
-        val skullX = shoulderX + 1.2f
-        val skullY = shoulderY - 14.5f
+        // 8. Iconic Dark Souls Fluted Knight Helmet + Glowing Hollow-Knight Eyes inside Visor!
+        val helmX = shoulderX + 1.5f
+        val helmY = shoulderY - 15.5f
         canvas.save()
-        canvas.rotate(engine.headTiltDeg, pxX(skullX), pxY(skullY + 10f))
-
-        // Neck cervical bone
-        strokePaint.color = style.bonePrimary
-        strokePaint.strokeWidth = pxS(2.4f)
-        canvas.drawLine(pxX(skullX - 0.5f), pxY(skullY + 9f), pxX(shoulderX), pxY(shoulderY), strokePaint)
-
-        // Sculpted Cranium Dome
-        fillPaint.color = 0xFF0A0D14.toInt()
-        rectF.set(pxX(skullX - 10.6f), pxY(skullY - 12.2f), pxX(skullX + 10.6f), pxY(skullY + 7.2f))
-        canvas.drawRoundRect(rectF, pxS(10.2f), pxS(9.8f), fillPaint)
-        strokePaint.color = style.bonePrimary
-        strokePaint.strokeWidth = pxS(2.4f)
-        canvas.drawRoundRect(rectF, pxS(10.2f), pxS(9.8f), strokePaint)
-
-        // Warm firelight rim highlight along fire-facing right cranium contour
-        strokePaint.color = withAlpha(biome.fireInner, (125 * engine.fireFlicker).toInt().coerceIn(40, 185))
-        strokePaint.strokeWidth = pxS(1.35f)
-        canvas.drawArc(rectF, -42f, 76f, false, strokePaint)
-
-        // Sleek Lower Jaw + 3 Delicate Tooth Notches
-        fillPaint.color = 0xFF0A0D14.toInt()
-        rectF.set(pxX(skullX - 5.8f), pxY(skullY + 5.6f), pxX(skullX + 6.8f), pxY(skullY + 11.0f))
-        canvas.drawRoundRect(rectF, pxS(2.8f), pxS(2.8f), fillPaint)
-        strokePaint.color = style.bonePrimary
-        strokePaint.strokeWidth = pxS(2.0f)
-        canvas.drawRoundRect(rectF, pxS(2.8f), pxS(2.8f), strokePaint)
-        strokePaint.strokeWidth = pxS(1.1f)
-        for (tx in toothSlits) {
-            canvas.drawLine(pxX(skullX + tx), pxY(skullY + 6.4f), pxX(skullX + tx), pxY(skullY + 10.2f), strokePaint)
-        }
-
-        // Tiny anatomical dark nasal cavity triangle between eyes
-        fillPaint.color = 0xFF1A222E.toInt()
-        pathA.reset()
-        pathA.moveTo(pxX(skullX + 0.8f), pxY(skullY + 1.8f))
-        pathA.lineTo(pxX(skullX - 0.8f), pxY(skullY + 4.4f))
-        pathA.lineTo(pxX(skullX + 2.4f), pxY(skullY + 4.4f))
-        pathA.close()
-        canvas.drawPath(pathA, fillPaint)
-
-        // Expressive Dark Eye Sockets + Glowing Soul-Ember Pupils
-        val lxOff = engine.eyeLookX * 2.1f
-        val lyOff = engine.eyeLookY * 1.8f
-        val sockL = skullX - 3.6f
-        val sockR = skullX + 4.8f
-        val sockY = skullY - 1.5f
-
-        fillPaint.color = 0xFF05070B.toInt()
-        canvas.drawCircle(pxX(sockL), pxY(sockY), pxS(3.2f), fillPaint)
-        canvas.drawCircle(pxX(sockR), pxY(sockY), pxS(3.2f), fillPaint)
-
-        val eyeL = sockL + lxOff * 0.65f
-        val eyeR = sockR + lxOff * 0.65f
-        val eyeY = sockY + lyOff * 0.65f
-        val eyeR_u = 2.1f
-
-        if (engine.heroBlink >= 0.7f) {
-            strokePaint.color = style.eyeGlow
-            strokePaint.strokeWidth = pxS(1.8f)
-            canvas.drawLine(pxX(sockL - 2.2f), pxY(sockY), pxX(sockL + 2.2f), pxY(sockY), strokePaint)
-            canvas.drawLine(pxX(sockR - 2.2f), pxY(sockY), pxX(sockR + 2.2f), pxY(sockY), strokePaint)
-        } else {
-            fillPaint.color = withAlpha(style.eyeGlow, 52)
-            canvas.drawCircle(pxX(eyeL), pxY(eyeY), pxS(eyeR_u * 2.1f), fillPaint)
-            canvas.drawCircle(pxX(eyeR), pxY(eyeY), pxS(eyeR_u * 2.1f), fillPaint)
-            fillPaint.color = style.eyeGlow
-            canvas.drawCircle(pxX(eyeL), pxY(eyeY), pxS(eyeR_u), fillPaint)
-            canvas.drawCircle(pxX(eyeR), pxY(eyeY), pxS(eyeR_u), fillPaint)
-            fillPaint.color = Color.WHITE
-            canvas.drawCircle(pxX(eyeL - 0.55f), pxY(eyeY - 0.6f), pxS(0.75f), fillPaint)
-            canvas.drawCircle(pxX(eyeR - 0.55f), pxY(eyeY - 0.6f), pxS(0.75f), fillPaint)
-        }
-
-        drawHeroHeadgear(canvas, skullX, skullY, style, t)
+        canvas.rotate(engine.headTiltDeg, pxX(helmX), pxY(helmY + 12f))
+        drawDarkSoulsHelmet(canvas, engine, helmX, helmY, style, biome, t)
         canvas.restore()
 
         // Sleepy floating tiny Z motes during DOZE_NOD
         if (engine.heroPose == SkeletonPose.DOZE_NOD && engine.activityStage == ActivityStage.PERFORMING && engine.poseElapsed in 0.8f..4.2f) {
             val zU = ((t * 0.55f) % 1f)
-            val zx = skullX + 8f + zU * 10f
-            val zy = skullY - 14f - zU * 22f
+            val zx = helmX + 10f + zU * 11f
+            val zy = helmY - 17f - zU * 24f
             val za = (sin(zU * PI.toFloat()) * 195f).toInt().coerceIn(0, 220)
             textPaint.color = withAlpha(0xFFC8E4FF.toInt(), za)
-            textPaint.textSize = pxS(7.5f + zU * 3.5f)
+            textPaint.textSize = pxS(8.0f + zU * 3.5f)
             canvas.drawText("z", pxX(zx), pxY(zy), textPaint)
         }
     }
 
-    /** Open-rib Adventurer Breastplate collar, side cuirass flanks, diagonal bandolier, waist belt & pauldrons. */
-    private fun drawTorsoArmorAndPauldrons(
+    /** Zero-allocation filled 2D tapered armor limb plate (replaces thin stick-lines!). */
+    private fun drawSculptedArmorLimb(
+        canvas: Canvas,
+        x0: Float, y0: Float,
+        x1: Float, y1: Float,
+        halfW0: Float, halfW1: Float,
+        fillCol: Int,
+        edgeCol: Int,
+        fireRimCol: Int?,
+    ) {
+        val dx = x1 - x0
+        val dy = y1 - y0
+        val len = hypot(dx, dy)
+        if (len < 0.5f) return
+        val deg = (atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI).toFloat()
+
+        canvas.save()
+        canvas.translate(pxX(x0), pxY(y0))
+        canvas.rotate(deg)
+
+        val lPx = pxS(len)
+        val w0 = pxS(halfW0)
+        val w1 = pxS(halfW1)
+
+        pathA.reset()
+        pathA.moveTo(0f, -w0)
+        pathA.lineTo(lPx, -w1)
+        pathA.quadTo(lPx + w1 * 0.45f, 0f, lPx, w1)
+        pathA.lineTo(0f, w0)
+        pathA.quadTo(-w0 * 0.45f, 0f, 0f, -w0)
+        pathA.close()
+
+        fillPaint.color = fillCol
+        canvas.drawPath(pathA, fillPaint)
+        strokePaint.color = edgeCol
+        strokePaint.strokeWidth = pxS(1.25f)
+        canvas.drawPath(pathA, strokePaint)
+
+        // Bright firelight specular bevel along the upper/fire-facing edge of the armor plate
+        if (fireRimCol != null) {
+            strokePaint.color = fireRimCol
+            strokePaint.strokeWidth = pxS(1.2f)
+            canvas.drawLine(pxS(1.2f), -w0 * 0.78f, lPx - pxS(1.2f), -w1 * 0.78f, strokePaint)
+        }
+
+        canvas.restore()
+    }
+
+    /** Sculpted Dark Souls Plate Cuirass, Cracked Glowing Ember-Heart, Faulds, Belt, Tassets & 2-Tier Pauldrons! */
+    private fun drawDarkSoulsTorsoAndArmor(
         canvas: Canvas,
         shX: Float, shY: Float,
         hipX: Float, hipY: Float,
         style: SkeletonStyleDef,
         biome: CampBiomeDef,
         fireFlicker: Float,
+        t: Float,
     ) {
-        val midX = lerp(shX, hipX, 0.50f)
-        val midY = lerp(shY, hipY, 0.50f)
+        val midX = lerp(shX, hipX, 0.52f)
+        val midY = lerp(shY, hipY, 0.52f)
+        val fireRim = withAlpha(biome.fireInner, (168 * fireFlicker).toInt().coerceIn(65, 228))
 
-        // 1. Curved Steel/Leather Side Cuirass Flanks framing Marrow's glowing ribs (center stays open!)
-        strokePaint.color = style.armorPlate
-        strokePaint.strokeWidth = pxS(3.2f)
+        // 1. Short Weathered Knight Tabard / Surcoat hanging cleanly below waist belt
         pathA.reset()
-        pathA.moveTo(pxX(shX - 8.2f), pxY(shY + 3.2f))
-        pathA.quadTo(pxX(midX - 10.6f), pxY(midY + 0.5f), pxX(hipX - 6.8f), pxY(hipY - 3.5f))
+        pathA.moveTo(pxX(hipX - 6.5f), pxY(hipY - 1f))
+        pathA.lineTo(pxX(hipX + 7.5f), pxY(hipY - 1f))
+        pathA.lineTo(pxX(hipX + 9.2f), pxY(hipY + 10.5f))
+        pathA.lineTo(pxX(hipX + 1.5f), pxY(hipY + 8.0f))
+        pathA.lineTo(pxX(hipX - 7.8f), pxY(hipY + 11.2f))
+        pathA.close()
+        fillPaint.color = dimColor(style.scarfColor, 0.58f)
+        canvas.drawPath(pathA, fillPaint)
+        strokePaint.color = dimColor(style.scarfAccent, 0.72f)
+        strokePaint.strokeWidth = pxS(1.1f)
         canvas.drawPath(pathA, strokePaint)
-        pathB.reset()
-        pathB.moveTo(pxX(shX + 8.4f), pxY(shY + 3.2f))
-        pathB.quadTo(pxX(midX + 10.8f), pxY(midY + 0.5f), pxX(hipX + 7.0f), pxY(hipY - 3.5f))
-        canvas.drawPath(pathB, strokePaint)
-        // Metallic bevel highlight on cuirass flanks
-        strokePaint.color = style.armorEdge
-        strokePaint.strokeWidth = pxS(1.2f)
-        canvas.drawPath(pathA, strokePaint)
-        strokePaint.color = withAlpha(biome.fireInner, (150 * fireFlicker).toInt().coerceIn(60, 215))
-        canvas.drawPath(pathB, strokePaint)
 
-        // 2. Sculpted Upper Gorget / Breastplate Collar Plate over clavicles
+        // 2. Solid Sculpted Medieval Plate Breastplate (Cuirass — broad heroic chest tapering to armored waist!)
         pathA.reset()
-        pathA.moveTo(pxX(shX - 9.2f), pxY(shY + 1.5f))
-        pathA.quadTo(pxX(shX), pxY(shY + 6.8f), pxX(shX + 9.4f), pxY(shY + 1.5f))
-        pathA.lineTo(pxX(shX + 8.0f), pxY(shY - 0.6f))
-        pathA.quadTo(pxX(shX), pxY(shY + 2.4f), pxX(shX - 8.0f), pxY(shY - 0.6f))
+        pathA.moveTo(pxX(shX - 11.2f), pxY(shY + 1.5f))
+        pathA.quadTo(pxX(shX), pxY(shY - 1.8f), pxX(shX + 11.6f), pxY(shY + 1.5f))
+        pathA.quadTo(pxX(midX + 12.2f), pxY(midY - 2.0f), pxX(hipX + 8.6f), pxY(hipY - 4.0f))
+        pathA.lineTo(pxX(hipX - 8.2f), pxY(hipY - 4.0f))
+        pathA.quadTo(pxX(midX - 11.5f), pxY(midY - 2.0f), pxX(shX - 11.2f), pxY(shY + 1.5f))
         pathA.close()
         fillPaint.color = style.armorPlate
         canvas.drawPath(pathA, fillPaint)
         strokePaint.color = style.armorEdge
-        strokePaint.strokeWidth = pxS(1.2f)
+        strokePaint.strokeWidth = pxS(1.5f)
         canvas.drawPath(pathA, strokePaint)
-        // Gleaming brass collar rivets
-        fillPaint.color = style.armorTrim
-        canvas.drawCircle(pxX(shX - 5.2f), pxY(shY + 2.5f), pxS(0.95f), fillPaint)
-        canvas.drawCircle(pxX(shX + 5.4f), pxY(shY + 2.5f), pxS(0.95f), fillPaint)
 
-        // 3. Diagonal Leather Adventurer Bandolier Strap + Brass Clasp
+        // Warm firelight highlight along fire-facing right chest curve
+        strokePaint.color = fireRim
+        strokePaint.strokeWidth = pxS(1.6f)
+        pathB.reset()
+        pathB.moveTo(pxX(shX + 10.8f), pxY(shY + 2.5f))
+        pathB.quadTo(pxX(midX + 11.6f), pxY(midY - 2.0f), pxX(hipX + 8.2f), pxY(hipY - 4.5f))
+        canvas.drawPath(pathB, strokePaint)
+
+        // 3. Battle-Cracked Hollow-Knight Chest Seam revealing Glowing Ember-Heart & Bone Ribs!
+        val heartPulse = 0.80f + 0.20f * sin(t * 2.4f)
+        val heartX = lerp(hipX, shoulderXFor(shX), 0.58f) + 1.6f
+        val heartY = lerp(hipY, shY, 0.58f)
+        // Dark hollow cavity cutout inside battle-worn chest plate
+        pathA.reset()
+        pathA.moveTo(pxX(heartX - 4.8f), pxY(heartY - 6.0f))
+        pathA.lineTo(pxX(heartX + 5.2f), pxY(heartY - 5.2f))
+        pathA.lineTo(pxX(heartX + 4.4f), pxY(heartY + 6.8f))
+        pathA.lineTo(pxX(heartX - 4.2f), pxY(heartY + 6.2f))
+        pathA.close()
+        fillPaint.color = 0xFF070A0F.toInt()
+        canvas.drawPath(pathA, fillPaint)
+        // Subtle glowing hollow-knight rib bars + warm ember-heart inside!
+        fillPaint.color = withAlpha(style.heartGlow, (68 * heartPulse).toInt())
+        canvas.drawCircle(pxX(heartX + 0.4f), pxY(heartY), pxS(8.0f), fillPaint)
+        strokePaint.color = dimColor(style.bonePrimary, 0.88f)
+        strokePaint.strokeWidth = pxS(1.45f)
+        for (ri in 0..2) {
+            val ry = heartY - 3.2f + ri * 3.5f
+            canvas.drawLine(pxX(heartX - 4.0f), pxY(ry), pxX(heartX + 4.4f), pxY(ry + 0.4f), strokePaint)
+        }
+        fillPaint.color = withAlpha(style.heartGlow, (225 * heartPulse).toInt())
+        canvas.drawCircle(pxX(heartX + 0.4f), pxY(heartY), pxS(2.5f * heartPulse), fillPaint)
+
+        // Sculpted metallic gorget collar rim & diagonal leather sword-strap
         strokePaint.color = style.leatherDark
-        strokePaint.strokeWidth = pxS(2.1f)
-        canvas.drawLine(pxX(shX - 7.5f), pxY(shY + 3.2f), pxX(hipX + 5.8f), pxY(hipY - 3.6f), strokePaint)
+        strokePaint.strokeWidth = pxS(2.6f)
+        canvas.drawLine(pxX(shX - 9.0f), pxY(shY + 2.8f), pxX(hipX + 7.2f), pxY(hipY - 4.5f), strokePaint)
         fillPaint.color = style.armorTrim
-        canvas.drawCircle(pxX(lerp(shX - 7.5f, hipX + 5.8f, 0.28f)), pxY(lerp(shY + 3.2f, hipY - 3.6f, 0.28f)), pxS(1.2f), fillPaint)
+        canvas.drawCircle(pxX(lerp(shX - 9.0f, hipX + 7.2f, 0.25f)), pxY(lerp(shY + 2.8f, hipY - 4.5f, 0.25f)), pxS(1.45f), fillPaint)
 
-        // 4. Heavy Leather Adventurer Waist Belt + Brass Buckle + Armored Hip Tassets
-        rectF.set(pxX(hipX - 7.4f), pxY(hipY - 4.2f), pxX(hipX + 7.6f), pxY(hipY - 0.4f))
+        // Layered Horizontal Steel Fauld Lame lines across lower cuirass
+        strokePaint.color = dimColor(style.armorEdge, 0.72f)
+        strokePaint.strokeWidth = pxS(1.05f)
+        canvas.drawLine(pxX(hipX - 8.2f), pxY(hipY - 7.8f), pxX(hipX + 8.8f), pxY(hipY - 7.8f), strokePaint)
+
+        // 4. Heavy Leather Adventurer Waist Belt + Large Brass Buckle + Angled Steel Hip Tassets
+        rectF.set(pxX(hipX - 9.2f), pxY(hipY - 5.2f), pxX(hipX + 9.4f), pxY(hipY - 0.5f))
         fillPaint.color = style.leatherDark
-        canvas.drawRoundRect(rectF, pxS(1.4f), pxS(1.4f), fillPaint)
-        strokePaint.color = style.armorEdge
-        strokePaint.strokeWidth = pxS(0.95f)
-        canvas.drawRoundRect(rectF, pxS(1.4f), pxS(1.4f), strokePaint)
-        // Gleaming brass belt buckle
-        rectF.set(pxX(hipX + 0.5f), pxY(hipY - 4.5f), pxX(hipX + 4.8f), pxY(hipY - 0.1f))
-        fillPaint.color = style.armorTrim
-        canvas.drawRoundRect(rectF, pxS(1.0f), pxS(1.0f), fillPaint)
-        fillPaint.color = style.leatherDark
-        canvas.drawCircle(pxX(hipX + 2.65f), pxY(hipY - 2.3f), pxS(0.85f), fillPaint)
-        // Side hip armor tasset plates
-        fillPaint.color = style.armorPlate
-        rectF.set(pxX(hipX - 8.2f), pxY(hipY - 0.6f), pxX(hipX - 3.2f), pxY(hipY + 4.6f))
-        canvas.drawRoundRect(rectF, pxS(1.8f), pxS(1.8f), fillPaint)
+        canvas.drawRoundRect(rectF, pxS(1.6f), pxS(1.6f), fillPaint)
         strokePaint.color = style.armorEdge
         strokePaint.strokeWidth = pxS(1.0f)
-        canvas.drawRoundRect(rectF, pxS(1.8f), pxS(1.8f), strokePaint)
+        canvas.drawRoundRect(rectF, pxS(1.6f), pxS(1.6f), strokePaint)
+        // Brass buckle
+        rectF.set(pxX(hipX + 0.8f), pxY(hipY - 5.6f), pxX(hipX + 6.0f), pxY(hipY - 0.1f))
+        fillPaint.color = style.armorTrim
+        canvas.drawRoundRect(rectF, pxS(1.2f), pxS(1.2f), fillPaint)
+        fillPaint.color = style.leatherDark
+        canvas.drawCircle(pxX(hipX + 3.4f), pxY(hipY - 2.85f), pxS(1.05f), fillPaint)
 
-        rectF.set(pxX(hipX + 3.6f), pxY(hipY - 0.6f), pxX(hipX + 8.6f), pxY(hipY + 4.6f))
+        // Left & Right Armored Hip Tassets
         fillPaint.color = style.armorPlate
-        canvas.drawRoundRect(rectF, pxS(1.8f), pxS(1.8f), fillPaint)
-        strokePaint.color = withAlpha(biome.fireInner, (130 * fireFlicker).toInt().coerceIn(55, 195))
-        canvas.drawRoundRect(rectF, pxS(1.8f), pxS(1.8f), strokePaint)
-
-        // 5. Layered Curved Pauldrons (Shoulder Armor Plates!)
-        // Back/Left Pauldron
-        rectF.set(pxX(shX - 11.4f), pxY(shY - 2.2f), pxX(shX - 2.6f), pxY(shY + 6.0f))
-        fillPaint.color = dimColor(style.armorPlate, 0.86f)
-        canvas.drawRoundRect(rectF, pxS(4.2f), pxS(3.8f), fillPaint)
-        strokePaint.color = dimColor(style.armorEdge, 0.85f)
-        strokePaint.strokeWidth = pxS(1.3f)
-        canvas.drawRoundRect(rectF, pxS(4.2f), pxS(3.8f), strokePaint)
-
-        // Front/Right Pauldron (catches warm firelight rim!)
-        rectF.set(pxX(shX + 2.4f), pxY(shY - 2.2f), pxX(shX + 11.6f), pxY(shY + 6.2f))
-        fillPaint.color = style.armorPlate
-        canvas.drawRoundRect(rectF, pxS(4.4f), pxS(3.8f), fillPaint)
+        rectF.set(pxX(hipX - 10.2f), pxY(hipY - 0.5f), pxX(hipX - 3.6f), pxY(hipY + 6.2f))
+        canvas.drawRoundRect(rectF, pxS(2.0f), pxS(2.0f), fillPaint)
         strokePaint.color = style.armorEdge
-        strokePaint.strokeWidth = pxS(1.35f)
-        canvas.drawRoundRect(rectF, pxS(4.4f), pxS(3.8f), strokePaint)
-        // Firelit rim accent + brass trim band
-        strokePaint.color = withAlpha(biome.fireInner, (165 * fireFlicker).toInt().coerceIn(65, 225))
-        strokePaint.strokeWidth = pxS(1.25f)
-        canvas.drawArc(rectF, -45f, 95f, false, strokePaint)
+        strokePaint.strokeWidth = pxS(1.15f)
+        canvas.drawRoundRect(rectF, pxS(2.0f), pxS(2.0f), strokePaint)
+
+        rectF.set(pxX(hipX + 4.0f), pxY(hipY - 0.5f), pxX(hipX + 10.8f), pxY(hipY + 6.2f))
+        fillPaint.color = style.armorPlate
+        canvas.drawRoundRect(rectF, pxS(2.0f), pxS(2.0f), fillPaint)
+        strokePaint.color = fireRim
+        canvas.drawRoundRect(rectF, pxS(2.0f), pxS(2.0f), strokePaint)
+
+        // 5. Layered 2-Tier Dark Souls Fluted Pauldrons (Bold Shoulder Armor Silhouettes!)
+        // Back/Left Pauldron (2 overlapping lames)
+        rectF.set(pxX(shX - 14.5f), pxY(shY - 2.8f), pxX(shX - 3.2f), pxY(shY + 7.5f))
+        fillPaint.color = dimColor(style.armorPlate, 0.86f)
+        canvas.drawRoundRect(rectF, pxS(5.2f), pxS(4.6f), fillPaint)
+        strokePaint.color = dimColor(style.armorEdge, 0.85f)
+        strokePaint.strokeWidth = pxS(1.4f)
+        canvas.drawRoundRect(rectF, pxS(5.2f), pxS(4.6f), strokePaint)
+        strokePaint.color = dimColor(style.armorTrim, 0.82f)
+        strokePaint.strokeWidth = pxS(1.15f)
+        canvas.drawLine(pxX(shX - 13.5f), pxY(shY + 3.8f), pxX(shX - 4.2f), pxY(shY + 3.8f), strokePaint)
+
+        // Front/Right Fluted Pauldron (upper dome + lower articulated shoulder lame + warm firelight rim!)
+        rectF.set(pxX(shX + 3.0f), pxY(shY - 3.0f), pxX(shX + 15.0f), pxY(shY + 7.8f))
+        fillPaint.color = style.armorPlate
+        canvas.drawRoundRect(rectF, pxS(5.4f), pxS(4.8f), fillPaint)
+        strokePaint.color = style.armorEdge
+        strokePaint.strokeWidth = pxS(1.5f)
+        canvas.drawRoundRect(rectF, pxS(5.4f), pxS(4.8f), strokePaint)
+        // Fluted ridge & brass trim band across pauldron
         strokePaint.color = style.armorTrim
-        strokePaint.strokeWidth = pxS(1.1f)
-        canvas.drawLine(pxX(shX + 3.4f), pxY(shY + 4.4f), pxX(shX + 10.6f), pxY(shY + 4.4f), strokePaint)
+        strokePaint.strokeWidth = pxS(1.25f)
+        canvas.drawLine(pxX(shX + 4.0f), pxY(shY + 4.2f), pxX(shX + 14.0f), pxY(shY + 4.2f), strokePaint)
+        // Gleaming firelight edge reflection
+        strokePaint.color = fireRim
+        strokePaint.strokeWidth = pxS(1.5f)
+        canvas.drawArc(rectF, -48f, 98f, false, strokePaint)
     }
 
-    /** Armored arm: exposed humerus bone + steel elbow cop + leather/steel bracer + cuffed armored glove/gauntlet! */
-    private fun drawArmoredArmAndGlove(
+    private fun shoulderXFor(shX: Float): Float = shX
+
+    /** Sculpted Dark Souls Armored Arm (Rerebrace + Elbow Couter + Flared Vambrace + Articulated Gauntlet Glove!) */
+    private fun drawDarkSoulsArmAndGauntlet(
         canvas: Canvas,
         sx: Float, sy: Float,
         ex: Float, ey: Float,
@@ -931,60 +906,82 @@ class CampfireCanvasRenderer {
         biome: CampBiomeDef,
         fireFlicker: Float,
         isFront: Boolean,
+        openFingers: Boolean,
     ) {
-        val dimF = if (isFront) 1f else 0.78f
-        val boneCol = dimColor(style.bonePrimary, dimF)
+        val dimF = if (isFront) 1f else 0.74f
         val plateCol = dimColor(style.armorPlate, dimF)
         val edgeCol = dimColor(style.armorEdge, dimF)
         val leatherCol = dimColor(style.leatherDark, dimF)
         val trimCol = dimColor(style.armorTrim, dimF)
+        val fireRim = if (isFront) withAlpha(biome.fireInner, (155 * fireFlicker).toInt().coerceIn(55, 220)) else null
 
-        // Upper arm (humerus bone visible between pauldron & elbow cop)
-        strokePaint.color = boneCol
-        strokePaint.strokeWidth = pxS(if (isFront) 2.2f else 1.95f)
-        canvas.drawLine(pxX(sx), pxY(sy), pxX(ex), pxY(ey), strokePaint)
+        // 1. Upper Arm Rerebrace (filled 2D padded chainmail & steel armor sleeve)
+        drawSculptedArmorLimb(canvas, sx, sy, ex, ey, 3.2f, 2.6f, leatherCol, edgeCol, fireRim)
 
-        // Forearm leather sleeve + armored bracer vambrace (mid-forearm to wrist)
-        val wristX = lerp(ex, hx, 0.78f)
-        val wristY = lerp(ey, hy, 0.78f)
-        val cuffX = lerp(ex, hx, 0.34f)
-        val cuffY = lerp(ey, hy, 0.34f)
+        // 2. Forearm Flared Steel Vambrace Bracer (clearly widens toward the gauntlet cuff!)
+        val wristX = lerp(ex, hx, 0.84f)
+        val wristY = lerp(ey, hy, 0.84f)
+        drawSculptedArmorLimb(canvas, ex, ey, wristX, wristY, 2.7f, 3.6f, plateCol, edgeCol, fireRim)
 
-        strokePaint.color = boneCol
-        strokePaint.strokeWidth = pxS(if (isFront) 2.0f else 1.8f)
-        canvas.drawLine(pxX(ex), pxY(ey), pxX(cuffX), pxY(cuffY), strokePaint)
-
-        // Armored vambrace / gauntlet cuff
-        strokePaint.color = leatherCol
-        strokePaint.strokeWidth = pxS(if (isFront) 4.4f else 3.8f)
-        canvas.drawLine(pxX(cuffX), pxY(cuffY), pxX(wristX), pxY(wristY), strokePaint)
-        strokePaint.color = plateCol
-        strokePaint.strokeWidth = pxS(if (isFront) 3.4f else 2.9f)
-        canvas.drawLine(pxX(lerp(ex, hx, 0.44f)), pxY(lerp(ey, hy, 0.44f)), pxX(wristX), pxY(wristY), strokePaint)
-        // Bracer trim cuff ring
+        // Gleaming brass vambrace cuff band
+        val cuffX = lerp(ex, hx, 0.68f)
+        val cuffY = lerp(ey, hy, 0.68f)
         fillPaint.color = trimCol
-        canvas.drawCircle(pxX(cuffX), pxY(cuffY), pxS(if (isFront) 2.1f else 1.8f), fillPaint)
+        canvas.drawCircle(pxX(cuffX), pxY(cuffY), pxS(if (isFront) 2.2f else 1.8f), fillPaint)
 
-        // Steel Elbow Cop guard
+        // 3. Sculpted Fan-Shaped Steel Elbow Couter
         fillPaint.color = plateCol
-        canvas.drawCircle(pxX(ex), pxY(ey), pxS(if (isFront) 2.5f else 2.15f), fillPaint)
-        strokePaint.color = if (isFront) withAlpha(biome.fireInner, (130 * fireFlicker).toInt().coerceIn(50, 195)) else edgeCol
-        strokePaint.strokeWidth = pxS(1.0f)
-        canvas.drawCircle(pxX(ex), pxY(ey), pxS(if (isFront) 2.5f else 2.15f), strokePaint)
+        canvas.drawCircle(pxX(ex), pxY(ey), pxS(if (isFront) 3.3f else 2.8f), fillPaint)
+        strokePaint.color = fireRim ?: edgeCol
+        strokePaint.strokeWidth = pxS(1.25f)
+        canvas.drawCircle(pxX(ex), pxY(ey), pxS(if (isFront) 3.3f else 2.8f), strokePaint)
+        fillPaint.color = trimCol
+        canvas.drawCircle(pxX(ex), pxY(ey), pxS(1.0f), fillPaint)
 
-        // Armored Adventurer Glove / Gauntlet Hand + Knuckle Plate!
+        // 4. Expressive Sculpted Armored Gauntlet Glove (plated palm + distinct thumb + plated fingers!)
+        val fDeg = (atan2((hy - ey).toDouble(), (hx - ex).toDouble()) * 180.0 / PI).toFloat()
+        canvas.save()
+        canvas.translate(pxX(hx), pxY(hy))
+        canvas.rotate(fDeg)
+
+        // Main leather-and-steel gauntlet hand back
+        rectF.set(pxS(-3.0f), pxS(-3.2f), pxS(3.4f), pxS(3.2f))
         fillPaint.color = leatherCol
-        canvas.drawCircle(pxX(hx), pxY(hy), pxS(if (isFront) 3.1f else 2.75f), fillPaint)
+        canvas.drawRoundRect(rectF, pxS(2.0f), pxS(2.0f), fillPaint)
         strokePaint.color = edgeCol
-        strokePaint.strokeWidth = pxS(1.15f)
-        canvas.drawCircle(pxX(hx), pxY(hy), pxS(if (isFront) 3.1f else 2.75f), strokePaint)
-        // Metallic knuckle-guard highlight
-        fillPaint.color = if (isFront) trimCol else plateCol
-        canvas.drawCircle(pxX(hx + 0.7f), pxY(hy - 0.5f), pxS(1.2f), fillPaint)
+        strokePaint.strokeWidth = pxS(1.2f)
+        canvas.drawRoundRect(rectF, pxS(2.0f), pxS(2.0f), strokePaint)
+
+        // Plated steel knuckle bar across back of gauntlet
+        rectF.set(pxS(-0.5f), pxS(-2.9f), pxS(2.6f), pxS(2.9f))
+        fillPaint.color = plateCol
+        canvas.drawRoundRect(rectF, pxS(1.1f), pxS(1.1f), fillPaint)
+        strokePaint.color = fireRim ?: trimCol
+        strokePaint.strokeWidth = pxS(1.0f)
+        canvas.drawRoundRect(rectF, pxS(1.1f), pxS(1.1f), strokePaint)
+
+        // Distinct curved armored thumb (upper side) & articulated plated finger silhouette!
+        fillPaint.color = plateCol
+        strokePaint.color = edgeCol
+        strokePaint.strokeWidth = pxS(1.0f)
+        // Thumb
+        rectF.set(pxS(-0.5f), pxS(-5.0f), pxS(3.2f), pxS(-2.3f))
+        canvas.drawRoundRect(rectF, pxS(1.2f), pxS(1.2f), fillPaint)
+        canvas.drawRoundRect(rectF, pxS(1.2f), pxS(1.2f), strokePaint)
+        // Fingers (spread slightly when warming hands/waving, curled cleanly when gripping!)
+        val fingerExt = if (openFingers) 5.6f else 4.2f
+        rectF.set(pxS(2.0f), pxS(-2.4f), pxS(fingerExt), pxS(0.1f))
+        canvas.drawRoundRect(rectF, pxS(1.1f), pxS(1.1f), fillPaint)
+        canvas.drawRoundRect(rectF, pxS(1.1f), pxS(1.1f), strokePaint)
+        rectF.set(pxS(1.8f), pxS(0.2f), pxS(fingerExt - 0.5f), pxS(2.6f))
+        canvas.drawRoundRect(rectF, pxS(1.1f), pxS(1.1f), fillPaint)
+        canvas.drawRoundRect(rectF, pxS(1.1f), pxS(1.1f), strokePaint)
+
+        canvas.restore()
     }
 
-    /** Armored leg: exposed femur bone + steel knee-cop + cuffed knee-high adventurer boot with sole & armored toe-cap! */
-    private fun drawArmoredLegAndBoot(
+    /** Sculpted Dark Souls Armored Leg (Cuisse + Pointed Steel Poleyn Knee + Greave + Rugged Knight Boot!) */
+    private fun drawDarkSoulsLegAndBoot(
         canvas: Canvas,
         hipX: Float, hipY: Float,
         kx: Float, ky: Float,
@@ -995,77 +992,292 @@ class CampfireCanvasRenderer {
         isFront: Boolean,
         toeUp: Boolean,
     ) {
-        val dimF = if (isFront) 1f else 0.78f
-        val boneCol = dimColor(style.bonePrimary, dimF)
+        val dimF = if (isFront) 1f else 0.74f
         val plateCol = dimColor(style.armorPlate, dimF)
         val edgeCol = dimColor(style.armorEdge, dimF)
         val leatherCol = dimColor(style.leatherDark, dimF)
         val trimCol = dimColor(style.armorTrim, dimF)
+        val fireRim = if (isFront) withAlpha(biome.fireInner, (158 * fireFlicker).toInt().coerceIn(55, 222)) else null
 
-        // Exposed femur bone (hip -> knee)
-        strokePaint.color = boneCol
-        strokePaint.strokeWidth = pxS(if (isFront) 2.4f else 2.1f)
-        canvas.drawLine(pxX(hipX), pxY(hipY), pxX(kx), pxY(ky), strokePaint)
+        // 1. Armored Thigh Cuisse (bold solid 2D sculpted thigh armor plate)
+        drawSculptedArmorLimb(canvas, hipX, hipY, kx, ky, 4.0f, 3.2f, plateCol, edgeCol, fireRim)
 
-        // Upper shin bone + Rugged Knee-High Adventurer Boot shaft!
-        val bootTopX = lerp(kx, fx, 0.24f)
-        val bootTopY = lerp(ky, fy, 0.24f)
-        strokePaint.color = boneCol
-        strokePaint.strokeWidth = pxS(if (isFront) 2.1f else 1.9f)
-        canvas.drawLine(pxX(kx), pxY(ky), pxX(bootTopX), pxY(bootTopY), strokePaint)
+        // 2. Knight Boot Shaft + Armored Shin Greave (thick cuffed leather boot shaft + front steel greave!)
+        val cuffX = lerp(kx, fx, 0.24f)
+        val cuffY = lerp(ky, fy, 0.24f)
+        drawSculptedArmorLimb(canvas, kx, ky, fx, fy, 3.4f, 3.1f, leatherCol, edgeCol, fireRim)
 
-        // Boot shaft (thick cuffed leather)
-        strokePaint.color = leatherCol
-        strokePaint.strokeWidth = pxS(if (isFront) 5.2f else 4.6f)
-        canvas.drawLine(pxX(bootTopX), pxY(bootTopY), pxX(fx), pxY(fy), strokePaint)
-        // Shin greave plate highlight along front of boot
-        strokePaint.color = plateCol
-        strokePaint.strokeWidth = pxS(if (isFront) 2.4f else 2.0f)
-        canvas.drawLine(
-            pxX(bootTopX + 1.0f), pxY(bootTopY + 0.5f),
-            pxX(fx + 0.8f), pxY(fy - 1.2f),
-            strokePaint,
+        // Front metallic shin greave plate overlay
+        drawSculptedArmorLimb(
+            canvas,
+            lerp(kx, fx, 0.22f) + 1.0f, lerp(ky, fy, 0.22f),
+            lerp(kx, fx, 0.84f) + 0.8f, lerp(ky, fy, 0.84f),
+            2.2f, 1.8f, plateCol, edgeCol, fireRim,
         )
-        // Folded leather boot cuff + brass strap buckle
-        fillPaint.color = dimColor(leatherCol, 1.18f)
-        canvas.drawCircle(pxX(bootTopX), pxY(bootTopY), pxS(if (isFront) 3.1f else 2.75f), fillPaint)
+
+        // Folded leather boot cuff + gleaming brass buckle strap below knee
+        rectF.set(pxX(cuffX - 4.0f), pxY(cuffY - 2.2f), pxX(cuffX + 4.2f), pxY(cuffY + 2.2f))
+        fillPaint.color = dimColor(leatherCol, 1.24f)
+        canvas.drawRoundRect(rectF, pxS(1.8f), pxS(1.8f), fillPaint)
         strokePaint.color = trimCol
-        strokePaint.strokeWidth = pxS(1.1f)
-        canvas.drawLine(pxX(bootTopX - 2.6f), pxY(bootTopY), pxX(bootTopX + 2.6f), pxY(bootTopY), strokePaint)
+        strokePaint.strokeWidth = pxS(1.2f)
+        canvas.drawLine(pxX(cuffX - 3.6f), pxY(cuffY + 0.2f), pxX(cuffX + 3.8f), pxY(cuffY + 0.2f), strokePaint)
 
-        // Steel Knee-Cop Armor Plate
+        // 3. Pointed Medieval Steel Knee Poleyn (diamond/shield armor plate!)
+        pathA.reset()
+        pathA.moveTo(pxX(kx), pxY(ky - 4.2f))
+        pathA.lineTo(pxX(kx + 4.4f), pxY(ky))
+        pathA.lineTo(pxX(kx), pxY(ky + 4.2f))
+        pathA.lineTo(pxX(kx - 3.6f), pxY(ky))
+        pathA.close()
         fillPaint.color = plateCol
-        canvas.drawCircle(pxX(kx), pxY(ky), pxS(if (isFront) 2.9f else 2.5f), fillPaint)
-        strokePaint.color = if (isFront) withAlpha(biome.fireInner, (145 * fireFlicker).toInt().coerceIn(55, 205)) else edgeCol
-        strokePaint.strokeWidth = pxS(1.15f)
-        canvas.drawCircle(pxX(kx), pxY(ky), pxS(if (isFront) 2.9f else 2.5f), strokePaint)
+        canvas.drawPath(pathA, fillPaint)
+        strokePaint.color = fireRim ?: edgeCol
+        strokePaint.strokeWidth = pxS(1.3f)
+        canvas.drawPath(pathA, strokePaint)
+        fillPaint.color = trimCol
+        canvas.drawCircle(pxX(kx + 0.6f), pxY(ky), pxS(1.05f), fillPaint)
 
-        // Sculpted Adventurer Boot Foot (heel + rounded armored toe-cap + sturdy dark sole!)
+        // 4. Substantial Rugged Dark Souls Knight Boot / Armored Sabaton!
         canvas.save()
         if (toeUp) {
-            canvas.rotate(-36f, pxX(fx), pxY(fy))
+            canvas.rotate(-34f, pxX(fx), pxY(fy))
         }
-        // Main leather boot foot
-        rectF.set(pxX(fx - 2.8f), pxY(fy - 2.4f), pxX(fx + 8.6f), pxY(fy + 3.4f))
+        // Sculpted leather boot foot body with curved instep & raised toe
+        pathA.reset()
+        pathA.moveTo(pxX(fx - 3.6f), pxY(fy - 3.2f))
+        pathA.lineTo(pxX(fx + 3.0f), pxY(fy - 2.6f))
+        pathA.quadTo(pxX(fx + 9.2f), pxY(fy - 1.6f), pxX(fx + 10.6f), pxY(fy + 1.4f))
+        pathA.lineTo(pxX(fx + 10.4f), pxY(fy + 4.2f))
+        pathA.lineTo(pxX(fx - 3.8f), pxY(fy + 4.2f))
+        pathA.close()
         fillPaint.color = leatherCol
-        canvas.drawRoundRect(rectF, pxS(2.6f), pxS(2.6f), fillPaint)
+        canvas.drawPath(pathA, fillPaint)
         strokePaint.color = edgeCol
-        strokePaint.strokeWidth = pxS(1.1f)
-        canvas.drawRoundRect(rectF, pxS(2.6f), pxS(2.6f), strokePaint)
-        // Steel armored toe-cap
+        strokePaint.strokeWidth = pxS(1.25f)
+        canvas.drawPath(pathA, strokePaint)
+
+        // Beveled Steel Sabaton Toe-Cap Plate catching firelight!
+        pathB.reset()
+        pathB.moveTo(pxX(fx + 4.2f), pxY(fy - 2.2f))
+        pathB.quadTo(pxX(fx + 9.5f), pxY(fy - 1.4f), pxX(fx + 10.8f), pxY(fy + 1.8f))
+        pathB.lineTo(pxX(fx + 10.4f), pxY(fy + 4.0f))
+        pathB.lineTo(pxX(fx + 4.6f), pxY(fy + 4.0f))
+        pathB.close()
         fillPaint.color = plateCol
-        canvas.drawCircle(pxX(fx + 6.4f), pxY(fy + 0.6f), pxS(2.4f), fillPaint)
-        strokePaint.color = if (isFront) withAlpha(biome.fireInner, (135 * fireFlicker).toInt().coerceIn(45, 195)) else edgeCol
-        strokePaint.strokeWidth = pxS(1.0f)
-        canvas.drawCircle(pxX(fx + 6.4f), pxY(fy + 0.6f), pxS(2.4f), strokePaint)
-        // Heavy dark boot sole & heel
-        strokePaint.color = 0xFF1A120E.toInt()
-        strokePaint.strokeWidth = pxS(1.7f)
-        canvas.drawLine(pxX(fx - 2.6f), pxY(fy + 3.4f), pxX(fx + 8.4f), pxY(fy + 3.4f), strokePaint)
+        canvas.drawPath(pathB, fillPaint)
+        strokePaint.color = fireRim ?: edgeCol
+        strokePaint.strokeWidth = pxS(1.2f)
+        canvas.drawPath(pathB, strokePaint)
+
+        // Heavy Dark Treaded Boot Sole + Pronounced Heel!
+        strokePaint.color = 0xFF140E0B.toInt()
+        strokePaint.strokeWidth = pxS(2.1f)
+        canvas.drawLine(pxX(fx - 3.8f), pxY(fy + 4.4f), pxX(fx + 10.5f), pxY(fy + 4.4f), strokePaint)
+        fillPaint.color = 0xFF140E0B.toInt()
+        rectF.set(pxX(fx - 3.8f), pxY(fy + 3.4f), pxX(fx + 0.2f), pxY(fy + 5.6f))
+        canvas.drawRect(rectF, fillPaint)
         canvas.restore()
     }
 
-    /** Smoothly blended activity props anchored to Marrow's continuously interpolated gloved hands (ZERO SNAPPING!). */
+    /**
+     * Iconic Dark Souls Fluted Knight Helmet tailored uniquely to all 6 styles!
+     * Dark recessed visor reveals Marrow's twin glowing hollow-knight eyes + subtle skull jaw silhouette!
+     */
+    private fun drawDarkSoulsHelmet(
+        canvas: Canvas,
+        engine: CampfireEngine,
+        hx: Float,
+        hy: Float,
+        style: SkeletonStyleDef,
+        biome: CampBiomeDef,
+        t: Float,
+    ) {
+        val fireRim = withAlpha(biome.fireInner, (175 * engine.fireFlicker).toInt().coerceIn(70, 232))
+
+        // Armored chainmail & steel gorget neck guard
+        rectF.set(pxX(hx - 6.2f), pxY(hy + 8.5f), pxX(hx + 6.4f), pxY(hy + 15.5f))
+        fillPaint.color = dimColor(style.armorPlate, 0.72f)
+        canvas.drawRoundRect(rectF, pxS(3f), pxS(3f), fillPaint)
+        strokePaint.color = style.armorEdge
+        strokePaint.strokeWidth = pxS(1.2f)
+        canvas.drawRoundRect(rectF, pxS(3f), pxS(3f), strokePaint)
+
+        // 1. Style-Specific Back Crest / Plume / Antlers / Hat Silhouette (behind main helm dome)
+        when (style.id) {
+            SkeletonStyleId.EMBER_KNIGHT -> {
+                // Sweeping Dark Souls Cinder Knight Plume rippling in the breeze!
+                val pSway = sin(t * 2.8f) * 2.2f + engine.windStrength * 3.5f
+                pathA.reset()
+                pathA.moveTo(pxX(hx - 1f), pxY(hy - 14.5f))
+                pathA.quadTo(pxX(hx - 12f - pSway * 0.5f), pxY(hy - 22f), pxX(hx - 19f - pSway), pxY(hy - 9f + pSway * 0.4f))
+                pathA.quadTo(pxX(hx - 10f), pxY(hy - 13f), pxX(hx - 5f), pxY(hy - 11f))
+                pathA.close()
+                fillPaint.color = style.scarfColor
+                canvas.drawPath(pathA, fillPaint)
+                strokePaint.color = style.scarfAccent
+                strokePaint.strokeWidth = pxS(1.4f)
+                canvas.drawPath(pathA, strokePaint)
+            }
+            SkeletonStyleId.MOSS_DRUID -> {
+                // Sculpted Iron Stag Antlers crowning the Bramble Warden helm!
+                strokePaint.color = style.armorEdge
+                strokePaint.strokeWidth = pxS(2.1f)
+                // Left antler
+                canvas.drawLine(pxX(hx - 6.5f), pxY(hy - 11f), pxX(hx - 13f), pxY(hy - 22f), strokePaint)
+                canvas.drawLine(pxX(hx - 9.5f), pxY(hy - 16f), pxX(hx - 6.5f), pxY(hy - 21f), strokePaint)
+                // Right antler
+                canvas.drawLine(pxX(hx + 6.5f), pxY(hy - 11f), pxX(hx + 13.5f), pxY(hy - 22.5f), strokePaint)
+                canvas.drawLine(pxX(hx + 9.8f), pxY(hy - 16.5f), pxX(hx + 7.2f), pxY(hy - 21.5f), strokePaint)
+                // Tiny glowing emerald moss buds
+                fillPaint.color = style.hatAccent
+                canvas.drawCircle(pxX(hx - 13f), pxY(hy - 22f), pxS(1.8f), fillPaint)
+                canvas.drawCircle(pxX(hx + 13.5f), pxY(hy - 22.5f), pxS(1.8f), fillPaint)
+            }
+            SkeletonStyleId.FROST_NOMAD -> {
+                // Spiked Boreal Iron Crown points atop the helm
+                pathA.reset()
+                pathA.moveTo(pxX(hx - 9.5f), pxY(hy - 9f))
+                pathA.lineTo(pxX(hx - 11f), pxY(hy - 18.5f))
+                pathA.lineTo(pxX(hx - 4.5f), pxY(hy - 13.5f))
+                pathA.lineTo(pxX(hx), pxY(hy - 21.5f))
+                pathA.lineTo(pxX(hx + 4.8f), pxY(hy - 13.5f))
+                pathA.lineTo(pxX(hx + 11.2f), pxY(hy - 18.5f))
+                pathA.lineTo(pxX(hx + 9.5f), pxY(hy - 9f))
+                pathA.close()
+                fillPaint.color = style.armorPlate
+                canvas.drawPath(pathA, fillPaint)
+                strokePaint.color = style.armorEdge
+                strokePaint.strokeWidth = pxS(1.4f)
+                canvas.drawPath(pathA, strokePaint)
+            }
+            else -> Unit
+        }
+
+        // 2. Sculpted Dark Souls Fluted Close-Helm Dome & Angular Visor Cheek-Plates!
+        pathA.reset()
+        pathA.moveTo(pxX(hx - 11.8f), pxY(hy + 2.5f))
+        pathA.quadTo(pxX(hx - 12.6f), pxY(hy - 14.5f), pxX(hx + 0.5f), pxY(hy - 15.8f))
+        pathA.quadTo(pxX(hx + 13.2f), pxY(hy - 14.2f), pxX(hx + 12.8f), pxY(hy + 1.8f))
+        // Pointed Dark Souls knight chin-guard (bevor) tapering cleanly forward!
+        pathA.lineTo(pxX(hx + 10.6f), pxY(hy + 10.2f))
+        pathA.lineTo(pxX(hx + 1.2f), pxY(hy + 12.6f))
+        pathA.lineTo(pxX(hx - 9.2f), pxY(hy + 10.0f))
+        pathA.close()
+        fillPaint.color = style.armorPlate
+        canvas.drawPath(pathA, fillPaint)
+        strokePaint.color = style.armorEdge
+        strokePaint.strokeWidth = pxS(1.75f)
+        canvas.drawPath(pathA, strokePaint)
+
+        // Raised Fluted Top Helmet Ridge Crest + Brass Trim Band
+        strokePaint.color = style.armorEdge
+        strokePaint.strokeWidth = pxS(2.0f)
+        pathB.reset()
+        pathB.moveTo(pxX(hx - 1.5f), pxY(hy - 16.4f))
+        pathB.quadTo(pxX(hx + 5.8f), pxY(hy - 15.0f), pxX(hx + 10.2f), pxY(hy - 7.5f))
+        canvas.drawPath(pathB, strokePaint)
+
+        // Warm Firelight Specular Rim along the fire-facing right edge of the steel helmet!
+        strokePaint.color = fireRim
+        strokePaint.strokeWidth = pxS(1.65f)
+        pathB.reset()
+        pathB.moveTo(pxX(hx + 7.5f), pxY(hy - 12.5f))
+        pathB.quadTo(pxX(hx + 13.2f), pxY(hy - 5.5f), pxX(hx + 10.6f), pxY(hy + 9.2f))
+        canvas.drawPath(pathB, strokePaint)
+
+        // 3. Dark Recessed T-Visor Opening revealing Marrow's Glowing Hollow-Knight Eyes & Bone Brow!
+        pathA.reset()
+        pathA.moveTo(pxX(hx - 8.2f), pxY(hy - 4.8f))
+        pathA.lineTo(pxX(hx + 10.6f), pxY(hy - 4.8f))
+        pathA.lineTo(pxX(hx + 9.6f), pxY(hy + 3.2f))
+        pathA.lineTo(pxX(hx + 3.0f), pxY(hy + 2.8f))
+        pathA.lineTo(pxX(hx + 2.6f), pxY(hy + 8.6f))
+        pathA.lineTo(pxX(hx - 0.6f), pxY(hy + 8.6f))
+        pathA.lineTo(pxX(hx - 1.0f), pxY(hy + 2.8f))
+        pathA.lineTo(pxX(hx - 7.4f), pxY(hy + 3.0f))
+        pathA.close()
+        fillPaint.color = 0xFF04060A.toInt()
+        canvas.drawPath(pathA, fillPaint)
+        // Beveled brass/steel visor brow rim
+        strokePaint.color = style.armorTrim
+        strokePaint.strokeWidth = pxS(1.25f)
+        canvas.drawLine(pxX(hx - 9.2f), pxY(hy - 5.0f), pxX(hx + 11.4f), pxY(hy - 5.0f), strokePaint)
+
+        // Subtle skeletal nasal/teeth glint peeking inside the vertical visor slit!
+        strokePaint.color = dimColor(style.bonePrimary, 0.62f)
+        strokePaint.strokeWidth = pxS(1.0f)
+        canvas.drawLine(pxX(hx + 0.9f), pxY(hy + 3.8f), pxX(hx + 0.9f), pxY(hy + 7.8f), strokePaint)
+        // Knight visor breathing vents on cheek-plate
+        strokePaint.color = 0xFF0A0E14.toInt()
+        strokePaint.strokeWidth = pxS(1.1f)
+        canvas.drawLine(pxX(hx + 5.2f), pxY(hy + 5.2f), pxX(hx + 8.2f), pxY(hy + 5.2f), strokePaint)
+        canvas.drawLine(pxX(hx + 4.8f), pxY(hy + 7.6f), pxX(hx + 7.8f), pxY(hy + 7.6f), strokePaint)
+
+        // 4. Expressive Glowing Hollow-Knight Eyes inside the dark visor slit!
+        val lxOff = engine.eyeLookX * 2.2f
+        val lyOff = engine.eyeLookY * 1.6f
+        val sockL = hx - 3.6f
+        val sockR = hx + 5.4f
+        val sockY = hy - 1.0f
+        val eyeL = sockL + lxOff * 0.65f
+        val eyeR = sockR + lxOff * 0.65f
+        val eyeY = sockY + lyOff * 0.58f
+        val eyeR_u = 2.15f
+
+        if (engine.heroBlink >= 0.7f) {
+            strokePaint.color = style.eyeGlow
+            strokePaint.strokeWidth = pxS(1.75f)
+            canvas.drawLine(pxX(sockL - 2.3f), pxY(sockY), pxX(sockL + 2.3f), pxY(sockY), strokePaint)
+            canvas.drawLine(pxX(sockR - 2.3f), pxY(sockY), pxX(sockR + 2.3f), pxY(sockY), strokePaint)
+        } else {
+            fillPaint.color = withAlpha(style.eyeGlow, 62)
+            canvas.drawCircle(pxX(eyeL), pxY(eyeY), pxS(eyeR_u * 2.25f), fillPaint)
+            canvas.drawCircle(pxX(eyeR), pxY(eyeY), pxS(eyeR_u * 2.25f), fillPaint)
+            fillPaint.color = style.eyeGlow
+            canvas.drawCircle(pxX(eyeL), pxY(eyeY), pxS(eyeR_u), fillPaint)
+            canvas.drawCircle(pxX(eyeR), pxY(eyeY), pxS(eyeR_u), fillPaint)
+            fillPaint.color = Color.WHITE
+            canvas.drawCircle(pxX(eyeL - 0.55f), pxY(eyeY - 0.55f), pxS(0.75f), fillPaint)
+            canvas.drawCircle(pxX(eyeR - 0.55f), pxY(eyeY - 0.55f), pxS(0.75f), fillPaint)
+        }
+
+        // 5. Over-Helm Style Silhouettes (Astral Abyss-Watcher Hat / Hearth Medieval Kettle Brim)
+        when (style.id) {
+            SkeletonStyleId.STAR_MAGE -> {
+                // Iconic Dark Souls Abyss-Watcher / Big-Hat Pointed Iron-Rimmed Helm-Hat!
+                pathA.reset()
+                pathA.moveTo(pxX(hx - 17.5f), pxY(hy - 6.5f))
+                pathA.lineTo(pxX(hx - 1.5f), pxY(hy - 32.0f))
+                pathA.lineTo(pxX(hx + 16.5f), pxY(hy - 6.5f))
+                pathA.close()
+                fillPaint.color = 0xFF141B36.toInt()
+                canvas.drawPath(pathA, fillPaint)
+                strokePaint.color = style.scarfAccent
+                strokePaint.strokeWidth = pxS(1.8f)
+                canvas.drawPath(pathA, strokePaint)
+                strokePaint.color = style.armorTrim
+                strokePaint.strokeWidth = pxS(1.5f)
+                canvas.drawLine(pxX(hx - 13.5f), pxY(hy - 8.5f), pxX(hx + 13.5f), pxY(hy - 8.5f), strokePaint)
+            }
+            SkeletonStyleId.CAMP_COOK -> {
+                // Classic Medieval Broad-Brimmed Iron Kettle-Helm!
+                pathA.reset()
+                pathA.moveTo(pxX(hx - 16.5f), pxY(hy - 5.2f))
+                pathA.quadTo(pxX(hx), pxY(hy - 10.2f), pxX(hx + 16.8f), pxY(hy - 5.2f))
+                pathA.quadTo(pxX(hx), pxY(hy - 3.6f), pxX(hx - 16.5f), pxY(hy - 5.2f))
+                pathA.close()
+                fillPaint.color = style.armorPlate
+                canvas.drawPath(pathA, fillPaint)
+                strokePaint.color = style.armorTrim
+                strokePaint.strokeWidth = pxS(1.45f)
+                canvas.drawPath(pathA, strokePaint)
+            }
+            else -> Unit
+        }
+    }
+
+    /** Smoothly blended activity props anchored to Marrow's continuously interpolated gauntleted hands (ZERO SNAPPING!). */
     private fun drawActivityPropsAndDrips(
         canvas: Canvas,
         engine: CampfireEngine,
@@ -1073,106 +1285,98 @@ class CampfireCanvasRenderer {
         rHx: Float, rHy: Float,
         t: Float,
     ) {
-        // Hilarious amber beer & white foam drops finish falling naturally through Marrow's ribs!
+        // Amber beer & foam drops falling humorously through Marrow's cracked chest plate!
         for (dr in engine.ribDrips) {
             if (!dr.active) continue
             fillPaint.color = if (dr.isFoam) 0xE6FFF8EA.toInt() else 0xE6F2A638.toInt()
-            canvas.drawCircle(pxX(dr.x), pxY(dr.y), pxS(if (dr.isFoam) 1.8f else 1.55f), fillPaint)
+            canvas.drawCircle(pxX(dr.x), pxY(dr.y), pxS(if (dr.isFoam) 1.9f else 1.65f), fillPaint)
         }
 
         val pb = engine.propBlend
         if (pb <= 0.03f) return
-        val propScale = 0.55f + 0.45f * pb
+        val propScale = 0.58f + 0.48f * pb
         val aMul = (pb * 255f).toInt().coerceIn(0, 255)
 
         when (engine.heroPose) {
             SkeletonPose.DRINK_BEER -> {
-                val mugX = rHx + 1.8f
-                val mugY = rHy - 1.2f
+                val mugX = rHx + 2.4f
+                val mugY = rHy - 1.5f
                 canvas.save()
                 canvas.translate(pxX(mugX), pxY(mugY))
                 canvas.scale(propScale, propScale)
                 canvas.rotate(-engine.beerLiftBlend * 34f)
 
-                // Mug handle
                 strokePaint.color = withAlpha(0xFFD9B47E.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(1.6f)
-                rectF.set(pxS(2.5f), pxS(-3f), pxS(7.2f), pxS(3.2f))
+                strokePaint.strokeWidth = pxS(1.8f)
+                rectF.set(pxS(2.8f), pxS(-3.2f), pxS(7.8f), pxS(3.5f))
                 canvas.drawArc(rectF, -80f, 160f, false, strokePaint)
-                // Amber beer tankard body
-                rectF.set(pxS(-4.2f), pxS(-5.2f), pxS(4.2f), pxS(5.2f))
+                rectF.set(pxS(-4.6f), pxS(-5.8f), pxS(4.6f), pxS(5.8f))
                 fillPaint.color = withAlpha(0xFFD8882A.toInt(), aMul)
-                canvas.drawRoundRect(rectF, pxS(1.6f), pxS(1.6f), fillPaint)
+                canvas.drawRoundRect(rectF, pxS(1.8f), pxS(1.8f), fillPaint)
                 strokePaint.color = withAlpha(0xFFFFE4AE.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(1.3f)
-                canvas.drawRoundRect(rectF, pxS(1.6f), pxS(1.6f), strokePaint)
-                // Fluffy ivory beer foam crown
+                strokePaint.strokeWidth = pxS(1.4f)
+                canvas.drawRoundRect(rectF, pxS(1.8f), pxS(1.8f), strokePaint)
                 fillPaint.color = withAlpha(0xFFFFFAF0.toInt(), aMul)
-                canvas.drawCircle(pxS(-2.2f), pxS(-5.6f), pxS(2.3f), fillPaint)
-                canvas.drawCircle(pxS(0.4f), pxS(-6.4f), pxS(2.6f), fillPaint)
-                canvas.drawCircle(pxS(2.6f), pxS(-5.4f), pxS(2.1f), fillPaint)
+                canvas.drawCircle(pxS(-2.4f), pxS(-6.2f), pxS(2.5f), fillPaint)
+                canvas.drawCircle(pxS(0.4f), pxS(-7.0f), pxS(2.8f), fillPaint)
+                canvas.drawCircle(pxS(2.8f), pxS(-6.0f), pxS(2.3f), fillPaint)
 
                 canvas.restore()
             }
             SkeletonPose.READ_BOOK -> {
-                val bookX = (lHx + rHx) * 0.5f + 0.5f
-                val bookY = (lHy + rHy) * 0.5f - 2.0f
+                val bookX = (lHx + rHx) * 0.5f + 0.8f
+                val bookY = (lHy + rHy) * 0.5f - 2.4f
                 canvas.save()
                 canvas.translate(pxX(bookX), pxY(bookY))
                 canvas.scale(propScale, propScale)
 
-                // Soft warm reading light reflecting from open pages
-                fillPaint.color = withAlpha(0xFFFFDE96.toInt(), (36 * pb).toInt())
-                canvas.drawCircle(0f, pxS(-2f), pxS(14f), fillPaint)
+                fillPaint.color = withAlpha(0xFFFFDE96.toInt(), (42 * pb).toInt())
+                canvas.drawCircle(0f, pxS(-2f), pxS(16f), fillPaint)
 
-                // Open leather cover & two curved ivory pages
                 strokePaint.color = withAlpha(0xFF9C5A3C.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(2.4f)
-                canvas.drawLine(pxS(-9f), pxS(-2f), 0f, pxS(3f), strokePaint)
-                canvas.drawLine(0f, pxS(3f), pxS(9.5f), pxS(-2.5f), strokePaint)
+                strokePaint.strokeWidth = pxS(2.6f)
+                canvas.drawLine(pxS(-10.2f), pxS(-2.2f), 0f, pxS(3.4f), strokePaint)
+                canvas.drawLine(0f, pxS(3.4f), pxS(10.8f), pxS(-2.8f), strokePaint)
                 strokePaint.color = withAlpha(0xFFF8ECD4.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(1.9f)
-                canvas.drawLine(pxS(-8f), pxS(-3.5f), 0f, pxS(1.5f), strokePaint)
-                canvas.drawLine(0f, pxS(1.5f), pxS(8.5f), pxS(-4.0f), strokePaint)
+                strokePaint.strokeWidth = pxS(2.1f)
+                canvas.drawLine(pxS(-9.0f), pxS(-3.8f), 0f, pxS(1.8f), strokePaint)
+                canvas.drawLine(0f, pxS(1.8f), pxS(9.6f), pxS(-4.4f), strokePaint)
 
-                // Animated turning page flipping smoothly right -> left
                 val pg = engine.bookPageProgress
                 if (pg > 0.01f && pg < 0.99f) {
                     val ang = PI.toFloat() * pg
-                    val pxTip = cos(ang) * 8.2f
-                    val pyTip = -2f - sin(ang) * 7.5f
+                    val pxTip = cos(ang) * 9.2f
+                    val pyTip = -2.2f - sin(ang) * 8.4f
                     strokePaint.color = withAlpha(0xFFFFF8E8.toInt(), aMul)
-                    strokePaint.strokeWidth = pxS(1.6f)
-                    canvas.drawLine(0f, pxS(1.5f), pxS(pxTip), pxS(pyTip), strokePaint)
+                    strokePaint.strokeWidth = pxS(1.7f)
+                    canvas.drawLine(0f, pxS(1.8f), pxS(pxTip), pxS(pyTip), strokePaint)
                 }
 
                 canvas.restore()
             }
             SkeletonPose.PLAY_HARP -> {
-                val hx = lHx + 3.2f
-                val hy = lHy - 5.0f
+                val hx = lHx + 4.0f
+                val hy = lHy - 6.0f
                 canvas.save()
                 canvas.translate(pxX(hx), pxY(hy))
                 canvas.scale(propScale, propScale)
 
-                // Golden wooden Celtic harp frame
                 strokePaint.color = withAlpha(0xFFE6B662.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(2.2f)
+                strokePaint.strokeWidth = pxS(2.4f)
                 pathA.reset()
-                pathA.moveTo(pxS(-3f), pxS(9f))
-                pathA.lineTo(pxS(-5f), pxS(-11f))
-                pathA.quadTo(pxS(3f), pxS(-14f), pxS(9f), pxS(-5f))
-                pathA.lineTo(pxS(-3f), pxS(9f))
+                pathA.moveTo(pxS(-3.5f), pxS(10.5f))
+                pathA.lineTo(pxS(-5.8f), pxS(-12.5f))
+                pathA.quadTo(pxS(3.5f), pxS(-16f), pxS(10.5f), pxS(-5.8f))
+                pathA.lineTo(pxS(-3.5f), pxS(10.5f))
                 canvas.drawPath(pathA, strokePaint)
 
-                // 4 gleaming vibrating golden harp strings
                 strokePaint.color = withAlpha(0xFFFFF2C6.toInt(), aMul)
-                strokePaint.strokeWidth = pxS(1.0f)
+                strokePaint.strokeWidth = pxS(1.1f)
                 for (si in 0..3) {
-                    val sx = -2.2f + si * 2.5f
-                    val topY = -9.5f + si * 1.4f
-                    val botY = 6.5f - si * 2.4f
-                    val vib = if (engine.activityStage == ActivityStage.PERFORMING) sin(t * 28f + si * 1.5f) * 0.6f else 0f
+                    val sx = -2.6f + si * 2.9f
+                    val topY = -10.8f + si * 1.6f
+                    val botY = 7.4f - si * 2.7f
+                    val vib = if (engine.activityStage == ActivityStage.PERFORMING) sin(t * 28f + si * 1.5f) * 0.7f else 0f
                     canvas.drawLine(pxS(sx), pxS(topY), pxS(sx + vib), pxS(botY), strokePaint)
                 }
 
@@ -1186,14 +1390,14 @@ class CampfireCanvasRenderer {
                     canvas.translate(pxX(wx), pxY(wy))
                     canvas.scale(propScale, propScale)
                     canvas.rotate(-14f)
-                    rectF.set(pxS(-7.8f), pxS(-2.6f), pxS(7.8f), pxS(2.6f))
+                    rectF.set(pxS(-8.5f), pxS(-2.9f), pxS(8.5f), pxS(2.9f))
                     fillPaint.color = withAlpha(0xFF5A3722.toInt(), aMul)
-                    canvas.drawRoundRect(rectF, pxS(2.2f), pxS(2.2f), fillPaint)
+                    canvas.drawRoundRect(rectF, pxS(2.4f), pxS(2.4f), fillPaint)
                     strokePaint.color = withAlpha(0xFF9C6A48.toInt(), aMul)
-                    strokePaint.strokeWidth = pxS(1.2f)
-                    canvas.drawRoundRect(rectF, pxS(2.2f), pxS(2.2f), strokePaint)
+                    strokePaint.strokeWidth = pxS(1.3f)
+                    canvas.drawRoundRect(rectF, pxS(2.4f), pxS(2.4f), strokePaint)
                     fillPaint.color = withAlpha(0xFFC49266.toInt(), aMul)
-                    canvas.drawCircle(pxS(6.4f), 0f, pxS(2.0f), fillPaint)
+                    canvas.drawCircle(pxS(7.0f), 0f, pxS(2.2f), fillPaint)
                     canvas.restore()
                 }
             }
@@ -1201,7 +1405,7 @@ class CampfireCanvasRenderer {
         }
     }
 
-    /** Spinning split firewood log flying cleanly from Marrow's gloved hands into the bonfire! */
+    /** Spinning split firewood log flying cleanly from Marrow's gauntleted hands into the bonfire! */
     private fun drawTossedLog(canvas: Canvas, engine: CampfireEngine, biome: CampBiomeDef) {
         val tl = engine.tossedLog
         if (!tl.active) return
@@ -1210,68 +1414,18 @@ class CampfireCanvasRenderer {
         canvas.save()
         canvas.translate(cx, cy)
         canvas.rotate(tl.rotDeg)
-        rectF.set(pxS(-7.5f), pxS(-2.5f), pxS(7.5f), pxS(2.5f))
+        rectF.set(pxS(-8.2f), pxS(-2.8f), pxS(8.2f), pxS(2.8f))
         fillPaint.color = 0xFF5A3722.toInt()
-        canvas.drawRoundRect(rectF, pxS(2.1f), pxS(2.1f), fillPaint)
+        canvas.drawRoundRect(rectF, pxS(2.3f), pxS(2.3f), fillPaint)
         strokePaint.color = 0xFFA2704D.toInt()
+        strokePaint.strokeWidth = pxS(1.3f)
+        canvas.drawRoundRect(rectF, pxS(2.3f), pxS(2.3f), strokePaint)
+        strokePaint.color = withAlpha(biome.fireInner, 175)
         strokePaint.strokeWidth = pxS(1.2f)
-        canvas.drawRoundRect(rectF, pxS(2.1f), pxS(2.1f), strokePaint)
-        // Warm firelight edge glow as log nears flames
-        strokePaint.color = withAlpha(biome.fireInner, 165)
-        strokePaint.strokeWidth = pxS(1.1f)
-        canvas.drawLine(pxS(-5.5f), pxS(2.1f), pxS(5.5f), pxS(2.1f), strokePaint)
+        canvas.drawLine(pxS(-6.0f), pxS(2.3f), pxS(6.0f), pxS(2.3f), strokePaint)
         fillPaint.color = 0xFFC8986C.toInt()
-        canvas.drawCircle(pxS(6.1f), 0f, pxS(1.9f), fillPaint)
+        canvas.drawCircle(pxS(6.6f), 0f, pxS(2.1f), fillPaint)
         canvas.restore()
-    }
-
-    private fun drawHeroHeadgear(
-        canvas: Canvas,
-        sx: Float,
-        sy: Float,
-        style: SkeletonStyleDef,
-        t: Float,
-    ) {
-        when (style.id) {
-            SkeletonStyleId.EMBER_KNIGHT -> {
-                strokePaint.color = style.hatAccent
-                strokePaint.strokeWidth = pxS(2.4f)
-                rectF.set(pxX(sx - 11.6f), pxY(sy - 13.8f), pxX(sx + 11.6f), pxY(sy + 0.5f))
-                canvas.drawArc(rectF, 190f, 160f, false, strokePaint)
-                strokePaint.color = style.scarfColor
-                strokePaint.strokeWidth = pxS(3.0f)
-                canvas.drawLine(pxX(sx - 2f), pxY(sy - 13.8f), pxX(sx - 9f), pxY(sy - 20f + sin(t * 2.8f) * 1.3f), strokePaint)
-            }
-            SkeletonStyleId.MOSS_DRUID -> {
-                strokePaint.color = style.hatAccent
-                strokePaint.strokeWidth = pxS(2.0f)
-                val sw = sin(t * 2.0f) * 1.8f
-                canvas.drawLine(pxX(sx), pxY(sy - 12f), pxX(sx + sw), pxY(sy - 20f), strokePaint)
-                fillPaint.color = style.hatAccent
-                canvas.drawCircle(pxX(sx + sw + 2.5f), pxY(sy - 21f), pxS(2.8f), fillPaint)
-                canvas.drawCircle(pxX(sx + sw - 2.4f), pxY(sy - 19f), pxS(2.0f), fillPaint)
-            }
-            SkeletonStyleId.STAR_MAGE -> {
-                pathA.reset()
-                pathA.moveTo(pxX(sx - 15.5f), pxY(sy - 8.5f))
-                pathA.lineTo(pxX(sx - 2f), pxY(sy - 29f))
-                pathA.lineTo(pxX(sx + 14.5f), pxY(sy - 8.5f))
-                pathA.close()
-                fillPaint.color = 0xFF141B36.toInt()
-                canvas.drawPath(pathA, fillPaint)
-                strokePaint.color = style.scarfAccent
-                strokePaint.strokeWidth = pxS(2.0f)
-                canvas.drawPath(pathA, strokePaint)
-            }
-            SkeletonStyleId.CAMP_COOK -> {
-                rectF.set(pxX(sx - 11.2f), pxY(sy - 16.5f), pxX(sx + 11.2f), pxY(sy - 5.2f))
-                fillPaint.color = style.hatAccent
-                canvas.drawRoundRect(rectF, pxS(5.5f), pxS(5.5f), fillPaint)
-                fillPaint.color = style.scarfAccent
-                canvas.drawCircle(pxX(sx), pxY(sy - 18.2f), pxS(2.9f), fillPaint)
-            }
-            else -> Unit
-        }
     }
 
     // -----------------------------------------------------------------------
@@ -1457,21 +1611,108 @@ class CampfireCanvasRenderer {
         if (owl.active) {
             val ox = pxX(owl.x)
             val oy = pxY(owl.y)
-            val wing = if (owl.state == 1) 0f else sin(owl.wingPhase) * pxS(11f)
-            strokePaint.color = 0xFF8AA8BE.toInt()
-            strokePaint.strokeWidth = pxS(2.0f)
-            if (owl.state != 1) {
-                canvas.drawLine(ox - pxS(4f), oy, ox - pxS(15f), oy - wing, strokePaint)
-                canvas.drawLine(ox + pxS(4f), oy, ox + pxS(15f), oy - wing, strokePaint)
-            }
-            fillPaint.color = 0xFF18222C.toInt()
-            rectF.set(ox - pxS(6.5f), oy - pxS(8f), ox + pxS(6.5f), oy + pxS(8f))
-            canvas.drawRoundRect(rectF, pxS(6f), pxS(6f), fillPaint)
-            canvas.drawRoundRect(rectF, pxS(6f), pxS(6f), strokePaint)
-            if (owl.blinkTimer > 0f) {
+            val moonRim = withAlpha(biome.moonColor, 175)
+
+            if (owl.state == 2) {
+                // PERCHED BRIEFLY ON A REAL PINE TREETOP: upright sculpted owl silhouette with ear-tufts & blinking golden eyes!
+                fillPaint.color = 0xFF151E28.toInt()
+                rectF.set(ox - pxS(5.8f), oy - pxS(8.2f), ox + pxS(5.8f), oy + pxS(7.4f))
+                canvas.drawRoundRect(rectF, pxS(5.4f), pxS(5.4f), fillPaint)
+                strokePaint.color = 0xFF7D9CB2.toInt()
+                strokePaint.strokeWidth = pxS(1.4f)
+                canvas.drawRoundRect(rectF, pxS(5.4f), pxS(5.4f), strokePaint)
+                // Little owl ear tufts
+                strokePaint.color = moonRim
+                strokePaint.strokeWidth = pxS(1.4f)
+                canvas.drawLine(ox - pxS(3.8f), oy - pxS(7.4f), ox - pxS(5.5f), oy - pxS(10.6f), strokePaint)
+                canvas.drawLine(ox + pxS(3.8f), oy - pxS(7.4f), ox + pxS(5.5f), oy - pxS(10.6f), strokePaint)
+                // Folded wing feather curve
+                strokePaint.color = 0xFF567084.toInt()
+                strokePaint.strokeWidth = pxS(1.2f)
+                canvas.drawArc(
+                    ox - pxS(4.6f), oy - pxS(2.0f), ox + pxS(4.6f), oy + pxS(6.0f),
+                    15f, 150f, false, strokePaint,
+                )
+                if (owl.blinkTimer > 0f) {
+                    fillPaint.color = 0xFFFFCA66.toInt()
+                    canvas.drawCircle(ox - pxS(2.3f), oy - pxS(3.4f), pxS(1.55f), fillPaint)
+                    canvas.drawCircle(ox + pxS(2.3f), oy - pxS(3.4f), pxS(1.55f), fillPaint)
+                }
+            } else {
+                // SILKY GLIDING / BANKING NOCTURNAL FLIGHT (Pixel-Pond-inspired smooth motion!)
+                val dirScale = if (abs(owl.facingBlend) < 0.25f) {
+                    if (owl.facing >= 0) 0.25f else -0.25f
+                } else {
+                    owl.facingBlend
+                }
+                val beat = if (owl.isGliding) {
+                    -0.18f + 0.14f * sin(owl.wingPhase) // Outstretched silent thermal glide arch!
+                } else {
+                    sin(owl.wingPhase) // Deep rhythmic nocturnal wingbeats!
+                }
+                val wTipY = pxS(-beat * 12.5f)
+                val wMidY = pxS(-beat * 7.2f - 2.6f)
+
+                canvas.save()
+                canvas.translate(ox, oy)
+                canvas.rotate(owl.bankDeg)
+                canvas.scale(dirScale, 1f)
+
+                // Back/far wing (slightly behind body, softer silhouette)
+                pathA.reset()
+                pathA.moveTo(pxS(-2f), pxS(-1.5f))
+                pathA.quadTo(pxS(-10f), wMidY - pxS(3.5f), pxS(-19f), wTipY - pxS(2.5f))
+                pathA.quadTo(pxS(-11f), wMidY + pxS(3.5f), pxS(-2f), pxS(2.2f))
+                pathA.close()
+                fillPaint.color = 0xFF141E28.toInt()
+                canvas.drawPath(pathA, fillPaint)
+                strokePaint.color = 0xFF6B889E.toInt()
+                strokePaint.strokeWidth = pxS(1.2f)
+                canvas.drawPath(pathA, strokePaint)
+
+                // Fanned owl tail feathers
+                pathA.reset()
+                pathA.moveTo(pxS(-5f), pxS(0.5f))
+                pathA.lineTo(pxS(-14.5f), pxS(-2.2f))
+                pathA.lineTo(pxS(-13.8f), pxS(3.4f))
+                pathA.lineTo(pxS(-5f), pxS(2.4f))
+                pathA.close()
+                fillPaint.color = 0xFF1A2633.toInt()
+                canvas.drawPath(pathA, fillPaint)
+                strokePaint.color = 0xFF7E9BB2.toInt()
+                strokePaint.strokeWidth = pxS(1.1f)
+                canvas.drawPath(pathA, strokePaint)
+
+                // Sleek streamlined horizontal owl body + head & ear tuft
+                rectF.set(pxS(-7.5f), pxS(-4.2f), pxS(7.5f), pxS(4.2f))
+                fillPaint.color = 0xFF1C2836.toInt()
+                canvas.drawOval(rectF, fillPaint)
+                strokePaint.color = 0xFF8CA8BE.toInt()
+                strokePaint.strokeWidth = pxS(1.35f)
+                canvas.drawOval(rectF, strokePaint)
+                // Head & ear tuft facing flight direction (+X)
+                canvas.drawCircle(pxS(6.8f), pxS(-1.2f), pxS(3.6f), fillPaint)
+                canvas.drawCircle(pxS(6.8f), pxS(-1.2f), pxS(3.6f), strokePaint)
+                strokePaint.color = moonRim
+                strokePaint.strokeWidth = pxS(1.2f)
+                canvas.drawLine(pxS(5.2f), pxS(-4.2f), pxS(3.2f), pxS(-6.6f), strokePaint)
+                // Glowing golden owl eye
                 fillPaint.color = 0xFFFFCA66.toInt()
-                canvas.drawCircle(ox - pxS(2.6f), oy - pxS(3f), pxS(1.7f), fillPaint)
-                canvas.drawCircle(ox + pxS(2.6f), oy - pxS(3f), pxS(1.7f), fillPaint)
+                canvas.drawCircle(pxS(8.0f), pxS(-1.6f), pxS(1.25f), fillPaint)
+
+                // Front/near sweeping feathered wing catching moonlight along leading edge!
+                pathB.reset()
+                pathB.moveTo(pxS(2.2f), pxS(-1.0f))
+                pathB.quadTo(pxS(-4.5f), wMidY, pxS(-14.5f), wTipY + pxS(1.5f))
+                pathB.quadTo(pxS(-6.0f), wMidY + pxS(6.2f), pxS(1.5f), pxS(2.6f))
+                pathB.close()
+                fillPaint.color = 0xFF202F40.toInt()
+                canvas.drawPath(pathB, fillPaint)
+                strokePaint.color = moonRim
+                strokePaint.strokeWidth = pxS(1.4f)
+                canvas.drawPath(pathB, strokePaint)
+
+                canvas.restore()
             }
         }
 
