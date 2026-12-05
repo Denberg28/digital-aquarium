@@ -3,28 +3,39 @@ package com.denberg28.pixelbone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
 // ---------------------------------------------------------------------------
-// Simulation — Living Campfire & Expressive Skeleton Adventurer (Pixel Bone)
-// Strictly fixed-size static pools, zero per-frame allocations in update().
+// Simulation — Living Resting Adventurer Skeleton & Natural Kinematics
+// Continuous joint interpolation (zero pose snapping!), 3-phase prop equip/stow,
+// natural log-hop <-> ground-lounge transitions, firewood tossing & gazing.
 // ---------------------------------------------------------------------------
 enum class SkeletonPose {
-    RELAX,
+    GAZE_FIRE,
+    GAZE_MOON,
+    GAZE_SURROUNDINGS,
     WARM_HANDS,
     DRINK_BEER,
     READ_BOOK,
     PLAY_HARP,
+    ADD_WOOD,
     WAVE_HELLO,
     DOZE_NOD,
-    STARGAZE,
 }
 
 enum class SeatPosition {
     ON_LOG,
     BELOW_LOG,
+}
+
+enum class ActivityStage {
+    STOWING,      // Smoothly sets current prop down beside pack before switching
+    RESTING,      // Brief natural breath between activities (hands relax)
+    EQUIPPING,    // Reaches gently toward pack / firewood stack to pick up next prop
+    PERFORMING,   // Smoothly performing current living activity
 }
 
 class FireflyEntity {
@@ -103,6 +114,17 @@ class HarpSparkEntity {
     var phase: Float = 0f
 }
 
+class TossedLogEntity {
+    var active: Boolean = false
+    var startX: Float = 0f
+    var startY: Float = 0f
+    var x: Float = 0f
+    var y: Float = 0f
+    var rotDeg: Float = 0f
+    var age: Float = 0f
+    var dur: Float = 0.68f
+}
+
 class ShootingStarEntity {
     var active: Boolean = false
     var x: Float = 0f
@@ -119,7 +141,7 @@ class OwlGuestEntity {
     var y: Float = 0f
     var targetX: Float = 0f
     var targetY: Float = 0f
-    var state: Int = 0   // 0=swoop_in, 1=perched, 2=fly_out
+    var state: Int = 0
     var timer: Float = 0f
     var wingPhase: Float = 0f
     var blinkTimer: Float = 2.0f
@@ -154,7 +176,7 @@ class TouchSparkEntity {
     var warm: Boolean = true
 }
 
-class CampfireEngine(seed: Long = 0xB04E5C02L) {
+class CampfireEngine(seed: Long = 0xB04E5C03L) {
 
     companion object {
         const val MAX_FIREFLIES = 18
@@ -176,7 +198,7 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
     var groundBaseY: Float = 450f
         private set
 
-    // Anchor scene layout coordinates (portrait & landscape responsive)
+    // Campfire clearing anchors
     var fireX: Float = 184f
         private set
     var fireY: Float = 442f
@@ -204,7 +226,7 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
     private var windTarget: Float = 0.22f
     private var windTimer: Float = 6f
 
-    // Calm, hypnotic bonfire intensity & slow breathing flicker
+    // Calm hypnotic bonfire intensity & breathing flicker
     var fireIntensity: Float = 1.0f
         private set
     var fireFlicker: Float = 1.0f
@@ -212,18 +234,60 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
     private var emberSpawnAccum: Float = 0f
     private var smokeSpawnAccum: Float = 0f
 
-    // Marrow Hero Skeleton state & smooth ON_LOG <-> BELOW_LOG transition
-    var heroPose: SkeletonPose = SkeletonPose.WARM_HANDS
+    // -----------------------------------------------------------------------
+    // Natural 3-Phase Activity & Smooth Seat Kinematics (ZERO SNAPPING!)
+    // -----------------------------------------------------------------------
+    var heroPose: SkeletonPose = SkeletonPose.GAZE_FIRE
         private set
-    var seatPosition: SeatPosition = SeatPosition.ON_LOG
+    var pendingPose: SkeletonPose? = null
         private set
-    var seatBlend: Float = 0f   // 0f = perched ON log, 1f = lounging BELOW log leaning back!
+    var activityStage: ActivityStage = ActivityStage.PERFORMING
+        private set
+    private var stageTimer: Float = 0f
+    var propBlend: Float = 0f   // 0f = stowed, 1f = cleanly held & active!
         private set
 
-    var poseTimer: Float = 8.0f
+    var seatPosition: SeatPosition = SeatPosition.ON_LOG
+        private set
+    var seatBlend: Float = 0f     // 0f = perched ON log, 1f = lounging BELOW log
+        private set
+    var seatTransitioning: Boolean = false
+        private set
+    private var seatTransProgress: Float = 1f
+    private var seatFromBlend: Float = 0f
+    private var seatToBlend: Float = 0f
+    var seatHopArc: Float = 0f    // Vertical lift so Marrow hops cleanly CLEAR of the log!
+        private set
+
+    var poseTimer: Float = 7.5f
         private set
     var poseElapsed: Float = 0f
         private set
+
+    // Continuously interpolated 2D skeletal joint coordinates (relative to heroX/heroY)
+    var hipOffX: Float = 2f
+        private set
+    var hipOffY: Float = -5f
+        private set
+    var torsoLean: Float = 0.5f
+        private set
+    var lElbowX: Float = -5f
+        private set
+    var lElbowY: Float = -14f
+        private set
+    var lHandX: Float = -8f
+        private set
+    var lHandY: Float = -4f
+        private set
+    var rElbowX: Float = 10f
+        private set
+    var rElbowY: Float = -15f
+        private set
+    var rHandX: Float = 14f
+        private set
+    var rHandY: Float = -6f
+        private set
+
     var heroBlink: Float = 0f
         private set
     private var blinkCooldown: Float = 2.6f
@@ -239,20 +303,26 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
     var scarfPhase: Float = 0f
         private set
 
-    // Pose-specific animation phases
-    var bookPageProgress: Float = 0f   // 0..1 page turn animation
+    // Activity sub-states
+    var bookPageProgress: Float = 0f
         private set
-    private var bookTurnTimer: Float = 2.2f
+    private var bookTurnTimer: Float = 2.4f
     var harpStrumPhase: Float = 0f
         private set
-    private var harpPluckTimer: Float = 0.45f
+    private var harpPluckTimer: Float = 0.55f
     private var harpNoteIndex: Int = 0
     private var beerDripAccum: Float = 0f
+    var beerLiftBlend: Float = 0f
+        private set
+    var holdingFirewood: Boolean = false
+        private set
+    private var woodTossedInPose: Boolean = false
     private var tapCycleIndex: Int = 0
 
-    // Optional event hooks for sound engine (zero allocations)
+    // Optional sound hooks
     var onHarpPluck: ((Int) -> Unit)? = null
     var onBeerSip: (() -> Unit)? = null
+    var onWoodAdded: (() -> Unit)? = null
 
     // Bounded entity pools
     val fireflies = Array(MAX_FIREFLIES) { FireflyEntity() }
@@ -263,6 +333,7 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
     val ribDrips = Array(MAX_RIB_DRIPS) { RibDripEntity() }
     val harpSparks = Array(MAX_HARP_SPARKS) { HarpSparkEntity() }
     val touchSparks = Array(MAX_TOUCH_SPARKS) { TouchSparkEntity() }
+    val tossedLog = TossedLogEntity()
     val shootingStar = ShootingStarEntity()
     val owl = OwlGuestEntity()
     val forestEyes = ForestEyesEntity()
@@ -272,7 +343,7 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
     private var fireflyStrayTimer: Float = 4.2f
     private var shootingStarTimer: Float = 11.0f
     private var owlTimer: Float = 14.0f
-    private var forestEyesTimer: Float = 18.0f
+    private var forestEyesTimer: Float = 16.0f
     private var mothTimer: Float = 8.0f
 
     init {
@@ -283,6 +354,12 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
 
     private fun randFloat(minV: Float, maxV: Float): Float =
         minV + rng.nextFloat() * (maxV - minV)
+
+    private fun expSmooth(dt: Float, rate: Float): Float =
+        (1.0 - exp((-dt * rate).toDouble())).toFloat().coerceIn(0f, 1f)
+
+    private fun poseHasProp(p: SkeletonPose): Boolean =
+        p == SkeletonPose.DRINK_BEER || p == SkeletonPose.READ_BOOK || p == SkeletonPose.PLAY_HARP || p == SkeletonPose.ADD_WOOD
 
     private fun initStars() {
         for (i in 0 until MAX_STARS) {
@@ -305,9 +382,9 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
 
         val isLandscape = w > h
         groundBaseY = if (isLandscape) h * 0.78f else h * 0.76f
-        val campSpan = if (isLandscape) 86f else 56f
-        heroX = w * 0.5f - campSpan * 0.60f
-        fireX = w * 0.5f + campSpan * 0.54f
+        val campSpan = if (isLandscape) 88f else 56f
+        heroX = w * 0.5f - campSpan * 0.62f
+        fireX = w * 0.5f + campSpan * 0.52f
         swordX = fireX + (if (isLandscape) 52f else 42f)
         refreshGroundAnchors()
 
@@ -346,10 +423,20 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         fireIntensity = 1.0f
         seatPosition = SeatPosition.ON_LOG
         seatBlend = 0f
-        heroPose = SkeletonPose.WARM_HANDS
-        poseTimer = randFloat(6.5f, 9.5f)
+        seatTransitioning = false
+        seatTransProgress = 1f
+        seatHopArc = 0f
+        heroPose = SkeletonPose.GAZE_FIRE
+        pendingPose = null
+        activityStage = ActivityStage.PERFORMING
+        propBlend = 0f
+        poseTimer = randFloat(5.5f, 8.5f)
         poseElapsed = 0f
         bannerTimer = 3.2f
+        holdingFirewood = false
+        woodTossedInPose = false
+        tossedLog.active = false
+
         for (ff in fireflies) ff.active = false
         for (e in embers) e.active = false
         for (sw in smokeWisps) sw.active = false
@@ -394,7 +481,7 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
 
     fun selectStyle(style: SkeletonStyleId) {
         activeStyle = style
-        triggerHeroPose(SkeletonPose.WAVE_HELLO, 2.8f)
+        requestActivity(SkeletonPose.WAVE_HELLO, 3.2f)
     }
 
     fun randomizeMix(): Pair<CampBiomeId, SkeletonStyleId> {
@@ -408,41 +495,79 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         bannerTimer = 3.0f
         stokeFire()
         triggerFireflies(5)
-        // Also roll a cozy pose & seat so randomize feels alive!
-        seatPosition = if (rng.nextBoolean()) SeatPosition.ON_LOG else SeatPosition.BELOW_LOG
         pickNextRandomActivity()
         return nextBiome to nextStyle
     }
 
     fun stokeFire() {
-        fireIntensity = (fireIntensity + 0.48f).coerceAtMost(1.68f)
-        repeat(7) { spawnEmber(burst = true) }
+        fireIntensity = (fireIntensity + 0.50f).coerceAtMost(1.72f)
+        repeat(8) { spawnEmber(burst = true) }
         spawnTouchSpark(fireX, fireY - 14f, warm = true)
-        if (heroPose == SkeletonPose.RELAX || heroPose == SkeletonPose.DOZE_NOD) {
-            triggerHeroPose(SkeletonPose.WARM_HANDS, 5.2f)
+    }
+
+    /** Smoothly queues a new activity: gracefully stows any active prop first -> brief breath -> equips next prop! */
+    fun requestActivity(next: SkeletonPose, duration: Float? = null, targetSeat: SeatPosition? = null) {
+        if (targetSeat != null && targetSeat != seatPosition) {
+            beginSeatTransition(targetSeat)
+        }
+        val dur = duration ?: defaultDurationFor(next)
+        if (poseHasProp(heroPose) && propBlend > 0.08f && next != heroPose) {
+            pendingPose = next
+            poseTimer = dur
+            activityStage = ActivityStage.STOWING
+            stageTimer = 0f
+        } else {
+            enterNewPose(next, dur)
         }
     }
 
-    fun triggerHeroPose(pose: SkeletonPose, duration: Float, seat: SeatPosition? = null) {
-        heroPose = pose
-        poseTimer = duration
+    private fun enterNewPose(next: SkeletonPose, dur: Float) {
+        heroPose = next
+        pendingPose = null
+        poseTimer = dur
         poseElapsed = 0f
         beerDripAccum = 0f
-        bookTurnTimer = 1.8f
+        beerLiftBlend = 0f
+        bookTurnTimer = 2.2f
         bookPageProgress = 0f
-        harpPluckTimer = 0.35f
-        if (seat != null) {
-            seatPosition = seat
+        harpPluckTimer = 0.55f
+        holdingFirewood = false
+        woodTossedInPose = false
+        if (poseHasProp(next)) {
+            activityStage = ActivityStage.EQUIPPING
+            stageTimer = 0f
+            propBlend = 0f
+        } else {
+            activityStage = ActivityStage.PERFORMING
+            stageTimer = 0f
+            propBlend = 0f
         }
-        if (pose == SkeletonPose.DRINK_BEER) {
-            onBeerSip?.invoke()
-        }
+    }
+
+    private fun defaultDurationFor(p: SkeletonPose): Float = when (p) {
+        SkeletonPose.PLAY_HARP -> randFloat(9.5f, 14.0f)
+        SkeletonPose.READ_BOOK -> randFloat(9.5f, 14.5f)
+        SkeletonPose.DRINK_BEER -> randFloat(6.8f, 9.2f)
+        SkeletonPose.ADD_WOOD -> 4.2f
+        SkeletonPose.WARM_HANDS -> randFloat(6.5f, 9.5f)
+        SkeletonPose.GAZE_MOON -> randFloat(6.0f, 9.0f)
+        SkeletonPose.GAZE_SURROUNDINGS -> randFloat(7.0f, 10.0f)
+        SkeletonPose.GAZE_FIRE -> randFloat(6.0f, 9.0f)
+        SkeletonPose.DOZE_NOD -> randFloat(6.0f, 8.5f)
+        SkeletonPose.WAVE_HELLO -> 3.4f
+    }
+
+    fun beginSeatTransition(target: SeatPosition) {
+        if (target == seatPosition && !seatTransitioning) return
+        seatPosition = target
+        seatFromBlend = seatBlend
+        seatToBlend = if (target == SeatPosition.BELOW_LOG) 1f else 0f
+        seatTransProgress = 0f
+        seatTransitioning = true
     }
 
     fun triggerFireflies(count: Int = 4, atX: Float? = null, atY: Float? = null) {
-        repeat(count) {
-            spawnFirefly(atX = atX, atY = atY)
-        }
+        repeat(count) { spawnFirefly(atX = atX, atY = atY) }
     }
 
     fun triggerShootingStar() {
@@ -459,12 +584,15 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
 
     enum class TapResult { NONE, BONFIRE_STOKED, HERO_REACTED, SWORD_GLINT, FOREST_SPARK }
 
-    /** Interactive tap dispatch: bonfire, Marrow, pierced sword, or sky/forest! */
+    /** Interactive tap dispatch: bonfire, pierced sword, Marrow (smoothly cycles all living activities!), or sky! */
     fun handleTapAt(xU: Float, yU: Float): TapResult {
         if (!xU.isFinite() || !yU.isFinite()) return TapResult.NONE
         val dFire = hypot(xU - fireX, yU - (fireY - 16f))
         if (dFire < 42f) {
             stokeFire()
+            if (heroPose == SkeletonPose.DOZE_NOD || heroPose == SkeletonPose.GAZE_MOON) {
+                requestActivity(SkeletonPose.WARM_HANDS, 6.0f)
+            }
             return TapResult.BONFIRE_STOKED
         }
         val dSword = hypot(xU - swordX, yU - (swordY - 24f))
@@ -473,29 +601,28 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
             triggerFireflies(3, atX = swordX, atY = swordY - 26f)
             return TapResult.SWORD_GLINT
         }
-        val effectiveHeroY = heroY + seatBlend * 12f
-        val dHero = hypot(xU - (heroX + seatBlend * 8f), yU - (effectiveHeroY - 26f))
-        if (dHero < 46f) {
-            // Cycle cleanly through all showcase animations + sitting on/below the log!
+        val effHeroX = heroX + hipOffX
+        val effHeroY = heroY + hipOffY
+        val dHero = hypot(xU - effHeroX, yU - (effHeroY - 22f))
+        if (dHero < 48f) {
             val showcase = arrayOf(
+                SkeletonPose.ADD_WOOD to SeatPosition.ON_LOG,
                 SkeletonPose.DRINK_BEER to SeatPosition.ON_LOG,
                 SkeletonPose.READ_BOOK to SeatPosition.BELOW_LOG,
-                SkeletonPose.PLAY_HARP to SeatPosition.ON_LOG,
-                SkeletonPose.WARM_HANDS to SeatPosition.BELOW_LOG,
+                SkeletonPose.PLAY_HARP to SeatPosition.BELOW_LOG,
+                SkeletonPose.GAZE_MOON to SeatPosition.ON_LOG,
+                SkeletonPose.GAZE_SURROUNDINGS to SeatPosition.BELOW_LOG,
                 SkeletonPose.WAVE_HELLO to SeatPosition.ON_LOG,
-                SkeletonPose.STARGAZE to SeatPosition.BELOW_LOG,
             )
             val (nextPose, nextSeat) = showcase[tapCycleIndex % showcase.size]
             tapCycleIndex++
-            triggerHeroPose(nextPose, if (nextPose == SkeletonPose.WAVE_HELLO) 3.4f else 9.0f, seat = nextSeat)
-            spawnTouchSpark(heroX + seatBlend * 8f, effectiveHeroY - 46f, warm = true)
+            requestActivity(nextPose, targetSeat = nextSeat)
+            spawnTouchSpark(effHeroX, effHeroY - 46f, warm = true)
             return TapResult.HERO_REACTED
         }
         spawnTouchSpark(xU, yU, warm = false)
         triggerFireflies(3, atX = xU, atY = yU)
-        if (yU < worldH * 0.44f) {
-            triggerShootingStar()
-        }
+        if (yU < worldH * 0.44f) triggerShootingStar()
         return TapResult.FOREST_SPARK
     }
 
@@ -504,33 +631,25 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
     fun activeSmokeCount(): Int = smokeWisps.count { it.active }
 
     private fun pickNextRandomActivity() {
-        // 42% chance to shift comfortably between ON_LOG and lounging BELOW_LOG!
-        if (rng.nextFloat() < 0.42f) {
-            seatPosition = if (seatPosition == SeatPosition.ON_LOG) SeatPosition.BELOW_LOG else SeatPosition.ON_LOG
+        // Weighted story-like resting rhythm: gazes, warming hands, beer, book, harp, and periodically adding wood!
+        val roll = rng.nextInt(100)
+        val picked = when {
+            roll < 15 -> SkeletonPose.ADD_WOOD
+            roll < 30 -> SkeletonPose.DRINK_BEER
+            roll < 45 -> SkeletonPose.READ_BOOK
+            roll < 60 -> SkeletonPose.PLAY_HARP
+            roll < 72 -> SkeletonPose.GAZE_MOON
+            roll < 84 -> SkeletonPose.GAZE_SURROUNDINGS
+            roll < 93 -> SkeletonPose.WARM_HANDS
+            else -> SkeletonPose.DOZE_NOD
         }
-        val pool = arrayOf(
-            SkeletonPose.DRINK_BEER,
-            SkeletonPose.READ_BOOK,
-            SkeletonPose.PLAY_HARP,
-            SkeletonPose.WARM_HANDS,
-            SkeletonPose.STARGAZE,
-            SkeletonPose.DOZE_NOD,
-            SkeletonPose.RELAX,
-        )
-        var picked = pool[rng.nextInt(pool.size)]
-        if (picked == heroPose) {
-            picked = pool[(rng.nextInt(pool.size) + 1) % pool.size]
+        val finalPose = if (picked == heroPose) SkeletonPose.GAZE_FIRE else picked
+        val nextSeat = if (rng.nextFloat() < 0.34f) {
+            if (seatPosition == SeatPosition.ON_LOG) SeatPosition.BELOW_LOG else SeatPosition.ON_LOG
+        } else {
+            seatPosition
         }
-        val dur = when (picked) {
-            SkeletonPose.PLAY_HARP -> randFloat(8.5f, 13.0f)
-            SkeletonPose.READ_BOOK -> randFloat(8.5f, 13.5f)
-            SkeletonPose.DRINK_BEER -> randFloat(6.0f, 8.5f)
-            SkeletonPose.WARM_HANDS -> randFloat(6.5f, 10.0f)
-            SkeletonPose.STARGAZE -> randFloat(6.5f, 9.5f)
-            SkeletonPose.DOZE_NOD -> randFloat(5.5f, 8.0f)
-            else -> randFloat(6.0f, 9.5f)
-        }
-        triggerHeroPose(picked, dur)
+        requestActivity(finalPose, targetSeat = nextSeat)
     }
 
     private fun spawnTouchSpark(x: Float, y: Float, warm: Boolean) {
@@ -586,11 +705,9 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
 
     private fun spawnRibDrip(isFoam: Boolean) {
         val slot = ribDrips.firstOrNull { !it.active } ?: return
-        val seatShiftX = seatBlend * 11f
-        val seatShiftY = seatBlend * 14f
         slot.active = true
-        slot.x = heroX + seatShiftX + randFloat(1f, 8f)
-        slot.y = heroY + seatShiftY - 26f
+        slot.x = heroX + hipOffX + torsoLean * 0.45f + randFloat(-1f, 6f)
+        slot.y = heroY + hipOffY - 22f
         slot.vy = randFloat(14f, 24f)
         slot.age = 0f
         slot.isFoam = isFoam
@@ -598,12 +715,10 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
 
     private fun spawnHarpSpark() {
         val slot = harpSparks.firstOrNull { !it.active } ?: return
-        val seatShiftX = seatBlend * 11f
-        val seatShiftY = seatBlend * 14f
         slot.active = true
-        slot.x = heroX + seatShiftX + randFloat(14f, 24f)
-        slot.y = heroY + seatShiftY - randFloat(22f, 34f)
-        slot.vx = randFloat(2f, 9f) + windStrength * 6f
+        slot.x = heroX + rHandX + randFloat(-3f, 5f)
+        slot.y = heroY + rHandY - randFloat(4f, 12f)
+        slot.vx = randFloat(2f, 8f) + windStrength * 5f
         slot.vy = -randFloat(14f, 22f)
         slot.age = 0f
         slot.maxAge = randFloat(1.3f, 2.0f)
@@ -615,11 +730,8 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         val dt = dtRaw.coerceAtMost(0.05f)
         simTime += dt
 
-        if (bannerTimer > 0f) {
-            bannerTimer = (bannerTimer - dt).coerceAtLeast(0f)
-        }
+        if (bannerTimer > 0f) bannerTimer = (bannerTimer - dt).coerceAtLeast(0f)
 
-        // Gentle shifting forest night breeze
         windTimer -= dt
         if (windTimer <= 0f) {
             windTarget = randFloat(-0.38f, 0.68f)
@@ -627,14 +739,12 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         }
         windStrength += (windTarget - windStrength) * (dt * 0.45f).coerceAtMost(1f)
 
-        // Calm, hypnotic bonfire breathing (slower & gentler than jittery flame!)
-        fireIntensity += (1.0f - fireIntensity) * (dt * 0.50f).coerceAtMost(1f)
+        fireIntensity += (1.0f - fireIntensity) * (dt * 0.48f).coerceAtMost(1f)
         fireFlicker = 0.92f +
             0.045f * sin(simTime * 4.4f) +
             0.030f * sin(simTime * 7.8f + 1.1f) +
             0.018f * cos(simTime * 11.2f)
 
-        // Rising warm embers
         emberSpawnAccum += dt * (3.2f * fireIntensity)
         while (emberSpawnAccum >= 1f) {
             emberSpawnAccum -= 1f
@@ -643,17 +753,13 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         for (e in embers) {
             if (!e.active) continue
             e.age += dt
-            if (e.age >= e.maxAge) {
-                e.active = false
-                continue
-            }
+            if (e.age >= e.maxAge) { e.active = false; continue }
             val swirl = sin(simTime * 2.5f + e.phase) * 11f
             e.x += (e.vx + swirl + windStrength * 14f) * dt
             e.y += e.vy * dt
             e.vy *= (1f - 0.12f * dt).coerceAtLeast(0.82f)
         }
 
-        // Calm curling translucent campfire smoke wisps
         smokeSpawnAccum += dt * 1.35f
         while (smokeSpawnAccum >= 1f) {
             smokeSpawnAccum -= 1f
@@ -662,15 +768,11 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         for (sw in smokeWisps) {
             if (!sw.active) continue
             sw.age += dt
-            if (sw.age >= sw.maxAge) {
-                sw.active = false
-                continue
-            }
+            if (sw.age >= sw.maxAge) { sw.active = false; continue }
             sw.x += (sw.vx + sin(simTime * 1.4f + sw.phase) * 6.5f + windStrength * 8f) * dt
             sw.y += sw.vy * dt
         }
 
-        // Random firefly waves & quiet stray sparks
         fireflyWaveTimer -= dt
         if (fireflyWaveTimer <= 0f) {
             repeat(rng.nextInt(2, 5)) { spawnFirefly() }
@@ -684,10 +786,7 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         for (ff in fireflies) {
             if (!ff.active) continue
             ff.age += dt
-            if (ff.age >= ff.maxAge) {
-                ff.active = false
-                continue
-            }
+            if (ff.age >= ff.maxAge) { ff.active = false; continue }
             ff.pulsePhase += dt * ff.pulseSpeed
             val wanderX = sin(simTime * 0.80f + ff.pulsePhase) * 9.0f + windStrength * 4.5f
             val wanderY = cos(simTime * 1.00f + ff.pulsePhase * 0.7f) * 6.0f
@@ -699,7 +798,6 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
             if (ff.y > groundBaseY - 12f) { ff.y = groundBaseY - 12f; ff.vy = -abs(ff.vy) }
         }
 
-        // Drifting autumn / shrine leaves
         val bDef = CampfireCatalog.biome(activeBiome)
         if (bDef.hasFallingLeaves && rng.nextFloat() < dt * 0.85f) {
             val slot = leaves.firstOrNull { !it.active }
@@ -718,12 +816,11 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
             lf.phase += dt * 2.2f
             lf.x += (lf.vx + sin(lf.phase) * 14f + windStrength * 9f) * dt
             lf.y += lf.vy * dt
-            if (lf.y > groundBaseY + 6f || lf.x < -16f || lf.x > worldW + 16f) {
-                lf.active = false
-            }
+            if (lf.y > groundBaseY + 6f || lf.x < -16f || lf.x > worldW + 16f) lf.active = false
         }
 
         updateHero(dt)
+        updateTossedLog(dt)
         updateWoodlandGuests(dt)
 
         for (ts in touchSparks) {
@@ -733,161 +830,353 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
         }
     }
 
+    private fun updateTossedLog(dt: Float) {
+        if (!tossedLog.active) return
+        tossedLog.age += dt
+        val u = (tossedLog.age / tossedLog.dur).coerceIn(0f, 1f)
+        tossedLog.x = tossedLog.startX + (fireX - tossedLog.startX) * u
+        tossedLog.y = tossedLog.startY + (fireY - 2f - tossedLog.startY) * u - sin(u * PI.toFloat()) * 26f
+        tossedLog.rotDeg = u * 165f
+        if (u >= 1f) {
+            tossedLog.active = false
+            stokeFire()
+            onWoodAdded?.invoke()
+        }
+    }
+
     private fun updateHero(dt: Float) {
         scarfPhase += dt * (2.4f + abs(windStrength) * 2.6f)
         legSwingPhase += dt * 1.65f
-        poseElapsed += dt
-        poseTimer -= dt
+        stageTimer += dt
 
-        // Smooth transition between sitting ON the log (0f) and lounging BELOW the log (1f)
-        val targetSeat = if (seatPosition == SeatPosition.BELOW_LOG) 1f else 0f
-        seatBlend += (targetSeat - seatBlend) * (dt * 2.4f).coerceAtMost(1f)
-
-        if (poseTimer <= 0f) {
-            pickNextRandomActivity()
+        // 1. Natural 2-phase Log <-> Ground Seat Hop Transition (zero clipping through the log!)
+        if (seatTransitioning) {
+            seatTransProgress = (seatTransProgress + dt / 1.55f).coerceAtMost(1f)
+            val smoothU = seatTransProgress * seatTransProgress * (3f - 2f * seatTransProgress)
+            seatBlend = seatFromBlend + (seatToBlend - seatFromBlend) * smoothU
+            // Hop-step clear of the log during the mid-transition!
+            seatHopArc = sin(seatTransProgress * PI.toFloat()) * 11.5f
+            if (seatTransProgress >= 1f) {
+                seatTransitioning = false
+                seatBlend = seatToBlend
+                seatHopArc = 0f
+            }
+        } else {
+            seatHopArc = 0f
         }
 
-        // Pose-specific living animations!
-        if (heroPose == SkeletonPose.DRINK_BEER && poseElapsed > 0.8f && poseElapsed < 5.0f) {
-            // Rhythmic chug cycles: tilts tankard & amber beer + foam hilariously drip through his ribs!
-            val sipCycle = (poseElapsed % 2.4f)
-            if (sipCycle in 0.4f..1.45f) {
-                beerDripAccum += dt * 3.1f
-                while (beerDripAccum >= 1f) {
-                    beerDripAccum -= 1f
-                    spawnRibDrip(isFoam = rng.nextFloat() < 0.30f)
+        // 2. Natural 3-Phase Activity State Machine (STOWING -> RESTING -> EQUIPPING -> PERFORMING)
+        when (activityStage) {
+            ActivityStage.STOWING -> {
+                propBlend = (1f - stageTimer / 0.85f).coerceIn(0f, 1f)
+                beerLiftBlend *= (1f - dt * 5f).coerceAtLeast(0f)
+                if (stageTimer >= 0.85f) {
+                    propBlend = 0f
+                    activityStage = ActivityStage.RESTING
+                    stageTimer = 0f
+                }
+            }
+            ActivityStage.RESTING -> {
+                propBlend = 0f
+                if (stageTimer >= 0.55f) {
+                    val next = pendingPose ?: SkeletonPose.GAZE_FIRE
+                    enterNewPose(next, poseTimer)
+                }
+            }
+            ActivityStage.EQUIPPING -> {
+                propBlend = (stageTimer / 0.85f).coerceIn(0f, 1f)
+                if (stageTimer >= 0.85f) {
+                    propBlend = 1f
+                    activityStage = ActivityStage.PERFORMING
+                    stageTimer = 0f
+                    poseElapsed = 0f
+                    if (heroPose == SkeletonPose.DRINK_BEER) onBeerSip?.invoke()
+                    if (heroPose == SkeletonPose.ADD_WOOD) holdingFirewood = true
+                }
+            }
+            ActivityStage.PERFORMING -> {
+                poseElapsed += dt
+                poseTimer -= dt
+                if (poseTimer <= 0f) {
+                    pickNextRandomActivity()
                 }
             }
         }
+
+        // 3. Activity-specific sub-animations (only while cleanly PERFORMING!)
+        if (activityStage == ActivityStage.PERFORMING) {
+            when (heroPose) {
+                SkeletonPose.DRINK_BEER -> {
+                    val cycle = poseElapsed % 2.8f
+                    val targetLift = when {
+                        cycle < 0.55f -> cycle / 0.55f
+                        cycle < 1.65f -> 1f
+                        cycle < 2.20f -> 1f - (cycle - 1.65f) / 0.55f
+                        else -> 0f
+                    }
+                    beerLiftBlend += (targetLift - beerLiftBlend) * expSmooth(dt, 7.5f)
+                    if (cycle in 0.55f..1.65f) {
+                        beerDripAccum += dt * 3.0f
+                        while (beerDripAccum >= 1f) {
+                            beerDripAccum -= 1f
+                            spawnRibDrip(isFoam = rng.nextFloat() < 0.30f)
+                        }
+                    }
+                }
+                SkeletonPose.READ_BOOK -> {
+                    bookTurnTimer -= dt
+                    if (bookTurnTimer <= 0f) {
+                        bookPageProgress = 0.01f
+                        bookTurnTimer = randFloat(2.8f, 4.6f)
+                    }
+                    if (bookPageProgress > 0f) {
+                        bookPageProgress += dt * 1.35f
+                        if (bookPageProgress >= 1f) bookPageProgress = 0f
+                    }
+                }
+                SkeletonPose.PLAY_HARP -> {
+                    harpStrumPhase += dt * 4.0f
+                    harpPluckTimer -= dt
+                    if (harpPluckTimer <= 0f) {
+                        spawnHarpSpark()
+                        onHarpPluck?.invoke(harpNoteIndex)
+                        harpNoteIndex = (harpNoteIndex + 1) % 8
+                        harpPluckTimer = randFloat(0.70f, 1.18f)
+                    }
+                }
+                SkeletonPose.ADD_WOOD -> {
+                    // 0..1.1s leans forward holding split log -> at 1.1s tosses log cleanly into the fire!
+                    if (!woodTossedInPose && poseElapsed >= 1.10f) {
+                        woodTossedInPose = true
+                        holdingFirewood = false
+                        propBlend = 0f
+                        tossedLog.active = true
+                        tossedLog.startX = heroX + rHandX
+                        tossedLog.startY = heroY + rHandY
+                        tossedLog.x = tossedLog.startX
+                        tossedLog.y = tossedLog.startY
+                        tossedLog.rotDeg = -18f
+                        tossedLog.age = 0f
+                        tossedLog.dur = 0.65f
+                    }
+                }
+                else -> {
+                    beerLiftBlend += (0f - beerLiftBlend) * expSmooth(dt, 6f)
+                }
+            }
+        } else {
+            beerLiftBlend += (0f - beerLiftBlend) * expSmooth(dt, 6f)
+        }
+
         for (dr in ribDrips) {
             if (!dr.active) continue
             dr.age += dt
             dr.vy += 64f * dt
             dr.y += dr.vy * dt
-            if (dr.y >= groundBaseY + 4f || dr.age > 1.8f) {
-                dr.active = false
-            }
-        }
-
-        if (heroPose == SkeletonPose.READ_BOOK) {
-            bookTurnTimer -= dt
-            if (bookTurnTimer <= 0f) {
-                bookPageProgress = 0.01f
-                bookTurnTimer = randFloat(2.8f, 4.5f)
-            }
-            if (bookPageProgress > 0f) {
-                bookPageProgress += dt * 1.45f
-                if (bookPageProgress >= 1f) bookPageProgress = 0f
-            }
-        } else {
-            bookPageProgress = 0f
-        }
-
-        if (heroPose == SkeletonPose.PLAY_HARP) {
-            harpStrumPhase += dt * 4.2f
-            harpPluckTimer -= dt
-            if (harpPluckTimer <= 0f) {
-                spawnHarpSpark()
-                onHarpPluck?.invoke(harpNoteIndex)
-                harpNoteIndex = (harpNoteIndex + 1) % 8
-                harpPluckTimer = randFloat(0.68f, 1.15f)
-            }
+            if (dr.y >= groundBaseY + 4f || dr.age > 1.8f) dr.active = false
         }
         for (hs in harpSparks) {
             if (!hs.active) continue
             hs.age += dt
-            if (hs.age >= hs.maxAge) {
-                hs.active = false
-                continue
-            }
+            if (hs.age >= hs.maxAge) { hs.active = false; continue }
             hs.x += (hs.vx + sin(simTime * 3.2f + hs.phase) * 5.5f) * dt
             hs.y += hs.vy * dt
         }
 
-        // Natural blinking + sleepy doze eyes
+        // 4. Compute Smooth Continuously Interpolated 2D Joint Targets (ZERO SNAPPING!)
+        val targetHipX = 2f + seatBlend * 14f + sin(seatTransProgress * PI.toFloat()) * (if (seatTransitioning) 6f else 0f)
+        val targetHipY = -5f + seatBlend * 15f - seatHopArc
+        val poseLean = when {
+            seatTransitioning -> 5.5f
+            activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> -4.5f
+            heroPose == SkeletonPose.WARM_HANDS -> 4.2f
+            heroPose == SkeletonPose.ADD_WOOD && !woodTossedInPose -> 7.5f
+            heroPose == SkeletonPose.READ_BOOK -> 2.8f
+            heroPose == SkeletonPose.DOZE_NOD -> 2.5f
+            heroPose == SkeletonPose.GAZE_MOON -> -2.8f
+            else -> 0.5f
+        }
+        val targetLean = -seatBlend * 4.5f + poseLean
+
+        val jSmooth = expSmooth(dt, 7.2f)
+        hipOffX += (targetHipX - hipOffX) * jSmooth
+        hipOffY += (targetHipY - hipOffY) * jSmooth
+        torsoLean += (targetLean - torsoLean) * jSmooth
+
+        val shX = hipOffX + torsoLean
+        val shY = hipOffY - 25f + sin(simTime * 1.7f) * 0.9f
+        val kneeFrontX = hipOffX + 6f + seatBlend * 6f
+        val kneeFrontY = hipOffY + 5f - seatBlend * 13.5f
+
+        var tLEx = shX - 7f; var tLEy = shY + 12f
+        var tLHx = hipOffX - 9f; var tLHy = hipOffY + 1f
+        var tREx = shX + 8f; var tREy = shY + 12f
+        var tRHx = kneeFrontX - 1f; var tRHy = kneeFrontY + 1f
+
+        when {
+            seatTransitioning -> {
+                // Both gloved hands brace against the log/hips naturally during hop transition!
+                tLEx = shX - 6f; tLEy = shY + 11f
+                tLHx = hipOffX - 8f; tLHy = hipOffY + 4f
+                tREx = shX + 7f; tREy = shY + 11f
+                tRHx = hipOffX + 8f; tRHy = hipOffY + 4f
+            }
+            activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> {
+                // Reaches gently back toward backpack / firewood stack beside the log!
+                tLEx = shX - 9f; tLEy = shY + 11f
+                tLHx = shX - 18f; tLHy = shY + 19f
+                tREx = shX - 3f; tREy = shY + 13f
+                tRHx = shX - 14f; tRHy = shY + 20f
+            }
+            activityStage == ActivityStage.RESTING -> {
+                // Relaxed neutral breath between props
+            }
+            heroPose == SkeletonPose.WARM_HANDS -> {
+                val rub = sin(simTime * 5.2f) * 1.2f
+                tLEx = shX + 10f; tLEy = shY + 11f
+                tLHx = shX + 21f; tLHy = shY + 8f - rub
+                tREx = shX + 11f; tREy = shY + 9f
+                tRHx = shX + 22f; tRHy = shY + 6f + rub
+            }
+            heroPose == SkeletonPose.WAVE_HELLO -> {
+                val wave = sin(simTime * 8.8f) * 5.2f
+                tREx = shX + 12f; tREy = shY - 3f
+                tRHx = shX + 16f + wave * 0.55f; tRHy = shY - 17f
+            }
+            heroPose == SkeletonPose.DRINK_BEER -> {
+                tLEx = shX - 5f; tLEy = shY + 13f
+                tLHx = kneeFrontX - 3f; tLHy = kneeFrontY
+                tREx = shX + 11f; tREy = shY + 9f - beerLiftBlend * 6f
+                tRHx = shX + 14.5f - beerLiftBlend * 2.5f; tRHy = shY + 3f - beerLiftBlend * 9.5f
+            }
+            heroPose == SkeletonPose.READ_BOOK -> {
+                val bx = shX + 15f; val by = shY + 11f
+                tLEx = shX + 6f; tLEy = shY + 13f
+                tLHx = bx - 4f; tLHy = by + 2f
+                tREx = shX + 9f; tREy = shY + 12f
+                tRHx = bx + 3f; tRHy = by + 2f
+            }
+            heroPose == SkeletonPose.PLAY_HARP -> {
+                val hx = shX + 14.5f; val hy = shY + 6f
+                val pluckY = sin(harpStrumPhase) * 4.5f
+                tLEx = shX + 6f; tLEy = shY + 11f
+                tLHx = hx - 3f; tLHy = hy + 5f
+                tREx = shX + 9f; tREy = shY + 10f
+                tRHx = hx + 4f; tRHy = hy + pluckY
+            }
+            heroPose == SkeletonPose.ADD_WOOD -> {
+                if (!woodTossedInPose) {
+                    // Forward leaning two-handed firewood toss!
+                    val wind = (poseElapsed / 1.1f).coerceIn(0f, 1f)
+                    tLEx = shX + 8f + wind * 5f; tLEy = shY + 11f - wind * 4f
+                    tLHx = shX + 16f + wind * 8f; tLHy = shY + 10f - wind * 6f
+                    tREx = shX + 10f + wind * 6f; tREy = shY + 10f - wind * 4f
+                    tRHx = shX + 20f + wind * 9f; tRHy = shY + 9f - wind * 6f
+                } else {
+                    // Follows through warming hands after log hits fire!
+                    tLEx = shX + 10f; tLEy = shY + 10f
+                    tLHx = shX + 20f; tLHy = shY + 7f
+                    tREx = shX + 11f; tREy = shY + 9f
+                    tRHx = shX + 22f; tRHy = shY + 6f
+                }
+            }
+            else -> Unit // GAZE_FIRE, GAZE_MOON, GAZE_SURROUNDINGS, DOZE_NOD use relaxed hands
+        }
+
+        val armSmooth = expSmooth(dt, 8.2f)
+        lElbowX += (tLEx - lElbowX) * armSmooth
+        lElbowY += (tLEy - lElbowY) * armSmooth
+        lHandX += (tLHx - lHandX) * armSmooth
+        lHandY += (tLHy - lHandY) * armSmooth
+        rElbowX += (tREx - rElbowX) * armSmooth
+        rElbowY += (tREy - rElbowY) * armSmooth
+        rHandX += (tRHx - rHandX) * armSmooth
+        rHandY += (tRHy - rHandY) * armSmooth
+
+        // 5. Natural Blinking & Living Adventurer Gaze (Moon, Bonfire, Surroundings, Viewer!)
         blinkCooldown -= dt
         if (blinkCooldown <= 0f) {
             blinkDuration = 0.16f
             blinkCooldown = randFloat(2.4f, 5.4f)
         }
-        if (blinkDuration > 0f) {
-            blinkDuration = (blinkDuration - dt).coerceAtLeast(0f)
-            heroBlink = 1f
-        } else if (heroPose == SkeletonPose.DOZE_NOD && poseElapsed in 0.7f..4.0f) {
-            heroBlink = 0.88f
-        } else {
-            heroBlink = 0f
+        heroBlink = when {
+            blinkDuration > 0f -> {
+                blinkDuration = (blinkDuration - dt).coerceAtLeast(0f)
+                1f
+            }
+            heroPose == SkeletonPose.DOZE_NOD && activityStage == ActivityStage.PERFORMING && poseElapsed in 0.7f..4.4f -> 0.88f
+            else -> 0f
         }
 
-        // Expressive eye tracking & skull tilt per activity
         var targetLookX = 0.48f
-        var targetLookY = 0.06f
-        var targetTilt = sin(simTime * 0.6f) * 2.8f
+        var targetLookY = 0.08f
+        var targetTilt = sin(simTime * 0.6f) * 2.5f
 
-        when (heroPose) {
-            SkeletonPose.WAVE_HELLO -> {
-                targetLookX = 0.0f
-                targetLookY = -0.04f
-                targetTilt = -9f
+        when {
+            activityStage == ActivityStage.STOWING || activityStage == ActivityStage.EQUIPPING -> {
+                targetLookX = -0.65f
+                targetLookY = 0.35f
+                targetTilt = 10f
             }
-            SkeletonPose.DRINK_BEER -> {
-                val sipCycle = poseElapsed % 2.4f
-                val drinking = sipCycle in 0.35f..1.45f
+            heroPose == SkeletonPose.GAZE_MOON -> {
+                // Gazes peacefully up at the crescent moon in the upper right sky!
+                targetLookX = 0.55f
+                targetLookY = -0.65f
+                targetTilt = -20f
+            }
+            heroPose == SkeletonPose.GAZE_FIRE -> {
+                targetLookX = 0.68f
+                targetLookY = 0.25f + sin(simTime * 1.9f) * 0.12f
+                targetTilt = 6f + sin(simTime * 1.1f) * 2.2f
+            }
+            heroPose == SkeletonPose.GAZE_SURROUNDINGS -> {
+                // Slow curious scan: dark pines left -> owl/fireflies -> pierced sword right -> gentle glance at viewer!
+                val scan = (poseElapsed % 8.0f)
+                when {
+                    scan < 2.2f -> { targetLookX = -0.78f; targetLookY = -0.10f; targetTilt = -8f }
+                    scan < 4.4f -> { targetLookX = 0.80f; targetLookY = 0.05f; targetTilt = 5f }
+                    scan < 6.2f -> { targetLookX = 0.0f; targetLookY = -0.05f; targetTilt = -4f } // Quiet inviting look toward viewer!
+                    else -> { targetLookX = 0.52f; targetLookY = -0.35f; targetTilt = -12f }
+                }
+            }
+            heroPose == SkeletonPose.WAVE_HELLO -> {
+                targetLookX = 0.0f; targetLookY = -0.04f; targetTilt = -9f
+            }
+            heroPose == SkeletonPose.DRINK_BEER -> {
                 targetLookX = 0.25f
-                targetLookY = if (drinking) -0.25f else 0.10f
-                targetTilt = if (drinking) -15f else -2f
+                targetLookY = -0.22f * beerLiftBlend + 0.08f * (1f - beerLiftBlend)
+                targetTilt = -15f * beerLiftBlend - 1f
             }
-            SkeletonPose.READ_BOOK -> {
+            heroPose == SkeletonPose.READ_BOOK -> {
                 targetLookX = 0.38f + sin(simTime * 1.4f) * 0.22f
-                targetLookY = 0.42f
+                targetLookY = 0.44f
                 targetTilt = 14f
             }
-            SkeletonPose.PLAY_HARP -> {
-                targetLookX = 0.40f
-                targetLookY = 0.12f
-                targetTilt = sin(simTime * 1.7f) * 6.5f - 2f
+            heroPose == SkeletonPose.PLAY_HARP -> {
+                targetLookX = 0.42f
+                targetLookY = 0.10f
+                targetTilt = sin(simTime * 1.6f) * 6.0f - 2f
             }
-            SkeletonPose.WARM_HANDS -> {
-                targetLookX = 0.64f
-                targetLookY = 0.18f
-                targetTilt = 6f
+            heroPose == SkeletonPose.ADD_WOOD -> {
+                targetLookX = 0.72f
+                targetLookY = 0.20f
+                targetTilt = if (!woodTossedInPose) 10f else -4f
             }
-            SkeletonPose.STARGAZE -> {
-                targetLookX = 0.30f
-                targetLookY = -0.58f
-                targetTilt = -18f
+            heroPose == SkeletonPose.WARM_HANDS -> {
+                targetLookX = 0.64f; targetLookY = 0.20f; targetTilt = 6f
             }
-            SkeletonPose.DOZE_NOD -> {
-                targetTilt = if (poseElapsed < 4.0f) {
-                    (poseElapsed / 4.0f).coerceIn(0f, 1f) * 20f
-                } else {
-                    -7f
-                }
-                targetLookX = 0.25f
-                targetLookY = 0.38f
-            }
-            SkeletonPose.RELAX -> {
-                var nearestDist = 92f
-                for (ff in fireflies) {
-                    if (!ff.active) continue
-                    val d = hypot(ff.x - heroX, ff.y - (heroY - 46f))
-                    if (d < nearestDist) {
-                        nearestDist = d
-                        targetLookX = ((ff.x - heroX) / 60f).coerceIn(-0.85f, 0.85f)
-                        targetLookY = ((ff.y - (heroY - 46f)) / 60f).coerceIn(-0.65f, 0.55f)
-                        targetTilt = targetLookX * 6f
-                    }
-                }
+            heroPose == SkeletonPose.DOZE_NOD -> {
+                targetTilt = if (poseElapsed < 4.4f) (poseElapsed / 4.4f).coerceIn(0f, 1f) * 20f else -7f
+                targetLookX = 0.25f; targetLookY = 0.38f
             }
         }
-        val smooth = (dt * 6.0f).coerceAtMost(1f)
-        eyeLookX += (targetLookX - eyeLookX) * smooth
-        eyeLookY += (targetLookY - eyeLookY) * smooth
-        headTiltDeg += (targetTilt - headTiltDeg) * smooth
+        val eyeSmooth = expSmooth(dt, 5.5f)
+        eyeLookX += (targetLookX - eyeLookX) * eyeSmooth
+        eyeLookY += (targetLookY - eyeLookY) * eyeSmooth
+        headTiltDeg += (targetTilt - headTiltDeg) * eyeSmooth
     }
 
     private fun updateWoodlandGuests(dt: Float) {
-        // Shooting star
         shootingStarTimer -= dt
         if (shootingStarTimer <= 0f) {
             triggerShootingStar()
@@ -900,7 +1189,6 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
             if (shootingStar.age >= shootingStar.maxAge) shootingStar.active = false
         }
 
-        // Night Owl guest
         owlTimer -= dt
         if (!owl.active && owlTimer <= 0f) {
             owl.active = true
@@ -921,17 +1209,13 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
                 0 -> {
                     owl.x += (owl.targetX - owl.x) * (dt * 1.8f).coerceAtMost(1f)
                     owl.y += (owl.targetY - owl.y) * (dt * 1.8f).coerceAtMost(1f)
-                    if (hypot(owl.targetX - owl.x, owl.targetY - owl.y) < 4f) {
-                        owl.state = 1
-                        owl.timer = 0f
-                    }
+                    if (hypot(owl.targetX - owl.x, owl.targetY - owl.y) < 4f) { owl.state = 1; owl.timer = 0f }
                 }
                 1 -> {
                     owl.blinkTimer -= dt
                     if (owl.blinkTimer <= -0.18f) owl.blinkTimer = randFloat(2.2f, 4.0f)
                     if (owl.timer >= 8.5f) {
-                        owl.state = 2
-                        owl.timer = 0f
+                        owl.state = 2; owl.timer = 0f
                         owl.facing = if (owl.x < worldW * 0.5f) -1 else 1
                     }
                 }
@@ -946,7 +1230,6 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
             }
         }
 
-        // Shy glowing forest eyes peeking from the dark pines
         forestEyesTimer -= dt
         if (!forestEyes.active && forestEyesTimer <= 0f) {
             forestEyes.active = true
@@ -966,7 +1249,6 @@ class CampfireEngine(seed: Long = 0xB04E5C02L) {
             }
         }
 
-        // Orbiting Glowing Ember Moth
         mothTimer -= dt
         if (!moth.active && mothTimer <= 0f) {
             moth.active = true

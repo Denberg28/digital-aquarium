@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.2)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.3)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.2"
+        default: "pixel-bone-v0.1.0-rc.3"
 
 permissions:
   contents: write
@@ -83,21 +83,24 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Refined Bone Anatomy, Calm Bonfire, Pierced Sword & Living Camp Activities
+          ## Pixel Bone ${TAG} — Armored Adventurer, Gloves & Boots, Natural Zero-Snap Transitions & Living Campfire Rhythm
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.1; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.2; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **Refined Anatomical Bone Structure**: Sculpted cranium with recessed eye sockets, tiny dark nasal cavity, sleek jaw with 3 delicate tooth slits, clavicles, central sternum, 4 tapered curved ribs around Marrow's ember-heart, segmented vertebrae, butterfly pelvis, and articulated round bone joints on arms and legs.
-          - **Calm, Hypnotic Bonfire & Adventurer's Pierced Sword**: Replaced sharp flames with 5 silky S-curved slow-breathing flame ribbons, glowing coal bed, charred firewood with ember-cracks, organic firelit hearth stones, soft rising smoke wisps, traveler's bedroll pack, and a weathered **Adventurer's Sword piercing the ground** beside the fire (with live flickering firelight glint on the blade — tap the sword for sparks!).
-          - **Living Random Camp Activities & Lounging Below the Log**: Marrow smoothly shifts between sitting **on top of the log** and **lounging comfortably on the grass below the log** leaning back with one knee propped up, cycling naturally (or on tap!) through:
-            - **Drinking Foamy Beer** *(amber tankard + foam crown, with beer & foam drops hilariously dripping through his ribs!)*
-            - **Reading a Glowing Book** *(open leather tome with animated turning pages)*
-            - **Playing a Traveler's Harp** *(curved golden harp with vibrating strings, rising musical star sparks & real gentle plucked D-Dorian harp notes!)*
-            - **Warming Hands**, **Stargazing**, **Sleepy Dozing (`z`)**, and **Waving Hello**.
-          - **Visual Polish from Real Hardware Feedback**: Seamless geometric crescent moon (zero cutout circle halo), Shrine Torii cleanly framed in the left woodland clearing away from Marrow's head, richer layered pine silhouettes, and shy glowing forest eyes peeking from the dark pines.
+          - **Armored Adventurer Marrow (Armor + Gloves + Boots)**:
+            - **Open-Rib Adventurer Breastplate & Layered Pauldrons**: Curved metallic shoulder pauldrons catching warm flickering firelight, sculpted upper gorget collar, side cuirass flanks, diagonal leather bandolier, brass-buckled waist belt, hip tassets, and tattered cloak hem — all designed to keep Marrow's glowing 4 ribs and pulsing soul ember-heart unmistakably visible!
+            - **Armored Gloves / Gauntlets**: Steel elbow cops, cuffed leather/steel bracers, and knuckle-plated adventurer gloves across all 6 outfit palettes.
+            - **Rugged Adventurer Boots**: Steel knee-cop plates and knee-high cuffed leather boots with armored toe-caps and dark soles that dangle naturally on the log and prop/stretch cleanly when lounging on the grass.
+          - **Natural Zero-Snap Activity & Log-to-Ground Transitions**:
+            - **3-Phase Prop Choreography (`STOWING → RESTING → EQUIPPING → PERFORMING`)**: Marrow never snaps abruptly between Beer, Harp, Book, or Firewood — he reaches back toward his pack/stack to smoothly set away his current prop, takes a quiet breath, and reaches naturally for the next one!
+            - **Continuous 2D Skeletal Joint Interpolation**: Hips, torso lean, elbows, and gloved hands glide smoothly with frame-rate-independent exponential smoothing.
+            - **2-Phase Log-Hop Seat Transition**: Switching between sitting **on the log** and **lounging on the grass below the log** now lifts Marrow cleanly clear of the log in a natural hop-step arc while his gloved hands brace and his boots tuck over the edge.
+          - **Adding Firewood & Living Storyteller Gazes**:
+            - **Camp Firewood Stack + `ADD_WOOD`**: From time to time Marrow reaches for a split log from the camp woodpile, leans forward, and tosses it in a spinning parabolic arc into the bonfire — stoking the flames with a warm ember burst and hollow wooden thud + crackle sound!
+            - **Living Adventurer Gazes**: Unhurried gazing at the **crescent moon** (`GAZE_MOON`), the **breathing bonfire** (`GAZE_FIRE`), and the **dark pines, pierced sword & viewer** (`GAZE_SURROUNDINGS`) — like a living resting adventurer awaiting to share stories.
 
           ### SHA-256 Checksum
           \`\`\`

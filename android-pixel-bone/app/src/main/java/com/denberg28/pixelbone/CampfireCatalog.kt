@@ -4,7 +4,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 // ---------------------------------------------------------------------------
-// Catalog — 6 Nocturnal Campfire Worlds & 6 Skeleton Adventurer Styles
+// Catalog — 6 Nocturnal Campfire Worlds & 6 Armored Skeleton Adventurer Styles
 // ---------------------------------------------------------------------------
 enum class CampBiomeId(val index: Int) {
     WHISPERING_PINES(0),
@@ -77,6 +77,10 @@ data class SkeletonStyleDef(
     val scarfAccent: Int,
     val hatAccent: Int,
     val heartGlow: Int,
+    val armorPlate: Int,
+    val armorEdge: Int,
+    val armorTrim: Int,
+    val leatherDark: Int,
 )
 
 object CampfireCatalog {
@@ -169,7 +173,7 @@ object CampfireCatalog {
             groundFill = 0xFF080C16.toInt(),
             groundEdge = 0xFF5674A4.toInt(),
             grassColor = 0xFF68A6B8.toInt(),
-            fireOuter = 0xFF42C8FF.toInt(),   // Soul-ember watchfire!
+            fireOuter = 0xFF42C8FF.toInt(),
             fireInner = 0xFFA2F2FF.toInt(),
             fireCore = 0xFFFFFFFF.toInt(),
             fireflyPrimary = 0xFFA6EAFF.toInt(),
@@ -205,10 +209,14 @@ object CampfireCatalog {
             bonePrimary = 0xFFF0F4FA.toInt(),
             boneHighlight = 0xFFFFFFFF.toInt(),
             eyeGlow = 0xFFFFCA68.toInt(),
-            scarfColor = 0xFFE86448.toInt(),
-            scarfAccent = 0xFFFFA876.toInt(),
+            scarfColor = 0xFFD85C42.toInt(),
+            scarfAccent = 0xFFFFA674.toInt(),
             hatAccent = 0xFF8C6244.toInt(),
             heartGlow = 0xFFFF9648.toInt(),
+            armorPlate = 0xFF3A4858.toInt(),
+            armorEdge = 0xFF9AB2C8.toInt(),
+            armorTrim = 0xFFD8A862.toInt(),
+            leatherDark = 0xFF5A3B28.toInt(),
         ),
         SkeletonStyleDef(
             id = SkeletonStyleId.EMBER_KNIGHT,
@@ -219,8 +227,12 @@ object CampfireCatalog {
             eyeGlow = 0xFFFF9E42.toInt(),
             scarfColor = 0xFFD89A3C.toInt(),
             scarfAccent = 0xFFFFDF88.toInt(),
-            hatAccent = 0xFF96A8BE.toInt(),
+            hatAccent = 0xFFA2B6CC.toInt(),
             heartGlow = 0xFFFF7A36.toInt(),
+            armorPlate = 0xFF485464.toInt(),
+            armorEdge = 0xFFC2D2E2.toInt(),
+            armorTrim = 0xFFE8B85A.toInt(),
+            leatherDark = 0xFF4E3424.toInt(),
         ),
         SkeletonStyleDef(
             id = SkeletonStyleId.MOSS_DRUID,
@@ -229,10 +241,14 @@ object CampfireCatalog {
             bonePrimary = 0xFFEAF4EC.toInt(),
             boneHighlight = 0xFFF8FFF8.toInt(),
             eyeGlow = 0xFF7CFFD0.toInt(),
-            scarfColor = 0xFF44A87A.toInt(),
+            scarfColor = 0xFF3E9C72.toInt(),
             scarfAccent = 0xFF96F0C0.toInt(),
             hatAccent = 0xFF66E298.toInt(),
             heartGlow = 0xFF56F2B4.toInt(),
+            armorPlate = 0xFF2E483E.toInt(),
+            armorEdge = 0xFF82C4A8.toInt(),
+            armorTrim = 0xFFC8A664.toInt(),
+            leatherDark = 0xFF443624.toInt(),
         ),
         SkeletonStyleDef(
             id = SkeletonStyleId.STAR_MAGE,
@@ -241,10 +257,14 @@ object CampfireCatalog {
             bonePrimary = 0xFFEEF2FF.toInt(),
             boneHighlight = 0xFFFFFFFF.toInt(),
             eyeGlow = 0xFF6EE8FF.toInt(),
-            scarfColor = 0xFF5E6CE6.toInt(),
+            scarfColor = 0xFF5462D8.toInt(),
             scarfAccent = 0xFFB2C4FF.toInt(),
             hatAccent = 0xFF4452B8.toInt(),
             heartGlow = 0xFF66D8FF.toInt(),
+            armorPlate = 0xFF2A3458.toInt(),
+            armorEdge = 0xFF92A8E4.toInt(),
+            armorTrim = 0xFFE0C27A.toInt(),
+            leatherDark = 0xFF322C4A.toInt(),
         ),
         SkeletonStyleDef(
             id = SkeletonStyleId.FROST_NOMAD,
@@ -253,10 +273,14 @@ object CampfireCatalog {
             bonePrimary = 0xFFE0F4FF.toInt(),
             boneHighlight = 0xFFFFFFFF.toInt(),
             eyeGlow = 0xFF9EEBFF.toInt(),
-            scarfColor = 0xFF46A6D8.toInt(),
+            scarfColor = 0xFF429EC8.toInt(),
             scarfAccent = 0xFFB8ECFF.toInt(),
             hatAccent = 0xFF88D4F2.toInt(),
             heartGlow = 0xFF72DAFF.toInt(),
+            armorPlate = 0xFF324C60.toInt(),
+            armorEdge = 0xFFAAD8F0.toInt(),
+            armorTrim = 0xFFD8ECF8.toInt(),
+            leatherDark = 0xFF36424E.toInt(),
         ),
         SkeletonStyleDef(
             id = SkeletonStyleId.CAMP_COOK,
@@ -265,10 +289,14 @@ object CampfireCatalog {
             bonePrimary = 0xFFF8F4EC.toInt(),
             boneHighlight = 0xFFFFFFFF.toInt(),
             eyeGlow = 0xFFFFD872.toInt(),
-            scarfColor = 0xFFD98242.toInt(),
+            scarfColor = 0xFFD47B3E.toInt(),
             scarfAccent = 0xFFFFD094.toInt(),
             hatAccent = 0xFFD45E4A.toInt(),
             heartGlow = 0xFFFFAE54.toInt(),
+            armorPlate = 0xFF564234.toInt(),
+            armorEdge = 0xFFC29E82.toInt(),
+            armorTrim = 0xFFE8BE76.toInt(),
+            leatherDark = 0xFF66422C.toInt(),
         ),
     )
 

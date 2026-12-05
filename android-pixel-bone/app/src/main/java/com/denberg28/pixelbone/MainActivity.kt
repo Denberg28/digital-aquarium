@@ -53,6 +53,7 @@ class MainActivity : Activity() {
         soundEngine = CampfireSoundEngine(this)
         engine.onHarpPluck = { noteIdx -> soundEngine.triggerHarpPluck(noteIdx) }
         engine.onBeerSip = { soundEngine.triggerBeerClink() }
+        engine.onWoodAdded = { soundEngine.triggerWoodToss() }
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 

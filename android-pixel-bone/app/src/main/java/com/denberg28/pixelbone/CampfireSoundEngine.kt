@@ -51,9 +51,11 @@ class BonfireSynthCore(seed: Int = 0xB04E77) {
     private val harpAge = FloatArray(4)
     private var harpNextSlot = 0
 
-    // Subtle wooden beer-tankard clink voice
+    // Subtle wooden beer-tankard clink & firewood toss thud
     private var clinkEnv = 0f
     private var clinkPhase = 0f
+    private var woodThudEnv = 0f
+    private var woodThudPhase = 0f
 
     // Distant calm midnight cricket envelope
     private var cricketPhase = 0f
@@ -74,6 +76,7 @@ class BonfireSynthCore(seed: Int = 0xB04E77) {
     @Volatile private var pendingStokeBurst: Int = 0
     @Volatile private var pendingHarpNote: Int = -1
     @Volatile private var pendingClink: Boolean = false
+    @Volatile private var pendingWoodThud: Boolean = false
 
     private var bonfireGain = 0f
     private var chordsGain = 0f
@@ -81,6 +84,11 @@ class BonfireSynthCore(seed: Int = 0xB04E77) {
 
     fun triggerStokeCrackle() {
         pendingStokeBurst = (pendingStokeBurst + 4).coerceAtMost(8)
+    }
+
+    fun triggerWoodToss() {
+        pendingWoodThud = true
+        pendingStokeBurst = (pendingStokeBurst + 5).coerceAtMost(8)
     }
 
     fun triggerHarpPluck(noteIndex: Int) {
@@ -144,6 +152,11 @@ class BonfireSynthCore(seed: Int = 0xB04E77) {
             clinkEnv = 0.12f
             clinkPhase = 0f
         }
+        if (pendingWoodThud) {
+            pendingWoodThud = false
+            woodThudEnv = 0.24f
+            woodThudPhase = 0f
+        }
 
         for (f in 0 until frames) {
             val targetBon = if (bonfireEnabled) 1f else 0f
@@ -198,7 +211,7 @@ class BonfireSynthCore(seed: Int = 0xB04E77) {
             val crGate = if (sin(cricketPhase) > 0.64f) (sin(cricketPulsePhase) * 0.5f + 0.5f) else 0f
             val cricket = sin(cricketCarrier) * crGate * 0.010f
 
-            // 5. Delicate plucked Traveler's Harp string resonance (when Marrow plays his harp!)
+            // 5. Delicate plucked Traveler's Harp string resonance
             var harpSig = 0f
             for (i in harpEnv.indices) {
                 val e = harpEnv[i]
@@ -214,16 +227,22 @@ class BonfireSynthCore(seed: Int = 0xB04E77) {
                 }
             }
 
-            // 6. Tiny cozy mug clink
+            // 6. Tiny cozy mug clink + hollow firewood toss thud
             var clinkSig = 0f
             if (clinkEnv > 0.001f) {
                 clinkPhase += TWO_PI * 1480f / sr
                 clinkSig = (sin(clinkPhase) * 0.65f + sin(clinkPhase * 2.1f) * 0.35f) * clinkEnv
                 clinkEnv *= 0.9978f
             }
+            var thudSig = 0f
+            if (woodThudEnv > 0.001f) {
+                woodThudPhase += TWO_PI * (128f + woodThudEnv * 140f) / sr
+                thudSig = (sin(woodThudPhase) * 0.75f + nextRand() * 0.25f) * woodThudEnv
+                woodThudEnv *= 0.9968f
+            }
 
-            var l = (lpRumbleL * 0.70f * flicker + hpL * 0.14f * breezeSwell + crkL * 0.55f + cricket * 0.6f + harpSig * 0.78f + clinkSig * 0.7f) * bonfireGain
-            var r = (lpRumbleR * 0.70f * flicker + hpR * 0.14f * breezeSwell + crkR * 0.55f + cricket * 1.0f + harpSig * 0.68f + clinkSig * 0.6f) * bonfireGain
+            var l = (lpRumbleL * 0.70f * flicker + hpL * 0.14f * breezeSwell + crkL * 0.55f + cricket * 0.6f + harpSig * 0.78f + clinkSig * 0.7f + thudSig * 0.8f) * bonfireGain
+            var r = (lpRumbleR * 0.70f * flicker + hpR * 0.14f * breezeSwell + crkR * 0.55f + cricket * 1.0f + harpSig * 0.68f + clinkSig * 0.6f + thudSig * 0.9f) * bonfireGain
 
             // 7. Optional soft campfire chord hum (when toggled ON in Settings)
             if (chordsGain > 0.002f) {
@@ -282,6 +301,10 @@ class CampfireSoundEngine(context: Context) {
 
     fun triggerStokeCrackle() {
         if (core.bonfireEnabled) core.triggerStokeCrackle()
+    }
+
+    fun triggerWoodToss() {
+        if (core.bonfireEnabled) core.triggerWoodToss()
     }
 
     fun triggerHarpPluck(noteIdx: Int) {
