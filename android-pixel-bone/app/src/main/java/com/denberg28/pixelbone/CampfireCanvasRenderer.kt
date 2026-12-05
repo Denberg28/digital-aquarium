@@ -121,6 +121,9 @@ class CampfireCanvasRenderer {
         drawBonfire(canvas, engine, biome)
         drawEmbers(canvas, engine, biome)
 
+        // 8b. Visiting silver woodland wolf companion (curling by fire, cat-stretching, sitting watch!)
+        drawWolfCompanion(canvas, engine, biome)
+
         // 9. Living woodland guests (Owl & Ember Moth), harp sparks & falling leaves
         drawWoodlandGuests(canvas, engine, biome)
         drawHarpSparks(canvas, engine)
@@ -2235,6 +2238,467 @@ class CampfireCanvasRenderer {
             fillPaint.color = withAlpha(Color.WHITE, (245 * alpha).toInt())
             canvas.drawCircle(cx, cy, r * 0.70f, fillPaint)
         }
+    }
+
+    /**
+     * Pixel-Pond-style Luminous Flowing Line-Art Nocturnal Woodland Wolf Companion!
+     * Pure #000000 open-void interior, silver-moonlit spine & flowing 3-strand tail plume,
+     * warm firelight amber chest rim, big cat-like play-bow stretch, proud sit, and snug curled hearth sleep!
+     */
+    private fun drawWolfCompanion(canvas: Canvas, engine: CampfireEngine, biome: CampBiomeDef) {
+        val w = engine.wolf
+        if (!w.active || w.state == WolfState.AWAY) return
+
+        val wx = pxX(w.x)
+        val wy = pxY(w.y)
+        val dirScale = if (abs(w.facingBlend) < 0.25f) {
+            if (w.facing >= 0) 0.25f else -0.25f
+        } else {
+            w.facingBlend
+        }
+
+        val moonCol = biome.moonColor
+        val furCol = 0xFFC2D6E8.toInt()
+        val farFurCol = 0xFF6B85A0.toInt()
+        val firePulse = (engine.fireFlicker * engine.fireIntensity).coerceIn(0.75f, 1.45f)
+        val fireRimA = (165f * firePulse).toInt().coerceIn(120, 240)
+        val fireRimCol = withAlpha(biome.fireInner, fireRimA)
+        val eyeCol = 0xFFFFCA66.toInt()
+        val voidFill = 0xEE04060A.toInt()
+
+        canvas.save()
+        canvas.translate(wx, wy)
+
+        // Soft warm firelight ground shadow puddle beneath the wolf
+        fillPaint.color = withAlpha(biome.fireInner, (18f * firePulse).toInt().coerceIn(10, 32))
+        rectF.set(pxS(-17f), pxS(-3.2f), pxS(17f), pxS(3.2f))
+        canvas.drawOval(rectF, fillPaint)
+        fillPaint.color = 0x8A020305.toInt()
+        rectF.set(pxS(-13.5f), pxS(-1.8f), pxS(13.5f), pxS(2.2f))
+        canvas.drawOval(rectF, fillPaint)
+
+        canvas.scale(dirScale, 1f)
+
+        val breath = sin(w.breathPhase) * 0.72f
+        val earFlick = sin(w.earTwitch * PI.toFloat()) * 1.45f
+        val happy = w.happyTimer > 0f
+
+        if (w.curlBlend > 0.52f) {
+            // -----------------------------------------------------------------
+            // SNUG CURLED SLEEPING WOLF BALL BY THE BONFIRE (like a cozy cat!)
+            // -----------------------------------------------------------------
+            val settle = ((w.curlBlend - 0.52f) / 0.48f).coerceIn(0f, 1f)
+            val sSmooth = settle * settle * (3f - 2f * settle)
+            canvas.scale(0.90f + 0.10f * sSmooth, 0.86f + 0.14f * sSmooth)
+
+            val backH = -10.4f - breath * 0.85f
+
+            // 1. Coiled open-void wolf body dome
+            pathA.reset()
+            pathA.moveTo(pxS(-11.8f), pxS(-1.0f))
+            pathA.quadTo(pxS(-11.6f), pxS(backH - 0.8f), pxS(-1.8f), pxS(backH))
+            pathA.quadTo(pxS(7.4f), pxS(backH + 0.8f), pxS(10.8f), pxS(-2.2f))
+            pathA.quadTo(pxS(3.5f), pxS(2.2f), pxS(-5.5f), pxS(1.4f))
+            pathA.quadTo(pxS(-10.5f), pxS(0.8f), pxS(-11.8f), pxS(-1.0f))
+            pathA.close()
+            fillPaint.color = voidFill
+            canvas.drawPath(pathA, fillPaint)
+
+            // Luminous silver-moonlit arched sleeping spine contour
+            strokePaint.color = moonCol
+            strokePaint.strokeWidth = pxS(1.65f)
+            pathB.reset()
+            pathB.moveTo(pxS(-11.8f), pxS(-1.0f))
+            pathB.quadTo(pxS(-11.6f), pxS(backH - 0.8f), pxS(-1.8f), pxS(backH))
+            pathB.quadTo(pxS(6.4f), pxS(backH + 0.6f), pxS(9.6f), pxS(-3.8f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Subtle inner folded haunch & shoulder breathing flow lines
+            strokePaint.color = withAlpha(farFurCol, 175)
+            strokePaint.strokeWidth = pxS(1.05f)
+            pathB.reset()
+            pathB.moveTo(pxS(-8.4f), pxS(-3.0f))
+            pathB.quadTo(pxS(-4.2f), pxS(-7.2f - breath * 0.5f), pxS(0.6f), pxS(-4.2f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Warm firelit front-shoulder rim facing the flames
+            strokePaint.color = fireRimCol
+            strokePaint.strokeWidth = pxS(1.30f)
+            pathB.reset()
+            pathB.moveTo(pxS(4.2f), pxS(backH + 1.8f))
+            pathB.quadTo(pxS(9.2f), pxS(-6.4f), pxS(10.6f), pxS(-2.2f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // 2. Tucked Resting Wolf Head & Crossed Forepaw
+            pathA.reset()
+            pathA.moveTo(pxS(1.2f), pxS(-4.2f))
+            pathA.quadTo(pxS(5.2f), pxS(-7.0f - breath * 0.25f), pxS(8.8f), pxS(-4.4f))
+            pathA.lineTo(pxS(11.4f), pxS(-2.2f))
+            pathA.quadTo(pxS(8.6f), pxS(-0.2f), pxS(3.2f), pxS(-0.6f))
+            pathA.close()
+            fillPaint.color = voidFill
+            canvas.drawPath(pathA, fillPaint)
+            strokePaint.color = furCol
+            strokePaint.strokeWidth = pxS(1.40f)
+            canvas.drawPath(pathA, strokePaint)
+
+            // Pointed twin wolf ears with adorable organic ear twitch!
+            strokePaint.color = moonCol
+            strokePaint.strokeWidth = pxS(1.30f)
+            // Back ear
+            pathB.reset()
+            pathB.moveTo(pxS(2.4f), pxS(-5.6f))
+            pathB.lineTo(pxS(0.8f - earFlick * 0.45f), pxS(-9.4f + earFlick * 0.4f))
+            pathB.lineTo(pxS(4.6f), pxS(-6.4f))
+            canvas.drawPath(pathB, strokePaint)
+            // Front ear
+            pathB.reset()
+            pathB.moveTo(pxS(4.8f), pxS(-6.2f))
+            pathB.lineTo(pxS(3.8f + earFlick * 0.55f), pxS(-10.2f + earFlick * 0.3f))
+            pathB.lineTo(pxS(7.0f), pxS(-5.5f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Nose dot + peaceful sleeping crescent eye (or warm golden amber peek!)
+            fillPaint.color = moonCol
+            canvas.drawCircle(pxS(11.2f), pxS(-2.2f), pxS(0.75f), fillPaint)
+
+            if (w.peekTimer > 0f && !happy) {
+                // Softly half-open glowing golden-amber eye checking on Marrow & the fire!
+                fillPaint.color = withAlpha(eyeCol, 60)
+                canvas.drawCircle(pxS(7.4f), pxS(-3.8f), pxS(2.1f), fillPaint)
+                strokePaint.color = eyeCol
+                strokePaint.strokeWidth = pxS(1.20f)
+                pathB.reset()
+                pathB.moveTo(pxS(6.1f), pxS(-3.8f))
+                pathB.quadTo(pxS(7.4f), pxS(-4.9f), pxS(8.7f), pxS(-3.8f))
+                pathB.quadTo(pxS(7.4f), pxS(-3.1f), pxS(6.1f), pxS(-3.8f))
+                canvas.drawPath(pathB, strokePaint)
+                fillPaint.color = Color.WHITE
+                canvas.drawCircle(pxS(7.2f), pxS(-4.0f), pxS(0.42f), fillPaint)
+            } else {
+                // Peaceful closed crescent sleeping eye (upturned gently when petted!)
+                val arcDip = if (happy) -1.0f else 0.75f
+                strokePaint.color = eyeCol
+                strokePaint.strokeWidth = pxS(1.25f)
+                pathB.reset()
+                pathB.moveTo(pxS(6.0f), pxS(-3.8f))
+                pathB.quadTo(pxS(7.4f), pxS(-3.8f + arcDip), pxS(8.8f), pxS(-3.8f))
+                canvas.drawPath(pathB, strokePaint)
+            }
+
+            // 3. Signature Pixel Pond 3-Strand Flowing Fluffy Tail Plume Curled Warmly Around Nose!
+            val tailBreath = breath * 0.55f + (if (happy) sin(w.tailWagPhase) * 1.1f else 0f)
+            pathA.reset()
+            pathA.moveTo(pxS(-11.2f), pxS(-1.6f))
+            pathA.quadTo(pxS(-5.5f), pxS(3.2f), pxS(2.2f), pxS(2.0f + tailBreath * 0.3f))
+            pathA.quadTo(pxS(7.6f), pxS(1.2f), pxS(9.4f), pxS(-1.0f + tailBreath * 0.4f))
+            pathA.quadTo(pxS(5.6f), pxS(-0.8f), pxS(0.8f), pxS(-0.6f))
+            pathA.quadTo(pxS(-5.5f), pxS(-0.2f), pxS(-11.2f), pxS(-1.6f))
+            pathA.close()
+            fillPaint.color = voidFill
+            canvas.drawPath(pathA, fillPaint)
+
+            // Outer moonlit tail contour
+            strokePaint.color = moonCol
+            strokePaint.strokeWidth = pxS(1.55f)
+            pathB.reset()
+            pathB.moveTo(pxS(-11.2f), pxS(-1.6f))
+            pathB.quadTo(pxS(-5.5f), pxS(3.2f), pxS(2.2f), pxS(2.0f + tailBreath * 0.3f))
+            pathB.quadTo(pxS(7.6f), pxS(1.2f), pxS(9.4f), pxS(-1.0f + tailBreath * 0.4f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Flowing inner fur plume strand
+            strokePaint.color = withAlpha(furCol, 195)
+            strokePaint.strokeWidth = pxS(1.10f)
+            pathB.reset()
+            pathB.moveTo(pxS(-8.8f), pxS(-0.6f))
+            pathB.quadTo(pxS(-2.5f), pxS(1.4f), pxS(7.2f), pxS(-0.2f + tailBreath * 0.35f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Warm firelit upper edge of curled tail tip
+            strokePaint.color = fireRimCol
+            strokePaint.strokeWidth = pxS(1.0f)
+            pathB.reset()
+            pathB.moveTo(pxS(0.6f), pxS(-0.6f))
+            pathB.quadTo(pxS(5.2f), pxS(-0.9f), pxS(9.4f), pxS(-1.0f + tailBreath * 0.4f))
+            canvas.drawPath(pathB, strokePaint)
+        } else {
+            // -----------------------------------------------------------------
+            // STANDING / TROTTING / BIG CAT-STRETCH / PROUD COMPANION SIT WOLF
+            // -----------------------------------------------------------------
+            val crouch = (w.curlBlend / 0.52f).coerceIn(0f, 1f)
+            val st = w.stretchBlend
+            val si = w.sitBlend
+            val wAmt = (w.walkSpeed / 24f).coerceIn(0f, 1f)
+            val wp = w.walkPhase
+            val bounce = abs(sin(wp)) * -1.0f * wAmt
+
+            // Interpolate core wolf anatomical anchors smoothly across Walk / Cat-Stretch / Sit / Crouch!
+            var rumpX = -8.5f - st * 1.2f + si * 1.6f
+            var rumpY = -12.6f - st * 2.2f + si * 7.6f + crouch * 4.5f + bounce * 0.6f
+            var chestX = 7.0f + st * 1.4f - si * 2.6f
+            var chestY = -13.0f + st * 7.8f - si * 2.4f + crouch * 4.2f + bounce - breath * 0.45f
+            val headX = chestX + 5.8f + st * 1.6f - si * 0.8f
+            val headY = chestY - 4.8f + st * 2.4f - si * 1.2f + sin(w.breathPhase * 0.7f) * 0.4f
+
+            // Mid-back spine control point: arches deeply CONCAVE during iconic cat-like bow stretch!
+            val midBackX = (rumpX + chestX) * 0.5f - st * 0.8f
+            val midBackY = (rumpY + chestY) * 0.5f + st * 3.8f + si * 0.6f
+
+            // 4-beat diagonal trot paw strides + extended flat cat-stretch forepaws + tucked sit haunches!
+            val sA = sin(wp)
+            val sB = sin(wp + PI.toFloat())
+            val liftA = (-cos(wp)).coerceAtLeast(0f) * 3.4f * wAmt
+            val liftB = (-cos(wp + PI.toFloat())).coerceAtLeast(0f) * 3.4f * wAmt
+
+            // Far Front Leg (fr) & Near Front Leg (fl)
+            val frPawX = (chestX + 0.6f) + sB * 4.8f * wAmt + st * 9.0f + si * 0.2f
+            val frPawY = -0.5f - liftB * (1f - st) * (1f - si)
+            val flPawX = (chestX - 1.2f) + sA * 4.8f * wAmt + st * 11.2f + si * 1.8f
+            val flPawY = 0f - liftA * (1f - st) * (1f - si)
+
+            // Far Back Leg (br) & Near Back Leg (bl)
+            val brPawX = (rumpX + 1.2f) + sA * 4.6f * wAmt - st * 0.6f + si * 3.2f
+            val brPawY = -0.5f - liftA * (1f - st) * (1f - si)
+            val blPawX = (rumpX - 0.8f) + sB * 4.6f * wAmt - st * 1.8f + si * 5.6f
+            val blPawY = 0f - liftB * (1f - st) * (1f - si)
+
+            // 1. Far-Side Legs (drawn BEHIND torso in twilight slate for clean 3D depth)
+            strokePaint.color = farFurCol
+            strokePaint.strokeWidth = pxS(1.45f)
+            // Far hind leg (folds smoothly when sitting!)
+            pathA.reset()
+            pathA.moveTo(pxS(rumpX + 1.2f), pxS(rumpY + 2.8f))
+            if (si > 0.45f) {
+                pathA.quadTo(pxS(rumpX + 3.5f), pxS(rumpY + 3.8f), pxS(brPawX), pxS(brPawY))
+            } else {
+                pathA.quadTo(pxS(rumpX - 2.4f), pxS((rumpY + brPawY) * 0.52f), pxS(brPawX), pxS(brPawY))
+            }
+            canvas.drawPath(pathA, strokePaint)
+            // Far front leg (bends elbow cleanly down onto grass during cat-stretch!)
+            val frElbowX = lerp(chestX + 0.6f, (chestX + frPawX) * 0.5f - 1.6f, 0.5f + st * 0.4f)
+            val frElbowY = lerp((chestY + frPawY) * 0.52f, -1.6f, st)
+            pathA.reset()
+            pathA.moveTo(pxS(chestX + 1.0f), pxS(chestY + 2.2f))
+            pathA.quadTo(pxS(frElbowX), pxS(frElbowY), pxS(frPawX), pxS(frPawY))
+            canvas.drawPath(pathA, strokePaint)
+
+            // 2. Signature Pixel Pond 3-Strand Flowing Calligraphic Bushy Wolf Tail!
+            val wagAmp = if (happy) 4.2f else (1.8f + si * 1.0f)
+            val wag = sin(w.tailWagPhase) * wagAmp
+            val tailBaseX = rumpX - 1.4f
+            val tailBaseY = rumpY + 0.8f
+            val tailTipX = tailBaseX - 11.2f + st * 2.6f + si * 0.8f
+            val tailTipY = lerp(tailBaseY + 3.8f, tailBaseY - 9.8f, st) * (1f - si) + (tailBaseY + 3.6f) * si + wag * 0.55f
+            val tailCtrlX = (tailBaseX + tailTipX) * 0.5f - 1.8f
+            val tailCtrlY = lerp(tailBaseY + 3.0f, tailBaseY - 6.8f, st) * (1f - si) + (tailBaseY + 4.4f) * si + wag * 0.25f
+
+            pathA.reset()
+            pathA.moveTo(pxS(tailBaseX), pxS(tailBaseY - 0.8f))
+            pathA.quadTo(pxS(tailCtrlX + 0.6f), pxS(tailCtrlY - 2.6f), pxS(tailTipX), pxS(tailTipY))
+            pathA.quadTo(pxS(tailCtrlX - 0.6f), pxS(tailCtrlY + 2.6f), pxS(tailBaseX), pxS(tailBaseY + 1.8f))
+            pathA.close()
+            fillPaint.color = voidFill
+            canvas.drawPath(pathA, fillPaint)
+
+            strokePaint.color = moonCol
+            strokePaint.strokeWidth = pxS(1.55f)
+            pathB.reset()
+            pathB.moveTo(pxS(tailBaseX), pxS(tailBaseY - 0.8f))
+            pathB.quadTo(pxS(tailCtrlX + 0.6f), pxS(tailCtrlY - 2.6f), pxS(tailTipX), pxS(tailTipY))
+            canvas.drawPath(pathB, strokePaint)
+
+            strokePaint.color = furCol
+            strokePaint.strokeWidth = pxS(1.15f)
+            pathB.reset()
+            pathB.moveTo(pxS(tailTipX), pxS(tailTipY))
+            pathB.quadTo(pxS(tailCtrlX - 0.6f), pxS(tailCtrlY + 2.6f), pxS(tailBaseX), pxS(tailBaseY + 1.8f))
+            canvas.drawPath(pathB, strokePaint)
+
+            strokePaint.color = withAlpha(farFurCol, 185)
+            strokePaint.strokeWidth = pxS(0.95f)
+            pathB.reset()
+            pathB.moveTo(pxS(tailBaseX - 0.8f), pxS(tailBaseY + 0.4f))
+            pathB.quadTo(pxS(tailCtrlX), pxS(tailCtrlY), pxS(lerp(tailBaseX, tailTipX, 0.78f)), pxS(lerp(tailBaseY, tailTipY, 0.78f)))
+            canvas.drawPath(pathB, strokePaint)
+
+            // 3. Sculpted Flowing Open-Void Wolf Torso, Dorsal Spine & Firelit Chest Ruff!
+            val bellyCtrlX = (rumpX + chestX) * 0.5f - 1.2f
+            val bellyCtrlY = (rumpY + chestY) * 0.5f + 5.6f - st * 0.6f + si * 1.4f
+            pathA.reset()
+            pathA.moveTo(pxS(headX - 3.6f), pxS(headY - 1.2f))
+            pathA.quadTo(pxS(chestX + 1.6f), pxS(chestY - 2.6f), pxS(midBackX), pxS(midBackY - 1.4f))
+            pathA.quadTo(pxS(rumpX + 1.8f), pxS(rumpY - 2.4f), pxS(rumpX - 2.2f), pxS(rumpY + 1.4f))
+            pathA.quadTo(pxS(rumpX - 0.8f), pxS(rumpY + 5.0f), pxS(bellyCtrlX), pxS(bellyCtrlY))
+            pathA.quadTo(pxS(chestX + 2.8f), pxS(chestY + 5.2f), pxS(chestX + 4.4f), pxS(chestY + 0.6f))
+            pathA.quadTo(pxS(headX - 0.4f), pxS(headY + 2.8f), pxS(headX - 3.6f), pxS(headY - 1.2f))
+            pathA.close()
+            fillPaint.color = voidFill
+            canvas.drawPath(pathA, fillPaint)
+
+            // Luminous silver-moonlit dorsal spine & shoulder sweep!
+            strokePaint.color = moonCol
+            strokePaint.strokeWidth = pxS(1.70f)
+            pathB.reset()
+            pathB.moveTo(pxS(headX - 3.4f), pxS(headY - 1.2f))
+            pathB.quadTo(pxS(chestX + 1.6f), pxS(chestY - 2.6f), pxS(midBackX), pxS(midBackY - 1.4f))
+            pathB.quadTo(pxS(rumpX + 1.8f), pxS(rumpY - 2.4f), pxS(rumpX - 2.0f), pxS(rumpY + 1.2f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Tapered wolf belly & warm firelit chest ruff!
+            strokePaint.color = furCol
+            strokePaint.strokeWidth = pxS(1.25f)
+            pathB.reset()
+            pathB.moveTo(pxS(rumpX - 1.2f), pxS(rumpY + 4.4f))
+            pathB.quadTo(pxS(bellyCtrlX), pxS(bellyCtrlY), pxS(chestX + 2.2f), pxS(chestY + 4.6f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Firelit flowing 3-strand wolf chest mane / ruff catching the bonfire glow!
+            strokePaint.color = fireRimCol
+            strokePaint.strokeWidth = pxS(1.40f)
+            pathB.reset()
+            pathB.moveTo(pxS(headX - 0.8f), pxS(headY + 2.4f))
+            pathB.quadTo(pxS(chestX + 4.8f), pxS(chestY + 0.8f), pxS(chestX + 2.4f), pxS(chestY + 5.2f))
+            canvas.drawPath(pathB, strokePaint)
+            strokePaint.strokeWidth = pxS(1.05f)
+            pathB.reset()
+            pathB.moveTo(pxS(chestX + 3.4f), pxS(chestY - 0.2f))
+            pathB.quadTo(pxS(chestX + 1.8f), pxS(chestY + 2.6f), pxS(chestX - 0.4f), pxS(chestY + 4.4f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // 4. Near-Side Sleek Canine Legs (Near Hind + Near Front)
+            strokePaint.color = furCol
+            strokePaint.strokeWidth = pxS(1.60f)
+            if (si > 0.45f) {
+                // Sculpted folded sitting wolf haunch resting gracefully on the moss
+                pathA.reset()
+                pathA.moveTo(pxS(rumpX - 1.2f), pxS(rumpY + 1.2f))
+                pathA.quadTo(pxS(rumpX + 4.6f), pxS(rumpY + 1.0f), pxS(blPawX - 1.8f), pxS(blPawY - 0.6f))
+                pathA.lineTo(pxS(blPawX + 1.2f), pxS(blPawY))
+                canvas.drawPath(pathA, strokePaint)
+            } else {
+                // Standing / walking / stretching canine hock angle
+                val hockX = rumpX - 2.8f - st * 0.6f + sB * 1.4f * wAmt
+                val hockY = (rumpY + blPawY) * 0.48f
+                pathA.reset()
+                pathA.moveTo(pxS(rumpX - 1.0f), pxS(rumpY + 2.2f))
+                pathA.quadTo(pxS(hockX), pxS(hockY), pxS(blPawX), pxS(blPawY))
+                pathA.lineTo(pxS(blPawX + 1.8f), pxS(blPawY))
+                canvas.drawPath(pathA, strokePaint)
+            }
+
+            // Near front leg (slides far forward flat on the grass during cat-stretch!)
+            val flElbowX = lerp(chestX - 0.8f, (chestX + flPawX) * 0.5f - 1.8f, 0.45f + st * 0.5f)
+            val flElbowY = lerp((chestY + flPawY) * 0.52f, -1.2f, st)
+            strokePaint.color = if (st > 0.25f) moonCol else furCol
+            strokePaint.strokeWidth = pxS(1.65f)
+            pathA.reset()
+            pathA.moveTo(pxS(chestX - 0.4f), pxS(chestY + 1.8f))
+            pathA.quadTo(pxS(flElbowX), pxS(flElbowY), pxS(flPawX), pxS(flPawY))
+            pathA.lineTo(pxS(flPawX + 2.0f), pxS(flPawY))
+            canvas.drawPath(pathA, strokePaint)
+
+            // 5. Sculpted Triangular Wolf Head, Tapered Snout, Pointed Ears & Expressive Golden Soul-Eye!
+            val headTilt = st * 14f - si * 6f + (if (happy) -5f else 0f)
+            canvas.save()
+            canvas.translate(pxS(headX), pxS(headY))
+            canvas.rotate(headTilt)
+
+            // Open-void triangular wolf head silhouette
+            pathA.reset()
+            pathA.moveTo(pxS(-3.8f), pxS(-2.2f))
+            pathA.quadTo(pxS(0.2f), pxS(-3.6f), pxS(3.2f), pxS(-1.4f))
+            pathA.lineTo(pxS(7.4f), pxS(-0.2f)) // Long graceful wolf snout
+            pathA.lineTo(pxS(6.6f), pxS(1.5f))
+            pathA.quadTo(pxS(2.0f), pxS(2.8f), pxS(-2.6f), pxS(2.2f))
+            pathA.close()
+            fillPaint.color = voidFill
+            canvas.drawPath(pathA, fillPaint)
+
+            // Crown & muzzle moonlit top edge
+            strokePaint.color = moonCol
+            strokePaint.strokeWidth = pxS(1.50f)
+            pathB.reset()
+            pathB.moveTo(pxS(-3.8f), pxS(-2.2f))
+            pathB.quadTo(pxS(0.2f), pxS(-3.6f), pxS(3.2f), pxS(-1.4f))
+            pathB.lineTo(pxS(7.4f), pxS(-0.2f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Warm firelit jaw & cheek ruff underside
+            strokePaint.color = fireRimCol
+            strokePaint.strokeWidth = pxS(1.25f)
+            pathB.reset()
+            pathB.moveTo(pxS(7.4f), pxS(-0.2f))
+            pathB.lineTo(pxS(6.6f), pxS(1.5f))
+            pathB.quadTo(pxS(2.0f), pxS(2.8f), pxS(-2.6f), pxS(2.2f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Twin pointed wolf ears (fold back contentedly during cat-stretch, perk up when petted!)
+            val earFold = st * 2.2f - (if (happy) 0.9f else 0f)
+            strokePaint.color = farFurCol
+            strokePaint.strokeWidth = pxS(1.20f)
+            pathB.reset()
+            pathB.moveTo(pxS(-0.8f), pxS(-2.8f))
+            pathB.lineTo(pxS(-2.4f - earFold - earFlick * 0.4f), pxS(-7.2f + earFold * 0.6f))
+            pathB.lineTo(pxS(1.4f), pxS(-2.6f))
+            canvas.drawPath(pathB, strokePaint)
+
+            strokePaint.color = moonCol
+            strokePaint.strokeWidth = pxS(1.35f)
+            pathB.reset()
+            pathB.moveTo(pxS(-2.6f), pxS(-2.4f))
+            pathB.lineTo(pxS(-4.4f - earFold + earFlick * 0.5f), pxS(-7.6f + earFold * 0.65f))
+            pathB.lineTo(pxS(-0.2f), pxS(-2.8f))
+            canvas.drawPath(pathB, strokePaint)
+
+            // Luminous nose point
+            fillPaint.color = moonCol
+            canvas.drawCircle(pxS(7.3f), pxS(-0.2f), pxS(0.80f), fillPaint)
+
+            // Expressive Glowing Golden-Amber Wolf Soul-Eye!
+            val isBlinking = w.blinkTimer <= 0f
+            if (st > 0.35f || happy) {
+                // Blissful upturned happy crescent eye during deep cat-stretch or petting!
+                strokePaint.color = eyeCol
+                strokePaint.strokeWidth = pxS(1.35f)
+                pathB.reset()
+                pathB.moveTo(pxS(0.6f), pxS(-0.2f))
+                pathB.quadTo(pxS(2.0f), pxS(-1.6f), pxS(3.4f), pxS(-0.2f))
+                canvas.drawPath(pathB, strokePaint)
+            } else if (isBlinking) {
+                strokePaint.color = eyeCol
+                strokePaint.strokeWidth = pxS(1.20f)
+                canvas.drawLine(pxS(0.7f), pxS(-0.4f), pxS(3.3f), pxS(-0.4f), strokePaint)
+            } else {
+                fillPaint.color = withAlpha(eyeCol, 64)
+                canvas.drawCircle(pxS(2.0f), pxS(-0.5f), pxS(2.3f), fillPaint)
+                pathB.reset()
+                pathB.moveTo(pxS(0.6f), pxS(-0.5f))
+                pathB.quadTo(pxS(2.0f), pxS(-1.7f), pxS(3.4f), pxS(-0.5f))
+                pathB.quadTo(pxS(2.0f), pxS(0.6f), pxS(0.6f), pxS(-0.5f))
+                pathB.close()
+                fillPaint.color = withAlpha(eyeCol, 110)
+                canvas.drawPath(pathB, fillPaint)
+                strokePaint.color = eyeCol
+                strokePaint.strokeWidth = pxS(1.20f)
+                canvas.drawPath(pathB, strokePaint)
+                fillPaint.color = Color.WHITE
+                canvas.drawCircle(pxS(1.8f), pxS(-0.75f), pxS(0.45f), fillPaint)
+            }
+
+            // Delicate cold-night breath wisp puff during deep cat-stretch sigh!
+            if (st > 0.62f) {
+                val pU = ((st - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                val pA = (sin(pU * PI.toFloat()) * 70f).toInt().coerceIn(0, 80)
+                strokePaint.color = withAlpha(moonCol, pA)
+                strokePaint.strokeWidth = pxS(0.95f)
+                canvas.drawCircle(pxS(9.4f + pU * 3.8f), pxS(-0.6f - pU * 2.8f), pxS(1.2f + pU * 1.4f), strokePaint)
+            }
+
+            canvas.restore()
+        }
+
+        canvas.restore()
     }
 
     /** Pixel-Pond-style Luminous Flowing Line-Art Gliding Woodland Owl (echoing Manta Ray & Veil Betta!). */

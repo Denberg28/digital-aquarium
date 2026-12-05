@@ -223,6 +223,59 @@ class CampfireEngineTest {
     }
 
     @Test
+    fun wolfCompanionVisitsRandomlyStretchesCurlsToSleepReactsToPetAndDepartsOutOfView() {
+        val engine = CampfireEngine(seed = 2027L)
+        engine.setWorldSize(320f, 640f)
+
+        // 1. Starts away / out of view, then randomly visits the clearing on its own!
+        assertEquals(WolfState.AWAY, engine.wolf.state)
+        assertTrue(!engine.wolf.active)
+        repeat(900) { // up to 15s (initial away cooldown is 7..12.5s)
+            engine.update(1f / 60f)
+            if (engine.wolf.active) return@repeat
+        }
+        assertTrue("Wolf should arrive spontaneously from the forest edge", engine.wolf.active)
+        assertEquals(WolfState.APPROACHING, engine.wolf.state)
+
+        // 2. Full visit lifecycle: approach -> stretch -> curl sleep -> waking stretch -> depart -> AWAY!
+        var maxStretch = 0f
+        var maxCurl = 0f
+        var sawCurledSleep = false
+        var sawDeparting = false
+        var returnedAway = false
+        var testedPet = false
+
+        repeat(6000) { // up to 100s simulated time covering a full peaceful hearth nap & departure
+            engine.update(1f / 60f)
+            if (engine.wolf.stretchBlend > maxStretch) maxStretch = engine.wolf.stretchBlend
+            if (engine.wolf.curlBlend > maxCurl) maxCurl = engine.wolf.curlBlend
+            if (engine.wolf.state == WolfState.CURLED_SLEEP) {
+                sawCurledSleep = true
+                if (!testedPet) {
+                    val tapRes = engine.handleTapAt(engine.wolf.x, engine.wolf.y - 8f)
+                    assertEquals(CampfireEngine.TapResult.WOLF_PETTED, tapRes)
+                    assertTrue("Petting wolf should trigger joyful reaction timer", engine.wolf.happyTimer > 2f)
+                    testedPet = true
+                }
+            }
+            if (engine.wolf.state == WolfState.DEPARTING) sawDeparting = true
+            if (sawDeparting && engine.wolf.state == WolfState.AWAY && !engine.wolf.active) {
+                returnedAway = true
+                return@repeat
+            }
+        }
+        assertTrue("Wolf should perform a deep cat-like play-bow stretch (maxStretch=$maxStretch)", maxStretch > 0.75f)
+        assertTrue("Wolf should curl snugly asleep beside the bonfire (maxCurl=$maxCurl)", sawCurledSleep && maxCurl > 0.95f)
+        assertTrue("Petting the visiting wolf should be detected cleanly", testedPet)
+        assertTrue("Wolf should eventually depart quietly out of view into the woods", sawDeparting && returnedAway)
+
+        // 3. Left-side visit beside Marrow's log positions cleanly without overlapping fire
+        engine.spawnWolfVisit(fromLeft = true)
+        assertTrue(engine.wolf.active && engine.wolf.fromLeft)
+        assertTrue("Left-side visit target should rest beside Marrow's log", engine.wolf.targetX < engine.heroX)
+    }
+
+    @Test
     fun tappingBonfireSwordHeroAndSkyRespondsCleanly() {
         val engine = CampfireEngine(seed = 101L)
 

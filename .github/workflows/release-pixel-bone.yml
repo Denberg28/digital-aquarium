@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.7)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.8)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.7"
+        default: "pixel-bone-v0.1.0-rc.8"
 
 permissions:
   contents: write
@@ -83,24 +83,19 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Adventurer at Peace: Expressive Eyes, 3D Banked Owl, Physical Fetch/Return & Back-View Stargazing
+          ## Pixel Bone ${TAG} — Visiting Silver Woodland Wolf Companion
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.6; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.7; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **Expressive Luminous Soul-Ember Eyes & Continuous Organic Blinking**:
-            - Replaced stiff binary blink lines with **tapered luminous soul-ember almond eyes**, smooth continuous sine-arch eyelid closing (plus occasional peaceful double-blinks), **upturned joyful crescent smiles** while playing harp / waving / sipping ale / warming hands, sleepy drooping lids while dozing, and subtle reading eye scans across open pages.
-          - **True 3D Banked Owl Turning Animation**:
-            - Eliminated the flat horizontal mirror squish-snap when the owl changes direction. Added smooth velocity hysteresis (\`±5.5 u/s\`), gentle turn-roll banking, 3/4 perspective foreshortening, and a seamless **3D frontal-soaring banked turn** showing BOTH wide M-arched wings with 3 slotted primary wingtips on each side, fanned tail behind, twin curved ear tufts, hooked beak, and BOTH glowing golden hollow-ring eyes!
-          - **Authentic 3-Beat Physical Backpack Fetch & Return Arm Choreography**:
-            - Upgraded \`STOWING\` & \`EQUIPPING\` (\`1.35 s\` each) so Marrow visibly **carries active props in his near gauntleted hand along a curved arc back to his backpack** before tucking them inside and bringing his empty hand to his lap — and reaches empty back into the pack before lifting the new item forward as his far hand rises to meet two-handed props.
-          - **Natural 3/4 Open-Book Orientation & Hand-Synced Page Flipping**:
-            - Angled Marrow's open tome \`-24°\` upward toward his visor with layered parchment page edges, delicate shimmering ink lines, smooth closing/opening fold when fetched or stowed, and a **supple right-to-left parabolic page-turn ribbon** synchronized with his sweeping near gauntleted hand!
-          - **Back-View Stargazing (\`STARGAZE_BACK\`) & Evolved "Adventurer at Peace" Rhythm**:
-            - Marrow now smoothly turns on the log to show his **fluted back-helm (with all 6 style crests), twin moonlit & firelit pauldrons, 5-strand flowing knight cape draping over the log**, and slow calming 10-second breathing while **delicate constellation lines softly bloom overhead** in the night sky!
-            - Unhurried resting dwell cycles (\`16–36 s\`) and immediate showcase access on first tap of Marrow.
+          - **Visiting Nocturnal Silver Wolf Companion (\`WolfGuestEntity\`)**:
+            - Drawn in pure **Pixel Pond / Pixel Bone flowing calligraphic luminous line art** on \`#000000\` OLED — open-void body silhouette, moonlit silver dorsal spine, warm breathing firelight amber chest ruff, expressive golden-amber soul-eyes, and a **3-strand flowing bushy tail plume**!
+            - **Spontaneous Forest Visits & Time Away**: Periodically out wandering the dark woods (not in view), then trots gently into the firelit clearing — either from the right forest to rest beside the bonfire, or quietly from the left woods to settle beside Marrow's log — and later glances back softly before padding back into the night trees.
+            - **Cat-Like Play-Bow Stretch (\`STRETCHING\` & \`WAKING_STRETCH\`)**: Drops its chest low onto the moss with extended forepaws, lifts its hindquarters with a deep concave silver spine arch, folds its ears contentedly, curves its tail high like a cat, closes its eyes in bliss, and exhales a tiny cold-night breath wisp!
+            - **Snug Curled Hearth Sleep (\`CURLED_SLEEP\`)**: Smoothly tucks down into a cozy coiled sleeping ball near the flames with its fluffy tail wrapped under its chin, slow peaceful breathing rise-and-fall, occasional ear twitches, and rare sleepy golden-eye peeks checking on Marrow and the fire.
+            - **Proud Companion Sit & Interactive Petting (\`WOLF_PETTED\`)**: Sits watchfully gazing warmly at Marrow & the embers with gentle tail sway (warming Marrow's own eyes when awake!); tapping the wolf sends golden sparkles around its ears, perks its ears happily, wags its tail, and triggers an adorable cat-stretch or cozy eye-smile!
 
           ### SHA-256 Checksum
           \`\`\`

@@ -179,6 +179,45 @@ class EmberMothEntity {
     var wingPhase: Float = 0f
 }
 
+enum class WolfState {
+    AWAY,           // Out wandering the deep forest (not in view)
+    APPROACHING,    // Trotting smoothly into the firelit clearing
+    STRETCHING,     // Deep cat-like play-bow stretch near the bonfire
+    CURLING_DOWN,   // Smoothly tucking down into a cozy hearth ball
+    CURLED_SLEEP,   // Snug curled sleeping nap with slow breathing & ear twitches
+    WAKING_STRETCH, // Uncurling & rising into a luxurious big wake-up stretch
+    SITTING_WATCH,  // Sitting proudly by the fire / beside Marrow gazing warmly
+    DEPARTING,      // Rising, glancing back once, and trotting quietly into the woods
+}
+
+class WolfGuestEntity {
+    var active: Boolean = false
+    var state: WolfState = WolfState.AWAY
+    var fromLeft: Boolean = false
+    var x: Float = 360f
+    var y: Float = 460f
+    var targetX: Float = 240f
+    var facing: Int = -1          // -1 = facing left (toward fire/Marrow), +1 = facing right
+    var facingBlend: Float = -1f
+    var walkPhase: Float = 0f
+    var walkSpeed: Float = 0f
+    var stateTimer: Float = 0f
+    var stateDuration: Float = 10f
+    var stretchBlend: Float = 0f  // 0..1 deep cat-like front-paw bow stretch
+    var curlBlend: Float = 0f     // 0..1 snug coiled sleeping ball
+    var sitBlend: Float = 0f      // 0..1 upright companion sit
+    var breathPhase: Float = 0f
+    var tailWagPhase: Float = 0f
+    var earTwitch: Float = 0f
+    var earTwitchTimer: Float = 4.0f
+    var blinkTimer: Float = 2.8f
+    var peekTimer: Float = 0f     // Brief warm amber eye peek while curled asleep
+    var peekCooldown: Float = 11.0f
+    var happyTimer: Float = 0f    // Joyful ear perk + tail wag when petted or greeting Marrow
+    var visitWillCurl: Boolean = true
+    var visitWillSitAfter: Boolean = true
+}
+
 class TouchSparkEntity {
     var active: Boolean = false
     var x: Float = 0f
@@ -358,6 +397,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
     val owl = OwlGuestEntity()
     val forestEyes = ForestEyesEntity()
     val moth = EmberMothEntity()
+    val wolf = WolfGuestEntity()
 
     private var fireflyWaveTimer: Float = 2.4f
     private var fireflyStrayTimer: Float = 4.2f
@@ -365,6 +405,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
     private var owlTimer: Float = 14.0f
     private var forestEyesTimer: Float = 16.0f
     private var mothTimer: Float = 8.0f
+    private var wolfAwayTimer: Float = 9.5f
 
     init {
         initStars()
@@ -429,13 +470,30 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 owl.targetX = (owl.targetX * sx).coerceIn(32f, w - 32f)
                 owl.targetY = (owl.targetY * sy).coerceIn(54f, groundBaseY - 90f)
             }
+            if (wolf.active) {
+                wolf.x = (wolf.x * sx).coerceIn(-44f, w + 44f)
+                wolf.targetX = wolfSpotX(wolf.fromLeft)
+                wolf.y = wolfGroundY(wolf.x)
+            }
         }
     }
+
+    private fun wolfSpotX(fromLeft: Boolean): Float = if (fromLeft) {
+        (heroX - 42f).coerceIn(32f, (heroX - 28f).coerceAtLeast(32f))
+    } else {
+        (fireX + 52f).coerceIn(fireX + 34f, (worldW - 34f).coerceAtLeast(fireX + 34f))
+    }
+
+    private fun wolfGroundY(xU: Float): Float =
+        CampfireCatalog.groundSurfaceY(xU.coerceIn(0f, worldW), worldW, groundBaseY, activeBiome) + 12f
 
     private fun refreshGroundAnchors() {
         fireY = CampfireCatalog.groundSurfaceY(fireX, worldW, groundBaseY, activeBiome) - 3f
         heroY = CampfireCatalog.groundSurfaceY(heroX, worldW, groundBaseY, activeBiome) - 9f
         swordY = CampfireCatalog.groundSurfaceY(swordX, worldW, groundBaseY, activeBiome) + 2f
+        if (wolf.active) {
+            wolf.y = wolfGroundY(wolf.x)
+        }
     }
 
     fun reset() {
@@ -472,6 +530,12 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         owl.active = false
         forestEyes.active = false
         moth.active = false
+        wolf.active = false
+        wolf.state = WolfState.AWAY
+        wolf.stretchBlend = 0f
+        wolf.curlBlend = 0f
+        wolf.sitBlend = 0f
+        wolf.happyTimer = 0f
 
         repeat(7) { spawnEmber(initial = true) }
         repeat(4) { spawnSmokeWisp(initial = true) }
@@ -482,6 +546,7 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         owlTimer = randFloat(4.5f, 9.0f)
         forestEyesTimer = randFloat(12.0f, 22.0f)
         mothTimer = randFloat(6.0f, 12.0f)
+        wolfAwayTimer = randFloat(7.0f, 12.5f)
     }
 
     fun clearBanner() {
@@ -614,9 +679,9 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         shootingStar.maxAge = randFloat(0.65f, 0.95f)
     }
 
-    enum class TapResult { NONE, BONFIRE_STOKED, HERO_REACTED, SWORD_GLINT, FOREST_SPARK }
+    enum class TapResult { NONE, BONFIRE_STOKED, HERO_REACTED, SWORD_GLINT, WOLF_PETTED, FOREST_SPARK }
 
-    /** Interactive tap dispatch: bonfire, pierced sword, Marrow (smoothly cycles all living activities including back-view stargazing!), or sky! */
+    /** Interactive tap dispatch: bonfire, visiting wolf, pierced sword, Marrow, or sky! */
     fun handleTapAt(xU: Float, yU: Float): TapResult {
         if (!xU.isFinite() || !yU.isFinite()) return TapResult.NONE
         val dFire = hypot(xU - fireX, yU - (fireY - 16f))
@@ -626,6 +691,24 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 requestActivity(SkeletonPose.WARM_HANDS, 16.0f)
             }
             return TapResult.BONFIRE_STOKED
+        }
+        if (wolf.active && wolf.state != WolfState.AWAY && wolf.state != WolfState.DEPARTING) {
+            val dWolf = hypot(xU - wolf.x, yU - (wolf.y - 9f))
+            if (dWolf < 26f) {
+                wolf.happyTimer = 3.6f
+                wolf.earTwitch = 1f
+                if (wolf.state == WolfState.CURLED_SLEEP) {
+                    wolf.peekTimer = 2.6f
+                } else if (wolf.state == WolfState.SITTING_WATCH) {
+                    wolf.state = WolfState.STRETCHING
+                    wolf.stateTimer = 0f
+                    wolf.stateDuration = randFloat(3.8f, 4.6f)
+                    wolf.visitWillCurl = true
+                }
+                spawnTouchSpark(wolf.x, wolf.y - 16f, warm = true)
+                triggerFireflies(2, atX = wolf.x, atY = wolf.y - 14f)
+                return TapResult.WOLF_PETTED
+            }
         }
         val dSword = hypot(xU - swordX, yU - (swordY - 24f))
         if (dSword < 28f) {
@@ -1306,11 +1389,13 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
         }
         heroBlink = if (activeBlink > dozeLid) activeBlink else dozeLid
 
+        val wolfNearbyAwake = wolf.active && wolf.state != WolfState.AWAY && wolf.state != WolfState.CURLED_SLEEP && wolf.state != WolfState.DEPARTING
         val targetExpr = when {
             heroPose == SkeletonPose.DOZE_NOD -> -0.90f
             heroPose == SkeletonPose.PLAY_HARP || heroPose == SkeletonPose.WAVE_HELLO -> 0.92f
             heroPose == SkeletonPose.DRINK_BEER && beerLiftBlend > 0.35f -> 0.82f
             heroPose == SkeletonPose.WARM_HANDS -> 0.55f
+            wolfNearbyAwake && (heroPose == SkeletonPose.GAZE_FIRE || heroPose == SkeletonPose.GAZE_SURROUNDINGS) -> 0.52f
             heroPose == SkeletonPose.GAZE_FIRE -> 0.22f
             else -> 0f
         }
@@ -1452,6 +1537,8 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                 mothTimer = randFloat(14.0f, 26.0f)
             }
         }
+
+        updateWolfGuest(dt)
     }
 
     /** Spawns the woodland owl entering gracefully from the forest edge with serene nocturnal curved flight! */
@@ -1616,6 +1703,235 @@ class CampfireEngine(seed: Long = 0xB04E5C03L) {
                     owlTimer = randFloat(14.0f, 26.0f)
                 }
             }
+        }
+    }
+
+    /**
+     * Spawns a gentle nocturnal visit from Marrow's silver woodland wolf companion!
+     * 70% enters from the right woods to curl/stretch right beside the bonfire;
+     * 30% pads quietly from the left woods to rest beside Marrow's log!
+     */
+    fun spawnWolfVisit(fromLeft: Boolean? = null) {
+        val enterLeft = fromLeft ?: (rng.nextFloat() < 0.32f)
+        wolf.active = true
+        wolf.fromLeft = enterLeft
+        wolf.state = WolfState.APPROACHING
+        wolf.x = if (enterLeft) -38f else worldW + 38f
+        wolf.targetX = wolfSpotX(enterLeft)
+        wolf.y = wolfGroundY(wolf.x)
+        wolf.facing = if (enterLeft) 1 else -1
+        wolf.facingBlend = wolf.facing.toFloat()
+        wolf.walkPhase = 0f
+        wolf.walkSpeed = 0f
+        wolf.stateTimer = 0f
+        wolf.stateDuration = 10f
+        wolf.stretchBlend = 0f
+        wolf.curlBlend = 0f
+        wolf.sitBlend = 0f
+        wolf.breathPhase = randFloat(0f, (2.0 * PI).toFloat())
+        wolf.tailWagPhase = randFloat(0f, (2.0 * PI).toFloat())
+        wolf.earTwitch = 0f
+        wolf.earTwitchTimer = randFloat(3.5f, 7.5f)
+        wolf.blinkTimer = randFloat(2.2f, 4.4f)
+        wolf.peekTimer = 0f
+        wolf.peekCooldown = randFloat(9.0f, 16.0f)
+        wolf.happyTimer = 0f
+        wolf.visitWillCurl = rng.nextFloat() < 0.84f
+        wolf.visitWillSitAfter = rng.nextFloat() < 0.68f
+    }
+
+    private fun updateWolfGuest(dt: Float) {
+        if (!wolf.active || wolf.state == WolfState.AWAY) {
+            wolfAwayTimer -= dt
+            if (wolfAwayTimer <= 0f) {
+                spawnWolfVisit()
+            }
+            return
+        }
+
+        wolf.stateTimer += dt
+        wolf.breathPhase += dt * (if (wolf.state == WolfState.CURLED_SLEEP) 0.96f else 1.45f)
+        wolf.tailWagPhase += dt * (if (wolf.happyTimer > 0f) 7.5f else 2.2f)
+        if (wolf.happyTimer > 0f) wolf.happyTimer = (wolf.happyTimer - dt).coerceAtLeast(0f)
+
+        // Subtle organic ear twitch & eyelid blinking
+        wolf.earTwitchTimer -= dt
+        if (wolf.earTwitchTimer <= 0f) {
+            wolf.earTwitch = 1f
+            wolf.earTwitchTimer = randFloat(4.2f, 9.5f)
+        }
+        wolf.earTwitch = (wolf.earTwitch - dt * 4.5f).coerceAtLeast(0f)
+
+        wolf.blinkTimer -= dt
+        if (wolf.blinkTimer <= -0.22f) {
+            wolf.blinkTimer = randFloat(2.6f, 5.4f)
+        }
+
+        // Smooth facing turn interpolation
+        wolf.facingBlend += (wolf.facing.toFloat() - wolf.facingBlend) * expSmooth(dt, 4.2f)
+
+        when (wolf.state) {
+            WolfState.APPROACHING -> {
+                val dx = wolf.targetX - wolf.x
+                val dist = abs(dx)
+                val targetSpeed = (dist * 1.45f).coerceIn(7.5f, 25f)
+                wolf.walkSpeed += (targetSpeed - wolf.walkSpeed) * expSmooth(dt, 4.5f)
+                val dir = if (dx >= 0f) 1f else -1f
+                wolf.facing = if (dx >= 0f) 1 else -1
+                wolf.x += dir * wolf.walkSpeed * dt
+                wolf.y = wolfGroundY(wolf.x)
+                wolf.walkPhase += dt * (wolf.walkSpeed * 0.30f)
+
+                wolf.stretchBlend += (0f - wolf.stretchBlend) * expSmooth(dt, 5f)
+                wolf.curlBlend += (0f - wolf.curlBlend) * expSmooth(dt, 5f)
+                wolf.sitBlend += (0f - wolf.sitBlend) * expSmooth(dt, 5f)
+
+                if (dist <= 2.2f || wolf.stateTimer > 12f) {
+                    wolf.x = wolf.targetX
+                    wolf.y = wolfGroundY(wolf.x)
+                    wolf.walkSpeed = 0f
+                    wolf.facing = if (wolf.fromLeft) 1 else -1 // Face warmly toward Marrow & bonfire!
+                    wolf.stateTimer = 0f
+                    if (rng.nextFloat() < 0.68f) {
+                        wolf.state = WolfState.STRETCHING
+                        wolf.stateDuration = randFloat(3.8f, 4.8f)
+                    } else {
+                        wolf.state = WolfState.SITTING_WATCH
+                        wolf.stateDuration = randFloat(11.0f, 18.0f)
+                    }
+                }
+            }
+            WolfState.STRETCHING -> {
+                // Iconic cat-like front-paw play-bow stretch: smooth ease-in -> deep blissful hold -> smooth ease-out!
+                wolf.walkSpeed += (0f - wolf.walkSpeed) * expSmooth(dt, 6f)
+                wolf.curlBlend += (0f - wolf.curlBlend) * expSmooth(dt, 5f)
+                wolf.sitBlend += (0f - wolf.sitBlend) * expSmooth(dt, 5f)
+                val u = (wolf.stateTimer / wolf.stateDuration.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                val raw = when {
+                    u < 0.28f -> (u / 0.28f)
+                    u < 0.72f -> 1f
+                    else -> ((1f - u) / 0.28f)
+                }.coerceIn(0f, 1f)
+                wolf.stretchBlend = raw * raw * (3f - 2f * raw)
+                if (u >= 1f) {
+                    wolf.stretchBlend = 0f
+                    wolf.stateTimer = 0f
+                    if (wolf.visitWillCurl) {
+                        wolf.visitWillCurl = false
+                        wolf.state = WolfState.CURLING_DOWN
+                        wolf.stateDuration = 1.85f
+                    } else if (wolf.visitWillSitAfter) {
+                        wolf.visitWillSitAfter = false
+                        wolf.state = WolfState.SITTING_WATCH
+                        wolf.stateDuration = randFloat(11.0f, 17.0f)
+                    } else {
+                        wolf.state = WolfState.DEPARTING
+                        wolf.stateDuration = 14f
+                    }
+                }
+            }
+            WolfState.CURLING_DOWN -> {
+                val u = (wolf.stateTimer / wolf.stateDuration.coerceAtLeast(0.5f)).coerceIn(0f, 1f)
+                wolf.curlBlend = u * u * (3f - 2f * u)
+                wolf.stretchBlend += (0f - wolf.stretchBlend) * expSmooth(dt, 6f)
+                wolf.sitBlend += (0f - wolf.sitBlend) * expSmooth(dt, 6f)
+                if (u >= 1f) {
+                    wolf.curlBlend = 1f
+                    wolf.state = WolfState.CURLED_SLEEP
+                    wolf.stateTimer = 0f
+                    wolf.stateDuration = randFloat(22.0f, 40.0f)
+                    wolf.peekTimer = 0f
+                    wolf.peekCooldown = randFloat(8.0f, 15.0f)
+                }
+            }
+            WolfState.CURLED_SLEEP -> {
+                wolf.curlBlend = 1f
+                wolf.stretchBlend = 0f
+                wolf.sitBlend = 0f
+                if (wolf.peekTimer > 0f) {
+                    wolf.peekTimer = (wolf.peekTimer - dt).coerceAtLeast(0f)
+                } else {
+                    wolf.peekCooldown -= dt
+                    if (wolf.peekCooldown <= 0f) {
+                        wolf.peekTimer = randFloat(1.8f, 2.8f)
+                        wolf.peekCooldown = randFloat(10.0f, 18.0f)
+                    }
+                }
+                if (wolf.stateTimer >= wolf.stateDuration) {
+                    wolf.state = WolfState.WAKING_STRETCH
+                    wolf.stateTimer = 0f
+                    wolf.stateDuration = randFloat(4.2f, 5.2f)
+                }
+            }
+            WolfState.WAKING_STRETCH -> {
+                // Smoothly uncurls onto paws (0..0.32), then arches into a luxurious wake-up cat-stretch (0.32..1.0)!
+                val u = (wolf.stateTimer / wolf.stateDuration.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                if (u < 0.32f) {
+                    val c = 1f - (u / 0.32f)
+                    wolf.curlBlend = c * c * (3f - 2f * c)
+                    wolf.stretchBlend = 0f
+                } else {
+                    wolf.curlBlend = 0f
+                    val sU = ((u - 0.32f) / 0.68f).coerceIn(0f, 1f)
+                    val raw = when {
+                        sU < 0.28f -> sU / 0.28f
+                        sU < 0.72f -> 1f
+                        else -> (1f - sU) / 0.28f
+                    }.coerceIn(0f, 1f)
+                    wolf.stretchBlend = raw * raw * (3f - 2f * raw)
+                }
+                wolf.sitBlend += (0f - wolf.sitBlend) * expSmooth(dt, 6f)
+                if (u >= 1f) {
+                    wolf.curlBlend = 0f
+                    wolf.stretchBlend = 0f
+                    wolf.stateTimer = 0f
+                    if (wolf.visitWillSitAfter) {
+                        wolf.visitWillSitAfter = false
+                        wolf.state = WolfState.SITTING_WATCH
+                        wolf.stateDuration = randFloat(10.0f, 17.0f)
+                    } else {
+                        wolf.state = WolfState.DEPARTING
+                        wolf.stateDuration = 14f
+                    }
+                }
+            }
+            WolfState.SITTING_WATCH -> {
+                wolf.walkSpeed += (0f - wolf.walkSpeed) * expSmooth(dt, 6f)
+                wolf.sitBlend += (1f - wolf.sitBlend) * expSmooth(dt, 3.2f)
+                wolf.curlBlend += (0f - wolf.curlBlend) * expSmooth(dt, 5f)
+                wolf.stretchBlend += (0f - wolf.stretchBlend) * expSmooth(dt, 5f)
+                if (wolf.stateTimer >= wolf.stateDuration) {
+                    wolf.stateTimer = 0f
+                    if (wolf.visitWillCurl) {
+                        wolf.visitWillCurl = false
+                        wolf.state = WolfState.CURLING_DOWN
+                        wolf.stateDuration = 1.85f
+                    } else {
+                        wolf.state = WolfState.DEPARTING
+                        wolf.stateDuration = 14f
+                    }
+                }
+            }
+            WolfState.DEPARTING -> {
+                wolf.sitBlend += (0f - wolf.sitBlend) * expSmooth(dt, 4.2f)
+                wolf.curlBlend += (0f - wolf.curlBlend) * expSmooth(dt, 4.2f)
+                wolf.stretchBlend += (0f - wolf.stretchBlend) * expSmooth(dt, 5.0f)
+                if (wolf.stateTimer > 0.80f) {
+                    val exitDir = if (wolf.fromLeft) -1 else 1
+                    wolf.facing = exitDir
+                    wolf.walkSpeed += (24.5f - wolf.walkSpeed) * expSmooth(dt, 3.2f)
+                    wolf.x += exitDir * wolf.walkSpeed * dt
+                    wolf.y = wolfGroundY(wolf.x)
+                    wolf.walkPhase += dt * (wolf.walkSpeed * 0.30f)
+                    if (wolf.x < -44f || wolf.x > worldW + 44f) {
+                        wolf.active = false
+                        wolf.state = WolfState.AWAY
+                        wolf.walkSpeed = 0f
+                        wolfAwayTimer = randFloat(28.0f, 62.0f)
+                    }
+                }
+            }
+            WolfState.AWAY -> Unit
         }
     }
 }
