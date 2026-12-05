@@ -147,8 +147,9 @@ class CampfireEngineTest {
         var maxX = Float.NEGATIVE_INFINITY
         var sawBank = false
         var sawGlide = false
+        var maxGlideBlend = 0f
 
-        repeat(600) { // 10 seconds of nocturnal flight
+        repeat(600) { // 10 seconds of serene nocturnal flight
             engine.update(1f / 60f)
             if (engine.owl.active) {
                 val dx = engine.owl.x - prevX
@@ -160,12 +161,14 @@ class CampfireEngineTest {
                 if (engine.owl.x > maxX) maxX = engine.owl.x
                 if (abs(engine.owl.bankDeg) > 1.5f) sawBank = true
                 if (engine.owl.isGliding) sawGlide = true
+                if (engine.owl.glideBlend > maxGlideBlend) maxGlideBlend = engine.owl.glideBlend
             }
         }
-        assertTrue("Owl should cruise smoothly across the sky instead of staying still (travel=$totalTravel)", totalTravel > 220f)
-        assertTrue("Owl should sweep widely across sky width (span=${maxX - minX})", (maxX - minX) > 120f)
+        assertTrue("Owl should cruise smoothly across the sky instead of staying still (travel=$totalTravel)", totalTravel > 180f)
+        assertTrue("Owl should sweep widely across sky width (span=${maxX - minX})", (maxX - minX) > 95f)
         assertTrue("Owl should bank organically into curved turns", sawBank)
-        assertTrue("Owl should alternate between wingbeats and silent thermal glides", sawGlide)
+        assertTrue("Owl should alternate between slow wingbeats and serene glides", sawGlide)
+        assertTrue("Owl should smoothly blend into outstretched glide wings (maxGlideBlend=$maxGlideBlend)", maxGlideBlend > 0.35f)
     }
 
     @Test

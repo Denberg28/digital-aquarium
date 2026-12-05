@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.5)"
+        description: "Release tag (e.g. pixel-bone-v0.1.0-rc.6)"
         required: true
-        default: "pixel-bone-v0.1.0-rc.5"
+        default: "pixel-bone-v0.1.0-rc.6"
 
 permissions:
   contents: write
@@ -83,21 +83,23 @@ jobs:
           fi
 
           cat <<EOF | sed 's/^          //' > release_notes_pb.md
-          ## Pixel Bone ${TAG} — Pure Pixel Pond Flowing Calligraphic Line Art Edition
+          ## Pixel Bone ${TAG} — True 3/4 Knight Profile, Proportional Scale & Broad-Winged Nocturnal Owl
 
           > **Release Tier**: ${TIER_BANNER}
           > **Commit**: \`${GITHUB_SHA}\`
-          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.4; installs side-by-side with Pixel Pond!)*
+          > **Package ID**: \`com.denberg28.pixelbone\` *(upgrades smoothly over rc.5; installs side-by-side with Pixel Pond!)*
 
           ### What's New in ${TAG}
-          - **Unified Pixel Pond Flowing Line-Art Aesthetic on Pure `#000000` OLED**:
-            - Replaced flat solid grey/brown polygon fills across the entire clearing with **open-void luminous flowing calligraphic Bezier strokes**, letting pure OLED black breathe cleanly inside every silhouette — true sibling art direction to **Pixel Pond**!
-          - **Dark Souls Knight-Skeleton in Luminous Flowing Lines**:
-            - **Fluted Knight Helmets (All 6 Styles)**: Graceful open-void steel contour curves, sweeping fluted crown crest, angular visor brow, firelight rim bevel, Pixel Pond **luminous hollow-ring eyes**, and wave-animated flowing crests (*3-strand Cinder Paladin plume*, *curved Bramble Warden stag antlers*, *Astral Watcher sweeping pointed hat*, *Boreal frost-crown*, *Hearth kettle-helm*).
-            - **Open-Void Armor, Multi-Strand Cape, Gauntlets & Boots**: Dual-contour flowing armor curves (`rerebrace`, scalloped elbow `couter`, flared `vambrace`, curved thumb & articulated finger gauntlets; `cuisse`, hollow diamond `poleyn`, scalloped boot cuff, open-line sabaton knight boots), scalloped fluted pauldron arcs, 3 curved Pixel-Pond rib arcs around Marrow's pulsing ember-heart, and a **3-strand traveling-wave Dark Souls cape + dual-strand scarf**!
-          - **Pixel Pond Flowing Line-Art Gliding Owl & Camp Clearing**:
-            - **Woodland Owl**: Sweeping calligraphic double-arc wings with trailing feather wisps, 3-strand fanned tail, curved ear tufts & golden hollow-ring eyes — gliding and banking across the moonlit sky like Pixel Pond's Manta Ray & Veil Betta.
-            - **Luminous Flowing Bonfire, Sword & Pines**: Layered S-curved glowing flame-contour ribbons + rising ember curl, open-void Dark Souls coiled-guard pierced sword, open-line sitting log & firewood rings, curved grass blades, and open-void calligraphic pines!
+          - **True 3/4 Side-Profile Dark Souls Head & Shoulder Orientation**:
+            - Replaced the front-facing helmet and wide symmetric shoulders with a **sleek 3/4 side-profile Dark Souls Armet / Fluted Close-Helm facing right toward the bonfire** — rounded nape, arched fluted crown ridge, pointed angular visor prow catching dynamic firelight, sloped bevor chin-guard, and asymmetric 3/4 hollow-ring eyes (crisp full near eye + foreshortened far eye), with true 3/4 crests across all 6 styles.
+            - Fixed shoulder & arm depth anatomy: the **far/back arm** emerges cleanly from the fire-side shoulder behind the curved breastplate (with a subtle foreshortened far-pauldron peek), while the **near/front arm** emerges cleanly from the viewer-side shoulder capped by **one sculpted fluted near-pauldron** — eliminating crossed arms and twisted torso framing!
+          - **Proportional Character Resizing (~0.78× Scale)**:
+            - Rescaled Marrow's torso, limbs, helmet, gauntlets, sabaton boots, and props (`~0.78×`) and raised the trail lantern staff gently so the warm glowing lantern frames gracefully *above* our resting knight, balanced harmoniously alongside the sitting log, bonfire, and pierced Dark Souls sword.
+          - **Majestic Broad-Winged Flowing Line-Art Owl & Silent Owl Flight Physics**:
+            - Redesigned the nocturnal owl with **broad M-arched gull/owl wings** sweeping high above the back and deep below the belly with **3 separated slotted primary wingtip feathers**, a tiny hooked beak, twin curved ear tufts, fanned 3-feather tail, and a smooth \`glideBlend\` transition into a wide outstretched soaring silhouette.
+            - Tuned authentic nocturnal owl flight physics: slower majestic cruising (\`28–38 u/s\`), gentler Pixel-Pond curved turns, slow deep silent wingbeats (\`4.6 rad/s\`), longer outstretched thermal glides (\`2.4–4.4 s\`), and a **wingbeat-synchronized vertical lift bob** on every downstroke!
+          - **Birch Lantern Grove Polish**:
+            - Upgraded \`BIRCH_LANTERN\` trunks from flat straight bars to curved open-void flowing line-art birch trunks with delicate bark lenticel dashes and swaying upper branches.
 
           ### SHA-256 Checksum
           \`\`\`
